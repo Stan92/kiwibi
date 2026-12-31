@@ -74,6 +74,7 @@
                 @switch (key) {
                   @case ('when') { {{ 'Quand' | translate }} }
                   @case ('only') { {{ 'Seulement si' | translate }} }
+                  @case ('modes') { {{ 'Seulement si' | translate }} }
                   @case ('back') { {{ 'Et après, quand' | translate }} }
                   @case ('add') { {{ 'Ajouter une étape' | translate }} }
                   @case ('try') { {{ 'Si cela arrivait maintenant' | translate }} }
@@ -81,6 +82,7 @@
                     @if (condition()) { {{ 'Seulement si' | translate }} }
                     @else if (waited()) { {{ 'Attendre' | translate }} }
                     @else if (message()) { {{ "Prévenir quelqu'un" | translate }} }
+                    @else if (step()?.mode) { {{ 'Changer le mode de la maison' | translate }} }
                     @else if (key === 'last') { {{ 'Et après, alors' | translate }} }
                     @else { {{ 'Alors' | translate }} }
                   }
@@ -89,14 +91,25 @@
               <button type="button" class="btn-close" [attr.aria-label]="'Fermer les réglages' | translate" (click)="shut()"></button>
             </div>
 
-            @if (switchable()) {
+            @if (switches().length > 1) {
               <div class="kb-segments" role="group" [attr.aria-label]="'Seulement si' | translate">
-                <button type="button" class="btn btn-plain" [class.active]="key === 'only'" [attr.aria-pressed]="key === 'only'" (click)="limitBy('moment')">{{ 'Un moment' | translate }}</button>
-                <button type="button" class="btn btn-plain" [class.active]="key !== 'only'" [attr.aria-pressed]="key !== 'only'" (click)="limitBy('device')">{{ 'Un appareil' | translate }}</button>
+                @for (one of switches(); track one.by) {
+                  <button type="button" class="btn btn-plain" [class.active]="one.by === limitOf(key)" [attr.aria-pressed]="one.by === limitOf(key)" (click)="limitBy(one.by)">{{ one.name | translate }}</button>
+                }
               </div>
             }
             @switch (key) {
               @case ('when') {
+                @if (modes.used().length || d.kind === 'mode') {
+                  <div class="kb-segments" role="group" [attr.aria-label]="'Qui le déclenche ?' | translate">
+                    <button type="button" class="btn btn-plain" [class.active]="d.kind !== 'mode'" [attr.aria-pressed]="d.kind !== 'mode'" (click)="startFrom('device')">{{ 'Un appareil' | translate }}</button>
+                    <button type="button" class="btn btn-plain" [class.active]="d.kind === 'mode'" [attr.aria-pressed]="d.kind === 'mode'" (click)="startFrom('mode')">{{ 'Le mode de la maison' | translate }}</button>
+                  </div>
+                }
+                @if (d.kind === 'mode') {
+                  <kiwibi-mode-fields prefix="when" [label]="'Quand la maison passe en' | translate" [target]="entered()" (targetChange)="patch({ placeId: $event.placeId, state: $event.mode })" />
+                  <p class="form-text m-0">{{ "Le scénario part à chaque passage dans ce mode, qu'il soit choisi par quelqu'un, par l'heure ou par un autre scénario." | translate }}</p>
+                } @else {
                 <div>
                   <label class="form-label" for="when-device">{{ 'Appareil surveillé' | translate }}</label>
                   <select #trigger id="when-device" class="form-select" (change)="chooseDevice(trigger.value)">
@@ -204,6 +217,14 @@
                 @if (d.kind === 'state') {
                   <p class="form-text m-0">{{ "Si c'est déjà le cas, il part peu après son enregistrement. Tant que l'appareil est hors ligne, rien ne part." | translate }}</p>
                 }
+                }
+              }
+              @case ('modes') {
+                <div>
+                  <div class="form-label">{{ 'La maison est en' | translate }}</div>
+                  <kiwibi-mode-chips [label]="'La maison est en' | translate" [chosen]="d.modes ?? []" (chosenChange)="patch({ modes: $event })" />
+                </div>
+                <p class="form-text m-0">{{ "Dans un autre mode, rien ne part. Vous pouvez en choisir plusieurs." | translate }}</p>
               }
               @case ('only') {
                 <div>
@@ -280,10 +301,16 @@
                       <span><strong>{{ 'Lancer une ambiance' | translate }}</strong><span class="detail">{{ "Plusieurs lampes et appareils réglés d'un seul geste." | translate }}</span></span>
                     </button>
                   }
-                  <button type="button" [disabled]="full() || !d.deviceId" (click)="add('message')">
+                  <button type="button" [disabled]="full() || !placeId()" (click)="add('message')">
                     <i class="bi kb-step tell bi-chat-dots" aria-hidden="true"></i>
                     <span><strong>{{ "Prévenir quelqu'un" | translate }}</strong><span class="detail">{{ 'Votre message, par téléphone ou par e-mail' | translate }}</span></span>
                   </button>
+                  @if (modes.used().length) {
+                    <button type="button" [disabled]="full()" (click)="add('mode')">
+                      <i class="bi kb-step then bi-house-heart" aria-hidden="true"></i>
+                      <span><strong>{{ 'Changer le mode de la maison' | translate }}</strong><span class="detail">{{ 'Présent, Absent, Nuit ou Vacances' | translate }}</span></span>
+                    </button>
+                  }
                   @if (mayWait()) {
                     <button type="button" (click)="add('wait')">
                       <i class="bi kb-step if bi-hourglass-split" aria-hidden="true"></i>
@@ -297,7 +324,7 @@
                     </button>
                   }
                 </div>
-                @if (!d.deviceId) {
+                @if (!placeId()) {
                   <p class="form-text m-0">{{ "Pour prévenir quelqu'un, choisissez d'abord l'appareil surveillé, dans « Quand »." | translate }}</p>
                 }
                 @if (full()) {
@@ -318,6 +345,11 @@
                   @for (one of [key]; track one) {
                   <kiwibi-tell-fields [message]="told" (messageChange)="setMessage($event)" [people]="people()" [me]="me()" [measured]="d.kind === 'measure'" [heading]="d.name" [preview]="preview()" />
                   }
+                } @else if (step()?.mode; as target) {
+                  @for (one of [key]; track one) {
+                    <kiwibi-mode-fields prefix="step" [label]="'La maison passe en' | translate" [target]="target" (targetChange)="setMode($event)" />
+                  }
+                  <p class="form-text m-0">{{ "Son ambiance est lancée, et ses alertes se mettent à surveiller. Si la maison est déjà dans ce mode, rien ne change." | translate }}</p>
                 } @else if (step(); as command) {
                   @for (one of [key]; track one) {
                     <kiwibi-step-fields [devices]="devices()" [lights]="lights() ?? []" [step]="command" (stepChange)="setStep($event)" />

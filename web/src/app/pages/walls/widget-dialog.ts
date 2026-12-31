@@ -6,6 +6,7 @@ import { Catalog } from '../../core/catalog';
 import { latest } from '../../core/latest';
 import { LiveState } from '../../core/live-video';
 import { Device } from '../../core/models';
+import { Modes } from '../../core/modes';
 import { Park } from '../../core/park';
 import { Rooms } from '../../core/rooms';
 import { Scenes } from '../../core/scenes';
@@ -27,6 +28,7 @@ export const widgetKinds: { kind: WidgetKind; name: string; icon: string; text: 
   { kind: 'chart', name: mark('Courbe'), icon: 'bi-graph-up', text: mark('Une mesure sur les dernières 24 heures.') },
   { kind: 'photo', name: mark('Dernière photo'), icon: 'bi-camera', text: mark("La dernière photo d'une caméra.") },
   { kind: 'scene', name: mark('Ambiance'), icon: 'bi-stars', text: mark("Plusieurs lampes et appareils réglés d'un seul geste.") },
+  { kind: 'mode', name: mark('Mode de la maison'), icon: 'bi-house-heart', text: mark('Présent, Absent, Nuit ou Vacances, à changer en passant.') },
   { kind: 'button', name: mark('Bouton'), icon: 'bi-toggle-on', text: mark('Une commande ou une ampoule, à toucher sur la tablette.') },
 ];
 
@@ -85,6 +87,20 @@ const buttonKey = (b: { deviceId?: string | null; type?: string | null; element?
             <div class="form-text mb-3">{{ 'Toute personne devant cette tablette pourra la lancer.' | translate }}</div>
           } @else if (scenes.all()) {
             <p class="text-secondary small mb-3">{{ "Aucune ambiance pour le moment : créez-en une sur l'accueil." | translate }}</p>
+          }
+        }
+        @case ('mode') {
+          @if (modes.used().length) {
+            <label class="form-label" for="widget-mode">{{ 'Lieu' | translate }}</label>
+            <select id="widget-mode" class="form-select mb-1" [ngModel]="placeId()" (ngModelChange)="placeId.set($event)">
+              <option [ngValue]="null" disabled>{{ 'Choisissez un lieu' | translate }}</option>
+              @for (one of modes.used(); track one.placeId) {
+                <option [ngValue]="one.placeId">{{ one.placeName }}</option>
+              }
+            </select>
+            <div class="form-text mb-3">{{ 'Toute personne devant cette tablette verra si la maison est vide, et pourra changer de mode.' | translate }}</div>
+          } @else if (modes.all()) {
+            <p class="text-secondary small mb-3">{{ "Aucun lieu ne se sert des modes : allumez-les dans « Modes de la maison »." | translate }}</p>
           }
         }
         @case ('button') {
@@ -172,6 +188,7 @@ export class WidgetDialog extends DialogBase implements OnInit {
   private readonly rooms = inject(Rooms);
   private readonly catalog = inject(Catalog);
   protected readonly scenes = inject(Scenes);
+  protected readonly modes = inject(Modes);
   protected readonly sizes = widgetSizes;
   protected readonly sizeNames = sizeNames;
   protected readonly needsDevice = needsDevice;
@@ -233,6 +250,8 @@ export class WidgetDialog extends DialogBase implements OnInit {
 
   protected choose(kind: WidgetKind): void {
     this.kind.set(kind);
+    // Un seul lieu possible : il est choisi d'office.
+    this.placeId.set(kind === 'mode' && this.modes.used().length === 1 ? this.modes.used()[0].placeId : null);
     this.size.set(defaultSize[kind]);
     this.error.set(null);
   }
@@ -250,7 +269,7 @@ export class WidgetDialog extends DialogBase implements OnInit {
     if (!kind) return this.error.set(t('Choisissez ce que montre le widget.'));
     const size = this.size();
     let widget: WallWidget | null = { kind, size };
-    if (kind === 'place') widget = this.placeId() ? { kind, size, placeId: this.placeId() } : null;
+    if (kind === 'place' || kind === 'mode') widget = this.placeId() ? { kind, size, placeId: this.placeId() } : null;
     else if (kind === 'scene') widget = this.sceneId() ? { kind, size, sceneId: this.sceneId() } : null;
     else if (kind === 'button') {
       const choice = this.buttons().find((b) => b.key === this.buttonChoice())?.choice;

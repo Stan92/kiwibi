@@ -128,7 +128,7 @@ public sealed class ExportDataHandler(
         }), stop);
         await RowsAsync(zip, "scenarios.json", db.Scenarios.OrderBy(s => s.Id).Select(s => new
         {
-            s.Id, s.Name, s.DeviceId, s.Kind, s.Signal, s.State, s.Element, s.Comparison, s.Threshold, s.Minutes, s.Days, s.From, s.To, s.Night, s.TimeZone, s.Conditions,
+            s.Id, s.Name, s.DeviceId, s.PlaceId, s.Modes, s.Kind, s.Signal, s.State, s.Element, s.Comparison, s.Threshold, s.Minutes, s.Days, s.From, s.To, s.Night, s.TimeZone, s.Conditions,
             s.Steps, s.ReturnThreshold, s.ReturnStep, s.Enabled, s.Suspended, s.CreatedAt,
             Author = db.Users.Where(u => u.Id == s.CreatedBy).Select(u => u.DisplayName).FirstOrDefault(),
         }), stop);

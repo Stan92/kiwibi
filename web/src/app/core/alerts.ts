@@ -1,6 +1,8 @@
 import { httpResource } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Vocabulary } from './catalog';
+import type { HouseMode } from './modes';
+import { modeNames } from './modes';
 import { latest } from './latest';
 import { Live } from './live';
 import { reloader } from './refresh';
@@ -8,7 +10,7 @@ import { Session } from './session';
 import { Silence, SilenceDraft, silenceText } from './silence';
 import { t } from './translation';
 
-export type AlertKind = 'offline' | 'measure' | 'event' | 'online' | 'state' | 'change' | 'silence';
+export type AlertKind = 'offline' | 'measure' | 'event' | 'online' | 'state' | 'change' | 'silence' | 'mode';
 export type Comparison = 'above' | 'below';
 
 /** Ce qu'une règle surveille. */
@@ -37,6 +39,8 @@ export interface RuleDraft extends Condition {
   urgent?: boolean;
   /** Pour « aucun signe » : les heures et les détecteurs. */
   silence?: SilenceDraft | null;
+  /** Seulement quand la maison est dans l'un de ces modes ; vide : toujours. */
+  modes?: HouseMode[] | null;
 }
 
 /** Plusieurs appareils d'un lieu muets en même temps : une seule ligne pour toutes leurs alertes. */
@@ -119,7 +123,14 @@ export function stateText(condition: Condition, words: Vocabulary): string {
 }
 
 /** « Température au-dessus de 30 °C pendant plus de 10 minutes ». */
-export function ruleText(rule: Condition & { minutes: number; silence?: SilenceDraft | null }, words: Vocabulary): string {
+export function ruleText(rule: Watch & { modes?: HouseMode[] | null }, words: Vocabulary): string {
+  const text = watchText(rule, words);
+  return rule.modes?.length ? t('{{text}}, seulement en {{modes}}', { text, modes: modeNames(rule.modes) }) : text;
+}
+
+type Watch = Condition & { minutes: number; silence?: SilenceDraft | null };
+
+function watchText(rule: Watch, words: Vocabulary): string {
   if (rule.kind === 'silence') return silenceText(rule);
   if (rule.kind === 'offline') return t('Hors ligne depuis plus de {{delay}}', { delay: delayText(rule.minutes) });
   if (rule.kind === 'online') {

@@ -87,7 +87,7 @@ export async function goTo(page: Page, name: string) {
 }
 
 /** Les pages rangées sous « Gérer ». */
-const managed = ['Utilisateurs', 'Connexions', 'Écrans muraux', 'Intégrations', 'État du parc', 'Historique', 'Corbeille'];
+const managed = ['Modes de la maison', 'Utilisateurs', 'Connexions', 'Écrans muraux', 'Intégrations', 'État du parc', 'Historique', 'Corbeille'];
 
 /** Attend que la carte se soit décrite elle-même : la partie technique de sa page, repliée, le dit. */
 export async function described(page: Page, ...more: string[]) {

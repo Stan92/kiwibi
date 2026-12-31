@@ -297,6 +297,27 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         return client;
     }
 
+    /// <summary>Un collaborateur de Kiwibi entré dans ce compte par un accès d'assistance, modifications permises.</summary>
+    public async Task<HttpClient> AssistanceAsync(HttpClient owner)
+    {
+        var opened = await owner.PostAsJsonAsync("/api/me/assistance", new OpenAssistanceRequest(24, null, false, true, Password));
+        opened.EnsureSuccessStatusCode();
+        var grant = (await opened.Content.ReadFromJsonAsync<Kiwibi.Application.Support.AssistanceView>())!.Id;
+        var code = Guid.NewGuid().ToString("N");
+        await QueryAsync(async db =>
+        {
+            db.SupportTickets.Add(new Kiwibi.Application.Domain.SupportTicket
+            {
+                Hash = Kiwibi.Application.Infrastructure.Security.SessionService.Hash(code), GrantId = grant,
+                OperatorId = Guid.NewGuid(), Operator = "Camille", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2),
+            });
+            return await db.SaveChangesAsync();
+        });
+        var client = CreateClient();
+        await UseTokenAsync(client, await client.PostAsJsonAsync("/api/auth/assistance", new CodeRequest(code)));
+        return client;
+    }
+
     /// <summary>Un nouvel utilisateur connecté, avec son propre compte.</summary>
     public async Task<HttpClient> NewUserAsync(string? email = null)
     {

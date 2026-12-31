@@ -4,12 +4,13 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Modes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kiwibi.Application.Scenarios;
 
 /// <summary>Ce qui peut retenir un scénario au moment de partir, dans l'ordre où on le vérifie.</summary>
-public enum ScenarioGateKind { Pause, Night, Hours, Day, Device }
+public enum ScenarioGateKind { Pause, Night, Hours, Day, Device, Mode }
 
 /// <summary>Une de ces vérifications, et sa réponse.</summary>
 /// <param name="Condition">Pour <see cref="ScenarioGateKind.Device"/> : ce qui est demandé à l'autre appareil.</param>
@@ -24,7 +25,7 @@ public sealed record ScenarioGate(ScenarioGateKind Kind, bool Met, ScenarioCondi
 /// L'état des appareils à un moment donné. C'est lui qui dit si un scénario peut partir, pour de vrai comme pour un
 /// essai : les deux ne peuvent pas se contredire.
 /// </summary>
-internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> devices, ILookup<string, LatestValue> latest)
+internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> devices, ILookup<string, LatestValue> latest, Dictionary<Guid, HouseMode> modes)
 {
     /// <summary>Une mesure plus ancienne ne dit plus rien de maintenant.</summary>
     private static readonly TimeSpan MeasureLife = TimeSpan.FromHours(1);
@@ -34,9 +35,11 @@ internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> d
         var conditions = scenarios.SelectMany(s => s.Conditions).ToList();
         var asked = conditions.Select(c => c.DeviceId).Distinct().ToArray();
         var devices = asked.Length == 0 ? [] : await db.Devices.AsNoTracking().Where(d => asked.Contains(d.Id)).ToDictionaryAsync(d => d.Id, stop);
-        var measured = scenarios.Where(s => s.Kind == AlertKind.Measure).Select(s => s.DeviceId)
+        var measured = scenarios.Where(s => s.Kind == AlertKind.Measure).Select(s => s.DeviceId!)
             .Concat(conditions.Where(c => c.Kind == AlertKind.Measure).Select(c => c.DeviceId!)).Distinct().ToArray();
-        return new(now, devices, (await db.LatestValues.AsNoTracking().Where(l => measured.Contains(l.DeviceId)).ToListAsync(stop)).ToLookup(l => l.DeviceId));
+        var sites = scenarios.Where(s => s.Modes.Length > 0).Select(s => s.Site.Id).Distinct().ToArray();
+        var modes = sites.Length == 0 ? [] : await db.PlaceModes.AsNoTracking().Where(m => m.Enabled && sites.Contains(m.PlaceId)).ToDictionaryAsync(m => m.PlaceId, m => m.Mode, stop);
+        return new(now, devices, (await db.LatestValues.AsNoTracking().Where(l => measured.Contains(l.DeviceId)).ToListAsync(stop)).ToLookup(l => l.DeviceId), modes);
     }
 
     /// <summary>Hors ligne ou muette, la dernière valeur d'une carte ne prouve plus rien.</summary>
@@ -59,11 +62,13 @@ internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> d
         return values.Count == 0 ? null : s.Comparison == Comparison.Above ? values.Max() : values.Min();
     }
 
-    /// <summary>Le moment : une pause, la nuit, les heures, les jours.</summary>
+    /// <summary>Le moment : une pause, le mode de la maison, la nuit, les heures, les jours.</summary>
     public IEnumerable<ScenarioGate> Moment(Scenario s)
     {
-        var place = s.Device!.Place!;
+        var place = s.Site;
         if (place.IsPaused(now)) yield return new(ScenarioGateKind.Pause, false);
+        // Le mode trouvé n'est pas gardé : le journal dirait où en était la maison.
+        if (s.Modes.Length > 0) yield return new(ScenarioGateKind.Mode, modes.TryGetValue(place.Id, out var mode) && s.Modes.Contains(mode));
         if (s.Window is not { } window) yield break;
         // Tous les jours d'abord : on sait alors si c'est l'heure qui ne va pas, ou le jour.
         var hour = (window with { Days = "1234567" }).Contains(now, s.Zone, place.Position);

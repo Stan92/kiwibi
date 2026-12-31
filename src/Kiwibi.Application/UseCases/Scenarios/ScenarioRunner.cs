@@ -7,6 +7,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Mails;
+using Kiwibi.Application.Modes;
 using Kiwibi.Application.Notices;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenes;
@@ -64,6 +65,8 @@ public sealed class ScenarioRunner(
         /// <summary>Une suite reprise plus tard que cela est notée en retard.</summary>
         private static readonly TimeSpan OnTime = TimeSpan.FromMinutes(1);
         private Situation _situation = null!;
+        /// <summary>Le dernier changement de mode de chaque lieu suivi. Un mode déjà quitté ne fait plus rien partir.</summary>
+        private Dictionary<Guid, ModeChange> _moves = [];
 
         public async Task RunAsync()
         {
@@ -74,15 +77,18 @@ public sealed class ScenarioRunner(
 
             var due = await db.ScenarioRuns.AsNoTracking().Where(r => r.Result == ScenarioResult.Waiting && r.NextAt <= now).OrderBy(r => r.NextAt).ToListAsync(stop);
             var ids = due.Select(r => r.ScenarioId).ToArray();
-            var started = due.Count == 0 ? [] : await db.Scenarios.AsNoTracking().Include(s => s.Device).ThenInclude(d => d!.Place).Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, stop);
+            var started = due.Count == 0 ? [] : await db.Scenarios.AsNoTracking().Include(s => s.Place).Include(s => s.Device).ThenInclude(d => d!.Place).Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, stop);
             foreach (var run in due.Where(r => started.ContainsKey(r.ScenarioId)))
                 await GuardAsync(run.ScenarioId, () => ResumeAsync(started[run.ScenarioId], run));
             db.ShowTrash = false;
 
-            var scenarios = await db.Scenarios.AsNoTracking().Include(s => s.Device).ThenInclude(d => d!.Place).Where(s => s.Enabled).OrderBy(s => s.Id).ToListAsync(stop);
+            var scenarios = await db.Scenarios.AsNoTracking().Include(s => s.Place).Include(s => s.Device).ThenInclude(d => d!.Place).Where(s => s.Enabled).OrderBy(s => s.Id).ToListAsync(stop);
             _situation = await Situation.ReadAsync(db, scenarios, now, stop);
             var waiting = (await db.ScenarioRuns.AsNoTracking().Where(r => r.Result == ScenarioResult.Waiting && !r.Back).OrderBy(r => r.At).ToListAsync(stop)).ToLookup(r => r.ScenarioId);
             var events = await db.NewEventsAsync(scenarios, stop);
+            _moves = [];
+            foreach (var site in scenarios.Where(s => s.Kind == AlertKind.Mode).Select(s => s.Site.Id).Distinct())
+                if (await db.ModeChanges.AsNoTracking().Where(c => c.PlaceId == site).OrderByDescending(c => c.Id).FirstOrDefaultAsync(stop) is { } move) _moves[site] = move;
             foreach (var scenario in scenarios)
                 await GuardAsync(scenario.Id, () => ApplyAsync(scenario, events, waiting[scenario.Id].LastOrDefault(r => r.Rest?.Revision == scenario.Revision)));
         }
@@ -101,9 +107,9 @@ public sealed class ScenarioRunner(
         /// <param name="waiting">Son départ qui attend encore d'envoyer la suite.</param>
         private async Task ApplyAsync(Scenario s, List<Reported> events, ScenarioRun? waiting)
         {
-            if (s.Night && s.Device!.Place!.Position is null)
+            if (s.Night && s.Site.Position is null)
             {
-                await SuspendAsync(s, ScenarioCheck.NoNight(s.Device.Place.Name), lost: false);
+                await SuspendAsync(s, ScenarioCheck.NoNight(s.Site.Name), lost: false);
                 return;
             }
             // Une lumière allumée rend souvent fausse la condition qui l'a allumée : pour prolonger, seul le moment compte.
@@ -117,12 +123,15 @@ public sealed class ScenarioRunner(
                 AlertKind.Offline => new Reading(!s.Device!.Online && s.Device.LastSeenAt is not null, s.Device.LastSeenAt, Allowed: allowed),
                 AlertKind.Measure => Measure(s, allowed),
                 AlertKind.State => State(s, allowed),
-                _ => new Reading(s.Seen(s.DeviceId, events).Any(e => now - e.At < EventLife), Allowed: allowed, Momentary: true),
+                AlertKind.Mode => new Reading(_moves.TryGetValue(s.Site.Id, out var move) && move.Id.CompareTo(s.EventCursor) > 0
+                    && move.To == ModeWords.Read(s.State) && now - move.At < EventLife, Allowed: allowed, Momentary: true),
+                _ => new Reading(s.Seen(s.DeviceId!, events).Any(e => now - e.At < EventLife), Allowed: allowed, Momentary: true),
             };
             var before = new TriggerState(s.Since, s.Fired, s.Engaged, s.DepartedAt);
             var (after, departure) = Trigger.Next(before, reading, TimeSpan.FromMinutes(s.Minutes), s.ReturnStep is not null, now, waiting is not null);
             if (waiting is not null && departure == Departure.Held) departure = Departure.None;
-            var cursor = s.IsMomentary() && events.Count > 0 ? events[^1].Id : s.EventCursor;
+            var cursor = s.IsMomentary() && events.Count > 0 ? events[^1].Id
+                : s.Kind == AlertKind.Mode && _moves.TryGetValue(s.Site.Id, out var last) && last.Id.CompareTo(s.EventCursor) > 0 ? last.Id : s.EventCursor;
             // Une situation qui dure n'est notée qu'une fois par raison ; chaque événement compte.
             var heldBy = reading.Momentary || reading.Holds != true || departure == Departure.Forward ? null
                 : departure == Departure.Held ? refusal!.Key : s.HeldBy;
@@ -280,7 +289,7 @@ public sealed class ScenarioRunner(
             var lostRight = T($"{author.Name} n'a plus accès à un des appareils, ou plus le droit de le commander.");
             // Au retour, seul l'appareil surveillé compte ; après une attente, même plus lui : ce qui a été ouvert doit pouvoir
             // se refermer. Chaque commande vérifie ensuite ses propres droits.
-            string[] needed = resumed ? [] : run.Back ? [s.DeviceId] : [.. s.Conditions.Select(c => c.DeviceId!).Append(s.DeviceId).Distinct()];
+            string[] needed = resumed ? [] : run.Back ? [s.DeviceId!] : [.. s.Conditions.Select(c => c.DeviceId).Append(s.DeviceId).OfType<string>().Distinct()];
             if (await db.Devices.CountAsync(d => needed.Contains(d.Id), stop) < needed.Length)
                 return Nothing(T("Un des appareils de « Seulement si » n'existe plus."), lost: false);
             await using var scope = scopes.CreateAsyncScope();
@@ -288,9 +297,11 @@ public sealed class ScenarioRunner(
             if (await scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Devices.CountAsync(d => needed.Contains(d.Id), stop) < needed.Length)
                 return Nothing(lostRight);
 
+            var here = await scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Places.AnyAsync(p => p.Id == s.Site.Id, stop);
+            if (!here && !resumed && s.DeviceId is null) return Nothing(T($"{author.Name} n'a plus accès à ce lieu."));
+
             // Les messages d'abord : une carte lente ou absente ne les retient pas.
             var told = new Dictionary<ScenarioStep, ScenarioRunStep>(ReferenceEqualityComparer.Instance);
-            var here = await scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Places.AnyAsync(p => p.Id == s.Device!.PlaceId, stop);
             foreach (var step in steps.Select(x => x.Step).Where(x => x.Message is not null))
                 told[step] = here ? await MessageAsync(s, step.Message!, value, run.At) : new(null, null, null, lostRight.In(Language.French), Told: []);
             if (told.Count > 0) await db.SaveChangesAsync(stop);
@@ -312,6 +323,23 @@ public sealed class ScenarioRunner(
                 if (told.TryGetValue(step, out var message))
                 {
                     done.Add(message);
+                    continue;
+                }
+                if (step.Mode is { } mode)
+                {
+                    var changed = await scope.ServiceProvider.GetRequiredService<ICommandHandler<ChangeMode, ModeChanged>>()
+                        .HandleAsync(new ChangeMode(mode.PlaceId, mode.Mode, null, Scheduled: true), stop);
+                    if (changed.Value is { } moved)
+                    {
+                        done.Add(ScenarioRunStep.Of(step, null, null));
+                        if (moved.Run is { } launched) done.AddRange(LinesOf(new ScenarioStep(null, SceneSteps.Order, [], Scene: moved.Scene), launched));
+                        continue;
+                    }
+                    done.Add(ScenarioRunStep.Of(step, null, changed.Error!.Message.In(Language.French)));
+                    // Changé par quelqu'un au même instant : ce n'est que pour cette fois.
+                    if (changed.Error.Kind == ErrorKind.Conflict || broken is not null) continue;
+                    lost = await db.PlaceModes.AnyAsync(m => m.PlaceId == mode.PlaceId && m.Enabled, stop);
+                    broken = lost ? T($"{author.Name} n'a plus accès à ce lieu.") : T("Ce lieu ne se sert plus des modes de la maison.");
                     continue;
                 }
                 if (step.Scene is { } scene)
@@ -361,11 +389,11 @@ public sealed class ScenarioRunner(
         {
             var value = measured is { } number ? (await catalogs.GetAsync(stop)).QuantityOf(s, number) : (Quantity?)null;
             var told = new List<Guid>();
-            foreach (var person in await db.PlaceReadersAsync(account, s.Device!.PlaceId, stop))
+            foreach (var person in await db.PlaceReadersAsync(account, s.Site.Id, stop))
             {
                 if (message.People is { } chosen && !chosen.Contains(person)) continue;
                 var hour = new LocalHour((await LocalTimes.ForUserAsync(db, person, at, stop)).At);
-                if (await db.AddNoticeAsync(person, Ready(s.Name), [MessageText.Fill(message.Text!, s.Device.Name, hour, value)], "automations", now, stop))
+                if (await db.AddNoticeAsync(person, Ready(s.Name), [MessageText.Fill(message.Text!, s.Device?.Name ?? s.Site.Name, hour, value)], "automations", now, stop))
                     told.Add(person);
             }
             return new ScenarioRunStep(null, null, null,
@@ -391,7 +419,7 @@ public sealed class ScenarioRunner(
             }
             run.Result = run.Steps.Any(x => x.Error is not null) ? ScenarioResult.Failed : ScenarioResult.Done;
             await db.SaveChangesAsync(stop);
-            if (await db.Scenarios.AsNoTracking().Include(s => s.Device).SingleOrDefaultAsync(s => s.Id == run.ScenarioId, stop) is not { } scenario) return;
+            if (await db.Scenarios.AsNoTracking().Include(s => s.Place).Include(s => s.Device).ThenInclude(d => d!.Place).SingleOrDefaultAsync(s => s.Id == run.ScenarioId, stop) is not { } scenario) return;
             if (run.Result == ScenarioResult.Failed) await TellFailureAsync(scenario, run);
             await ChangedAsync(scenario);
         }
@@ -416,7 +444,7 @@ public sealed class ScenarioRunner(
             var devices = await db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, stop);
             await TellAsync(s, [s.CreatedBy], [T("Il s'est déclenché, mais une étape n'a pas abouti."),
                 .. run.Steps.Where(x => x.Error is not null).Select(x =>
-                    Join(" : ", x.Told is not null ? T("Message") : x.DeviceId is null ? x.Scene is null ? T("Pièce") : T("Ambiance") : devices.TryGetValue(x.DeviceId, out var device) ? Ready(DeviceOrders.TargetName(device, x.Type, x.Element)) : T("Appareil supprimé"), Ready(x.Error!)))]);
+                    Join(" : ", x.Told is not null ? T("Message") : x.Mode is not null ? T("Mode de la maison") : x.DeviceId is null ? x.Scene is null ? T("Pièce") : T("Ambiance") : devices.TryGetValue(x.DeviceId, out var device) ? Ready(DeviceOrders.TargetName(device, x.Type, x.Element)) : T("Appareil supprimé"), Ready(x.Error!)))]);
         }
 
         /// <param name="lost">L'auteur n'y peut plus rien : ce sont les administrateurs du lieu qui sont prévenus.</param>
@@ -428,7 +456,7 @@ public sealed class ScenarioRunner(
                     .SetProperty(x => x.Enabled, false).SetProperty(x => x.Suspended, saved).SetProperty(x => x.Engaged, false)
                     .SetProperty(x => x.Revision, x => x.Revision + 1), stop) == 0) return;
             await trail.NoteAsync(db, s, ChangeAction.Updated, stop, new Dictionary<string, object?> { [nameof(Scenario.Enabled)] = false });
-            await TellAsync(s, lost ? await db.PlaceManagersAsync(account, s.Device!.PlaceId, stop) : [s.CreatedBy],
+            await TellAsync(s, lost ? await db.PlaceManagersAsync(account, s.Site.Id, stop) : [s.CreatedBy],
                 [reason, ScenarioCheck.Suspended]);
             await ChangedAsync(s);
         }
@@ -441,6 +469,6 @@ public sealed class ScenarioRunner(
             await db.SaveChangesAsync(stop);
         }
 
-        private Task ChangedAsync(Scenario s) => notifier.NotifyAsync(account, s.Device!.PlaceId, "scenario", s.DeviceId);
+        private Task ChangedAsync(Scenario s) => notifier.NotifyAsync(account, s.Site.Id, "scenario", s.DeviceId ?? "");
     }
 }

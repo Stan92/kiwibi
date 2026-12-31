@@ -1,3 +1,4 @@
+using Kiwibi.Application.Modes;
 using Kiwibi.Core.Modes;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Scenarios;
@@ -419,7 +420,10 @@ public sealed class Favorite : IAccountOwned
 /// <param name="Scene">Une ambiance à lancer, telle qu'elle sera à ce moment-là.</param>
 public sealed record ScenarioStep(
     string? DeviceId, string? Type, Dictionary<string, string>? Data, ScenarioMessage? Message = null, int? Wait = null, RoomTarget? Room = null,
-    Guid? Scene = null);
+    Guid? Scene = null, ModeTarget? Mode = null);
+
+/// <summary>Le mode dans lequel un automatisme met un lieu.</summary>
+public sealed record ModeTarget(Guid PlaceId, HouseMode Mode);
 
 /// <summary>Une pièce dont un automatisme commande les lumières.</summary>
 /// <param name="RoomId">Null : tout le lieu.</param>
@@ -526,14 +530,22 @@ public sealed class Scenario : IAccountOwned, ITrashable, ITrigger
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid AccountId { get; set; }
     public required string Name { get; set; }
-    /// <summary>L'appareil surveillé. Le supprimer supprime le scénario.</summary>
-    public required string DeviceId { get; set; }
+    /// <summary>L'appareil surveillé. Le supprimer supprime le scénario. Null : il suit le mode d'un lieu (<see cref="PlaceId"/>).</summary>
+    public string? DeviceId { get; set; }
     public Device? Device { get; set; }
+    public Guid? PlaceId { get; set; }
+    public Place? Place { get; set; }
+    /// <summary>Le lieu où il se déclenche. À lire avec lui.</summary>
+    public Place Site => Place ?? Device?.Place ?? throw new InvalidOperationException("Le lieu d'un scénario n'a pas été lu.");
+    /// <summary>« Seulement si » le lieu est dans un de ces modes ; vide : toujours.</summary>
+    public HouseMode[] Modes { get; set; } = [];
+    /// <summary>Ses départs diraient où en est la maison.</summary>
+    internal bool UsesMode => ModeWords.Uses(Kind, Modes, Steps.Append(ReturnStep));
     public AlertKind Kind { get; set; }
     public string? Signal { get; set; }
     public Comparison? Comparison { get; set; }
     public double? Threshold { get; set; }
-    /// <summary>Pour un état, comme une règle d'alerte : la valeur attendue, « open », et le seul élément surveillé (vide : tous).</summary>
+    /// <summary>Pour un état, comme une règle d'alerte : la valeur attendue, « open », et le seul élément surveillé (vide : tous). Pour un mode : « away ».</summary>
     public string? State { get; set; }
     public string? Element { get; set; }
     /// <summary>Comme pour une règle d'alerte : la durée minimale de la condition, ou de l'absence avant un retour.</summary>
@@ -615,13 +627,13 @@ public enum ScenarioResult
 public sealed record ScenarioRunStep(
     string? DeviceId, string? Type, Guid? CommandId, string? Error, string? Element = null, Guid[]? Told = null,
     int? Wait = null, int Again = 0, int? Late = null, Dictionary<string, string>? Data = null,
-    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null)
+    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null, ModeTarget? Mode = null)
 {
     private const int Short = 20;
 
     public static ScenarioRunStep Of(ScenarioStep step, Guid? command, string? error) => new(
         step.DeviceId, step.Type, command, error, step.Data?.GetValueOrDefault(Elements.DataKey),
-        Data: step.Data?.Where(d => d.Key != Elements.DataKey && d.Value.Length <= Short).ToDictionary(), Room: step.Room, Scene: step.Scene);
+        Data: step.Data?.Where(d => d.Key != Elements.DataKey && d.Value.Length <= Short).ToDictionary(), Room: step.Room, Scene: step.Scene, Mode: step.Mode);
 }
 
 /// <summary>Ce qu'il reste à faire après une attente, tel que c'était au départ : modifier le scénario n'y change rien.</summary>

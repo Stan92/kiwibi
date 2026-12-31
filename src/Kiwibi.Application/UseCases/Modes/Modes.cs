@@ -83,7 +83,12 @@ public sealed class SaveModeSettingsHandler(KiwibiDbContext db, CurrentAccount c
 
     /// <summary>Le nom de ce qui dépend du mode de ce lieu.</summary>
     private async Task<List<string>> UsersAsync(Guid place, CancellationToken stop) =>
-        [.. (await ModeForecast.RulesOf(db, place).AsNoTracking().OrderBy(r => r.Name).ToListAsync(stop)).Where(r => r.Modes.Length > 0).Select(r => $"« {r.Name} »")];
+        [.. (await ModeForecast.RulesOf(db, place).AsNoTracking().ToListAsync(stop)).Where(r => r.Modes.Length > 0).Select(r => r.Name)
+            // Un scénario d'un autre lieu peut aussi changer le mode de celui-ci.
+            .Concat((await db.Scenarios.AsNoTracking().Include(s => s.Device).ToListAsync(stop))
+                .Where(s => s.UsesMode && ((s.PlaceId ?? s.Device!.PlaceId) == place && (s.Kind == AlertKind.Mode || s.Modes.Length > 0)
+                    || s.Steps.Append(s.ReturnStep).Any(x => x?.Mode?.PlaceId == place))).Select(s => s.Name))
+            .Distinct().Order().Select(name => $"« {name} »")];
 
     private static bool Read(string? text, out TimeOnly? time)
     {
@@ -137,11 +142,12 @@ public sealed class ModeForecast(KiwibiDbContext db, SceneSender scenes)
 }
 
 /// <param name="Until">La fin de « Absent » ou « Vacances » ; null : jusqu'à ce que quelqu'un le change.</param>
+/// <param name="Scheduled">Un scénario le change, au nom de son auteur.</param>
 [AllowedFor(MemberRole.User)]
-public sealed record ChangeMode(Guid PlaceId, HouseMode Mode, DateTimeOffset? Until);
+public sealed record ChangeMode(Guid PlaceId, HouseMode Mode, DateTimeOffset? Until, bool Scheduled = false);
 
 /// <param name="Run">Ce qu'a donné l'ambiance du mode ; null s'il n'en lance pas.</param>
-public sealed record ModeChanged(SceneRunView? Run);
+public sealed record ModeChanged(SceneRunView? Run, Guid? Scene = null);
 
 public sealed class ChangeModeHandler(
     KiwibiDbContext db, CurrentAccount current, ModeChanger changer, ICommandHandler<RunScene, SceneRunView> run, TimeProvider clock)
@@ -158,16 +164,18 @@ public sealed class ChangeModeHandler(
             if (!command.Mode.IsEmpty()) return Error.Invalid(T("Seuls « Absent » et « Vacances » se terminent à une date."));
             if (until <= now || until > now + HouseModes.Longest) return Error.Invalid(T("Choisissez une date de retour dans l'année qui vient."));
         }
-        if (!await changer.ChangeAsync(known, command.Mode, command.Until, ModeOrigin.Person, now, stop))
+        // Déjà dans ce mode, un scénario n'y change rien : la date de retour choisie par une personne reste.
+        if (command.Scheduled && command.Mode == known.Mode) return new ModeChanged(null);
+        if (!await changer.ChangeAsync(known, command.Mode, command.Until, command.Scheduled ? ModeOrigin.Scenario : ModeOrigin.Person, now, stop))
             return new Error(ErrorKind.Conflict, T("Quelqu'un vient de changer le mode : regardez-le de nouveau."));
         // Déjà dans ce mode : seule sa fin a changé.
         if (command.Mode == known.Mode || !known.Scenes.TryGetValue(command.Mode, out var scene)) return new ModeChanged(null);
-        return new ModeChanged((await run.HandleAsync(new RunScene(scene), stop)).Value);
+        return new ModeChanged((await run.HandleAsync(new RunScene(scene, command.Scheduled), stop)).Value, scene);
     }
 }
 
 /// <summary>Écrit un changement de mode, quelle qu'en soit la cause.</summary>
-public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAccountNotifier notifier)
+public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAccountNotifier notifier, Scenarios.ScenarioRunner scenarios)
 {
     /// <returns>Faux si le mode a changé entre-temps : rien n'est alors écrit.</returns>
     internal async Task<bool> ChangeAsync(PlaceMode known, HouseMode to, DateTimeOffset? until, ModeOrigin origin, DateTimeOffset now, CancellationToken stop)
@@ -190,6 +198,7 @@ public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAcc
                     .ExecuteUpdateAsync(s => s.SetProperty(r => r.WatchedFrom, now), stop);
         }
         await transaction.CommitAsync(stop);
+        if (!same) scenarios.Wake();
         await notifier.NotifyAsync(known.AccountId, known.PlaceId, "mode", "");
         return true;
     }

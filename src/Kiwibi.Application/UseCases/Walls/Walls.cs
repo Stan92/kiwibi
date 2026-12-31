@@ -71,6 +71,9 @@ internal static class WallScope
         var shownPlaces = widgets.Select(w => w.PlaceId).OfType<Guid>().Distinct().ToList();
         if (current.Places is { } mine && shownPlaces.Any(p => !mine.Contains(p))) return Error.Forbidden;
         if (await db.Places.CountAsync(p => shownPlaces.Contains(p.Id), stop) != shownPlaces.Count) return Error.Invalid(T("Ce lieu n'existe plus."));
+        var moded = widgets.Where(w => w.Kind == WidgetKind.Mode).Select(w => w.PlaceId!.Value).Distinct().ToList();
+        if (await db.PlaceModes.CountAsync(m => m.Enabled && moded.Contains(m.PlaceId), stop) != moded.Count)
+            return Error.Invalid(T("Ce lieu ne se sert pas des modes de la maison."));
         var holders = widgets.Select(w => w.DeviceId).OfType<string>().Distinct().ToList();
         var devices = await db.Devices.AsNoTracking().Where(d => holders.Contains(d.Id)).ToDictionaryAsync(d => d.Id, stop);
         if (devices.Count != holders.Count) return Error.Invalid(T("Cet appareil n'existe plus."));
@@ -328,7 +331,7 @@ public sealed record WallWidgetView(
 /// <param name="Buttons">Vides si les commandes ne sont pas permises, et sans ceux dont l'appareil n'est plus visible.</param>
 public sealed record WallView(
     string Name, List<WallPlaceView> Places, bool Commands, string? NightFrom, string? NightTo, List<WallWidgetView> Widgets,
-    List<WallDeviceView> Devices, List<WallAlertView> Alerts, List<WallButtonView> Buttons, List<WallSceneView> Scenes);
+    List<WallDeviceView> Devices, List<WallAlertView> Alerts, List<WallButtonView> Buttons, List<WallSceneView> Scenes, List<WallModeView> Modes);
 
 /// <summary>Tout ce que montre l'écran, en une lecture. Null hors d'une session d'écran.</summary>
 public sealed record GetWall;
@@ -378,7 +381,8 @@ public sealed class GetWallHandler(KiwibiDbContext db, CurrentAccount current, L
         return new WallView(wall.Name, places, wall.Commands, WallScope.Say(wall.NightFrom), WallScope.Say(wall.NightTo), widgets,
             [.. shown.Select(d => new WallDeviceView(d.Id, d.Name, d.PlaceId, d.Online, d.LastSeenAt,
                 [.. values[d.Id].Select(v => new WallValueView(v.Metric, v.Value, v.At))]))],
-            alerts, await WallButtons.ViewsAsync(db, wall, stop), await WallScenes.ViewsAsync(db, wall, now, stop));
+            alerts, await WallButtons.ViewsAsync(db, wall, stop), await WallScenes.ViewsAsync(db, wall, now, stop),
+            await WallModes.ViewsAsync(db, wall, stop));
     }
 }
 

@@ -21,6 +21,7 @@ import { WallChart } from './wall-chart';
 import { WallInstall } from './wall-install';
 import { WallLive } from './wall-live';
 import { WallPhoto } from './wall-photo';
+import { WallMode } from './wall-mode';
 import { WallScene } from './wall-scene';
 
 /** Relue de toute façon : la liaison en direct peut manquer un changement, et le serveur note ainsi que l'écran vit. */
@@ -38,7 +39,7 @@ const JUST_PASSED = 60_000;
  */
 @Component({
   selector: 'kiwibi-wall-page',
-  imports: [FormsModule, NgTemplateOutlet, TranslatePipe, WallButton, WallChart, WallInstall, WallLive, WallPhoto, WallScene],
+  imports: [FormsModule, NgTemplateOutlet, TranslatePipe, WallButton, WallChart, WallInstall, WallLive, WallMode, WallPhoto, WallScene],
   // La nuit, la caméra se regarde en pleine lumière.
   host: { class: 'kb-wall', '[class.kb-wall-night]': 'night() && !watched()', '[class.kb-wall-watching]': '!!watched()' },
   template: `
@@ -150,6 +151,9 @@ const JUST_PASSED = 60_000;
                 }
                 @case ('scene') {
                   <kiwibi-wall-scene [one]="tile.scene" (said)="say($event)" />
+                }
+                @case ('mode') {
+                  <kiwibi-wall-mode [one]="tile.mode" (said)="say($event)" />
                 }
                 @case ('button') {
                   @if (tile.button; as button) {
@@ -313,6 +317,7 @@ export class WallPage implements OnInit, OnDestroy {
         passed: (this.passed()[widget.index]?.until ?? 0) > this.clock.now(),
         button: widget.kind === 'button' ? view.buttons.find((b) => b.index === widget.index) ?? null : null,
         scene: widget.kind === 'scene' ? view.scenes.find((s) => s.index === widget.index) ?? null : null,
+        mode: widget.kind === 'mode' ? view.modes.find((m) => m.index === widget.index) ?? null : null,
       };
     });
   });

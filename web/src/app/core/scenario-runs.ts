@@ -4,7 +4,7 @@ import { dateTime } from './format';
 import { dateFormat, locale } from './locale';
 import {
   Names, ScenarioCondition, ScenarioDraft, ScenarioGate, ScenarioRun, ScenarioRunStep, WaitingRun, chainText, conditionText, isWait, limitText, lineText, lower, measured,
-  elementName, lightsOrder, lightsText, messagePreview, peopleText, sceneText, stepText, targetText, watchedName,
+  elementName, lightsOrder, modeText, modesText, whereOf, lightsText, messagePreview, peopleText, sceneText, stepText, targetText, watchedName,
 } from './scenarios';
 import { t } from './translation';
 
@@ -45,6 +45,7 @@ export function heldText(gate: ScenarioGate, names: Names): string {
     case 'night': return t('il ne faisait pas nuit');
     case 'hours': return t("ce n'était pas l'heure choisie");
     case 'day': return t("ce n'était pas un jour choisi");
+    case 'mode': return t("la maison n'était pas dans un des modes choisis");
     default: {
       const [name, value] = [checkedName(gate.condition!, names), foundText(gate, names)];
       return value ? t('« {{name}} » était à : {{value}}', { name, value }) : t('l’état de « {{name}} » n’était pas connu', { name });
@@ -60,6 +61,7 @@ function gateItem(gate: ScenarioGate, draft: ScenarioDraft, names: Names): Trail
     case 'pause': return { mark, title: t('Les automatismes sont en pause') };
     case 'night': return { mark, title: t('Il fait nuit'), detail: gate.met ? t('Oui') : t('Non : il fait encore jour') };
     case 'hours': return { mark, title: t('Entre {{from}} et {{to}}', { from: draft.only?.from, to: draft.only?.to }), detail: now };
+    case 'mode': return { mark, title: capital(modesText(draft.modes ?? [])), detail: gate.met ? t('Oui') : t('Non : elle est dans un autre mode') };
     case 'day': return { mark, title: t('Un des jours choisis'), detail: gate.met ? t('Oui') : t("Non : pas aujourd'hui") };
     default: {
       const value = foundText(gate, names);
@@ -79,6 +81,7 @@ function refusalText(gate: ScenarioGate, names: Names): string {
     case 'night': return t('Il ne fait pas nuit.');
     case 'hours': return t("Ce n'est pas l'heure choisie.");
     case 'day': return t("Aujourd'hui n'est pas un des jours choisis.");
+    case 'mode': return t("La maison n'est pas dans un des modes choisis.");
     default: {
       const [name, value] = [checkedName(gate.condition!, names), foundText(gate, names)];
       return value ? t('« {{name}} » est à : {{value}}.', { name, value }) : t('Kiwibi ne connaît pas l’état de « {{name}} » en ce moment.', { name });
@@ -115,11 +118,12 @@ export function trialStory(trial: ScenarioTrial, draft: ScenarioDraft, names: Na
     const mark = trial.leaves ? 'ok' : 'idle';
     if (isWait(step)) return { mark: trial.leaves ? 'wait' : 'idle', title };
     if (step.message) {
-      const told = telling(peopleText(step.message, draft.deviceId, names));
+      const told = telling(peopleText(step.message, whereOf(draft), names));
       return found?.people?.length
         ? { mark, title: told, detail: t('Message pour {{people}} : « {{text}} »', { people: list(found.people), text: found.text ?? messagePreview(step.message.text, draft, names) }) }
         : { mark: 'no', title: told, detail: t('Personne ne le recevrait : chacun choisit ses messages dans « Mon compte »') };
     }
+    if (step.mode) return { mark, title };
     if (step.room || step.scene) {
       const [lights, missed] = [found?.lights ?? [], found?.missed ?? []];
       return {
@@ -159,6 +163,10 @@ function commandText(step: ScenarioRunStep, names: Names): { device: string; tit
   if (isScene(step)) {
     const name = names.scene?.(step.scene!) ?? t('ambiance supprimée');
     return { device: name, title: sceneText(name) };
+  }
+  if (step.mode) {
+    const house = names.house?.(step.mode.placeId) ?? t('lieu qui ne se sert plus des modes');
+    return { device: house, title: modeText(step.mode.mode, house) };
   }
   const id = step.deviceId ?? '';
   const command = { deviceId: id, type: step.type, data: { ...step.data, ...(step.element && { [elementKey]: step.element }) } };

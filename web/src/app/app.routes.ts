@@ -126,6 +126,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/places/places').then((m) => m.Places),
       },
       {
+        path: 'modes',
+        title: mark('Modes de la maison - Kiwibi'),
+        canActivate: [manager],
+        loadComponent: () => import('./pages/modes/modes').then((m) => m.ModesPage),
+      },
+      {
         path: 'alerts',
         title: mark('Alertes - Kiwibi'),
         loadComponent: () => import('./pages/alerts/alerts').then((m) => m.Alerts),

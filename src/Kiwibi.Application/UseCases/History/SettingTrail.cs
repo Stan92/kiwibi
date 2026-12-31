@@ -164,7 +164,8 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             await names.MemberPlacesAsync(m.AccountId, m.UserId, stop)),
         AlertRule r => new(r.AccountId, ChangeSubject.Rule, r.Id.ToString(), r.Name,
             r.PlaceId is { } place ? [place] : r.DeviceId is { } id ? await names.PlacesOfAsync(id, stop) : []),
-        Scenario s => new(s.AccountId, ChangeSubject.Scenario, s.Id.ToString(), s.Name, await names.PlacesOfAsync(s.DeviceId, stop)),
+        Scenario s => new(s.AccountId, ChangeSubject.Scenario, s.Id.ToString(), s.Name,
+            s.PlaceId is { } site ? [site] : await names.PlacesOfAsync(s.DeviceId!, stop)),
         Scene s => new(s.AccountId, ChangeSubject.Scene, s.Id.ToString(), s.Name, [s.PlaceId]),
         // La fin d'une commande à durée limitée n'est pas un réglage : la commande est déjà dans son journal.
         Schedule s when s.Undoes is null => new(s.AccountId, ChangeSubject.Schedule, s.Id.ToString(),

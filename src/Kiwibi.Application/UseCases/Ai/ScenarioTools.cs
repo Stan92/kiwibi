@@ -89,6 +89,7 @@ public sealed class ScenarioTools(
         CancellationToken stop = default)
     {
         if (!drafts.HasRoom) return ProposalDrafts.Full;
+        if (kind == AlertKind.Mode) return ProposalDrafts.Refused("Un scénario qui suit le mode de la maison se crée à la main : page « Automatismes », bouton « Nouveau scénario ».");
         if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == device && d.ForAssistant, stop) is not { } trigger) return ReadingTools.Missing;
         if (trigger.Ai.Hides(signal)) return ReadingTools.Confidential;
         if (kind == AlertKind.State && trigger.Ai.HidesElementNames) return ReadingTools.Confidential;

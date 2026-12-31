@@ -572,8 +572,11 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
         {
             Owned(e);
             e.HasQueryFilter(s => s.AccountId == AccountId && (ShowTrash || s.DeletedAt == null)
-                && Set<Device>().Any(d => d.Id == s.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+                && (Set<Device>().Any(d => d.Id == s.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId)))
+                    || Set<Place>().Any(p => p.Id == s.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id)))));
             e.Ignore(s => s.Window);
+            e.Ignore(s => s.Site);
+            e.Ignore(s => s.UsesMode);
             e.Ignore(s => s.Zone);
             e.Property(s => s.Name).HasMaxLength(60);
             e.Property(s => s.Kind).HasConversion<string>().HasMaxLength(20);
@@ -587,7 +590,9 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             JsonOf(e.Property(s => s.Steps));
             JsonOf(e.Property(s => s.ReturnStep!));
             JsonOf(e.Property(s => s.Conditions)).HasDefaultValueSql("'[]'::jsonb");
-            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId);
+            JsonOf(e.Property(s => s.Modes)).HasDefaultValueSql("'[]'::jsonb");
+            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.Place).WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Découpée par mois, comme les autres journaux : la date fait partie de sa clé.

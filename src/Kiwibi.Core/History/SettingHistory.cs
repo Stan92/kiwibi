@@ -77,6 +77,7 @@ public static class SettingHistory
         ["Online"] = T("Retour en ligne"),
         ["State"] = T("État qui dure"),
         ["Change"] = T("Mesure qui change vite"),
+        ["Mode"] = T("Mode de la maison"),
     };
 
     private static readonly Dictionary<string, Text> Comparisons = new()
@@ -113,6 +114,7 @@ public static class SettingHistory
     private static readonly HistoryField Comparison = new("comparison", T("Sens"), FieldKind.Choice, "Comparison", Comparisons);
     private static readonly HistoryField Kind = new("kind", T("Surveille"), FieldKind.Choice, "Kind", Kinds);
     private static readonly HistoryField Target = new("device", T("Appareil"), FieldKind.Device, "DeviceId");
+    private static readonly HistoryField Modes = new("modes", T("Seulement dans certains modes"), FieldKind.Count, "Modes");
     private static readonly HistoryField Places = new("places", T("Lieux"), FieldKind.Count, "PlaceIds");
     private static readonly HistoryField Devices = new("devices", T("Appareils"), FieldKind.Count, "DeviceIds");
 
@@ -148,12 +150,13 @@ public static class SettingHistory
         [ChangeSubject.Rule] =
         [
             Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"), new("room", T("Pièce"), FieldKind.Room, "RoomId"), Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
-            new("urgent", T("Urgente"), FieldKind.Flag, "Urgent"),
+            new("urgent", T("Urgente"), FieldKind.Flag, "Urgent"), Modes,
             new("silence", T("Heures et signes surveillés"), FieldKind.Hidden, "Silence"), new("away", T("Personne à la maison"), FieldKind.Hidden, "AwayUntil"), Enabled,
         ],
         [ChangeSubject.Scenario] =
         [
-            Name, Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
+            Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"), Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
+            Modes,
             new("window", T("Jours et heures"), FieldKind.Hidden, ["Days", "From", "To", "Night"]),
             new("conditions", T("Conditions sur un appareil"), FieldKind.Count, "Conditions"),
             new("steps", T("Étapes"), FieldKind.Count, "Steps"),

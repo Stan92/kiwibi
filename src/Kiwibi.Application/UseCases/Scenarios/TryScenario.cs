@@ -42,17 +42,19 @@ public sealed class TryScenarioHandler(KiwibiDbContext db, CurrentAccount curren
         var answer = await check.ReadAsync(command.Scenario, stop);
         if (answer.Value is not { } read) return answer.Error!;
         var now = clock.GetUtcNow();
-        var scenario = new Scenario { Name = read.Name, DeviceId = read.Device.Id, Device = read.Device, Steps = read.Steps };
+        var scenario = new Scenario { Name = read.Name, DeviceId = read.Device?.Id, Device = read.Device, Place = read.Device is null ? read.Site : null, Steps = read.Steps };
         read.Fill(scenario, command.Scenario);
 
         var situation = await Situation.ReadAsync(db, [scenario], now, stop);
         ScenarioGate[] gates = [.. situation.Moment(scenario), .. situation.Conditions(scenario)];
+        // Un collaborateur de Kiwibi n'a pas à savoir où en est la maison.
+        if (current.Assistance is not null) gates = [.. gates.Where(g => g.Kind != ScenarioGateKind.Mode)];
         var targets = read.Steps.Append(read.ReturnStep).Select(s => s?.DeviceId).OfType<string>().Distinct().ToArray();
         var online = await db.Devices.Where(d => targets.Contains(d.Id) && d.Online).Select(d => d.Id).ToHashSetAsync(stop);
         var value = await ValueAsync(scenario, situation, stop);
         var steps = new List<ScenarioTrialStep>();
         foreach (var step in read.Steps) steps.Add(await StepAsync(step));
-        return new ScenarioTrial(gates.All(g => g.Met), read.Device.Online || scenario.Kind is AlertKind.Offline or AlertKind.Online, gates, [.. steps],
+        return new ScenarioTrial(gates.All(g => g.Met), read.Device?.Online != false || scenario.Kind is AlertKind.Offline or AlertKind.Online, gates, [.. steps],
             read.ReturnStep is { } back ? await StepAsync(back) : null);
 
         async Task<ScenarioTrialStep> StepAsync(ScenarioStep step)
@@ -70,11 +72,11 @@ public sealed class TryScenarioHandler(KiwibiDbContext db, CurrentAccount curren
             }
             if (step.Message is not { } message) return new(step.DeviceId is { } id && !online.Contains(id));
             var people = new List<string>();
-            foreach (var person in await db.PlaceReadersAsync(read.Device.AccountId, read.Device.PlaceId, stop))
+            foreach (var person in await db.PlaceReadersAsync(read.Site.AccountId, read.Site.Id, stop))
                 if (message.People?.Contains(person) != false && await db.ReachableAsync(person, Topic.Automations, stop))
                     people.Add(await db.Users.Where(u => u.Id == person).Select(u => u.DisplayName).SingleAsync(stop));
             var hour = new LocalHour((await LocalTimes.ForUserAsync(db, current.UserId, now, stop)).At);
-            return new(false, [.. people], MessageText.Fill(message.Text!, read.Device.Name, hour, value).ToString());
+            return new(false, [.. people], MessageText.Fill(message.Text!, read.Device?.Name ?? read.Site.Name, hour, value).ToString());
         }
     }
 

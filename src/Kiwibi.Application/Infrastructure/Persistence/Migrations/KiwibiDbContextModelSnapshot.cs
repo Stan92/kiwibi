@@ -1937,7 +1937,6 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DeviceId")
-                        .IsRequired()
                         .HasColumnType("character varying(20)");
 
                     b.Property<string>("Element")
@@ -1970,6 +1969,12 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<int>("Minutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Modes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -1977,6 +1982,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Night")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("PlaceId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("RestartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2024,6 +2032,8 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasIndex("AccountId");
 
                     b.HasIndex("DeviceId");
+
+                    b.HasIndex("PlaceId");
 
                     b.ToTable("Scenarios");
                 });
@@ -3789,10 +3799,16 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasOne("Kiwibi.Application.Domain.Device", "Device")
                         .WithMany()
                         .HasForeignKey("DeviceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Kiwibi.Application.Domain.Place", "Place")
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Device");
+
+                    b.Navigation("Place");
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.ScenarioRun", b =>

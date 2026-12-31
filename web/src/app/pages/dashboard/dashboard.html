@@ -37,6 +37,7 @@
         @if (!failed() || now.watch.alerts.length) { <kiwibi-watch [home]="now" (changed)="reload()" /> }
         <kiwibi-unusual [unusual]="now.unusual" (changed)="reload()" />
         <kiwibi-absence />
+        <kiwibi-modes />
         <kiwibi-scenes />
         <kiwibi-favorites />
         <kiwibi-room-cards [cards]="now.rooms" />

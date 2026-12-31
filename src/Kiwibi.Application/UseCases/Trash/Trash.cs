@@ -179,9 +179,9 @@ public sealed class TrashReader(KiwibiDbContext db, CurrentAccount current, Tras
                 .ToListAsync(stop))
             .Select(r => new TrashItemView(TrashKind.AlertRule, r.Id.ToString(), r.Name, r.Device, r.Place, null, r.DeletedAt!.Value, r.DeletedBy, r.DeletedAt.Value + kept)));
         items.AddRange((await db.Scenarios.Where(s => s.DeletedAt != null)
-                .Select(s => new { s.Id, s.Name, Device = s.Device!.Name, s.DeletedAt, s.DeletedBy })
+                .Select(s => new { s.Id, s.Name, Device = s.Device == null ? null : s.Device.Name, Place = s.Place == null ? null : s.Place.Name, s.DeletedAt, s.DeletedBy })
                 .ToListAsync(stop))
-            .Select(s => new TrashItemView(TrashKind.Scenario, s.Id.ToString(), s.Name, s.Device, null, null, s.DeletedAt!.Value, s.DeletedBy, s.DeletedAt.Value + kept)));
+            .Select(s => new TrashItemView(TrashKind.Scenario, s.Id.ToString(), s.Name, s.Device, s.Place, null, s.DeletedAt!.Value, s.DeletedBy, s.DeletedAt.Value + kept)));
         items.AddRange((await db.Schedules.Where(s => s.DeletedAt != null)
                 .Select(s => new
                 {
@@ -250,9 +250,14 @@ public sealed class RestoreFromTrashHandler(KiwibiDbContext db, CurrentAccount c
                 return await Restored(db.AlertRules.Where(r => r.Id == Id(command)), stop);
             case TrashKind.Scenario:
                 var scenario = await db.Scenarios.Where(s => s.Id == Id(command) && s.DeletedAt != null)
-                    .Select(s => new { s.Device!.Name, s.Device.DeletedAt }).SingleOrDefaultAsync(stop);
+                    .Select(s => new
+                    {
+                        Device = s.Device != null && s.Device.DeletedAt != null ? s.Device.Name : null,
+                        Place = s.Place != null && s.Place.DeletedAt != null ? s.Place.Name : null,
+                    }).SingleOrDefaultAsync(stop);
                 if (scenario is null) return Error.NotFound;
-                if (scenario.DeletedAt is not null) return DeviceFirst(scenario.Name);
+                if (scenario.Device is not null) return DeviceFirst(scenario.Device);
+                if (scenario.Place is not null) return PlaceFirst(scenario.Place);
                 return await Restored(db.Scenarios.Where(s => s.Id == Id(command)), stop);
             case TrashKind.Schedule:
                 var schedule = await db.Schedules.Where(s => s.Id == Id(command) && s.DeletedAt != null)

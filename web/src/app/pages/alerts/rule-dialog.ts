@@ -9,6 +9,7 @@ import { label } from '../../core/elements';
 import { PageError } from '../../core/errors';
 import { latest } from '../../core/latest';
 import { Device } from '../../core/models';
+import { HouseMode, Modes } from '../../core/modes';
 import { Park } from '../../core/park';
 import { Rooms, iconOfRoom } from '../../core/rooms';
 import { SilenceDraft, firstSilence, firstSilenceMinutes } from '../../core/silence';
@@ -16,6 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { mark, t } from '../../core/translation';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { ModeChips } from '../../shared/mode-chips';
 import { RecentChange } from '../../shared/recent-change';
 import { RecentValues } from '../../shared/recent-values';
 import { SilenceFields } from './silence-fields';
@@ -42,7 +44,7 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
 
 /** Ajouter ou modifier une règle. Elle vaut pour un lieu, une de ses pièces, ou l'appareil donné dans « device ». */
 @Component({
-  imports: [ReactiveFormsModule, DialogFrame, RecentChange, RecentValues, SilenceFields, TranslatePipe],
+  imports: [ReactiveFormsModule, DialogFrame, ModeChips, RecentChange, RecentValues, SilenceFields, TranslatePipe],
   template: `
     <kiwibi-dialog
       [heading]="submit ? ('Modifier la proposition' | translate) : rule ? ('Modifier une règle' | translate) : ('Ajouter une règle' | translate)"
@@ -252,6 +254,11 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
           }
         }
 
+        @if (mayFollow()) {
+          <div class="form-label mt-3">{{ 'Seulement quand la maison est en' | translate }}</div>
+          <kiwibi-mode-chips [label]="'Seulement quand la maison est en' | translate" [(chosen)]="onlyIn" />
+          <div class="form-text">@if (onlyIn().length) { {{ 'Dans un autre mode, cette règle ne surveille pas.' | translate }} } @else { {{ 'Rien de choisi : elle surveille tout le temps.' | translate }} }</div>
+        }
         <label class="form-check form-switch mt-3">
           <input type="checkbox" role="switch" class="form-check-input" formControlName="urgent" aria-describedby="rule-urgent-help" />
           <span class="form-check-label">{{ 'Alerte urgente' | translate }}</span>
@@ -352,6 +359,10 @@ export class RuleDialog extends DialogBase implements OnInit {
     const senders = Object.entries(this.reports() ?? {}).filter(([, one]) => one.placeId === this.placeId() && (!this.roomId() || one.roomId === this.roomId()) && one.signals.includes(this.measure()));
     return this.target() ?? (senders.length === 1 ? senders[0][0] : null);
   });
+  private readonly modes = inject(Modes);
+  protected readonly onlyIn = signal<HouseMode[]>([]);
+  /** « Aucun signe » suit déjà le mode de lui-même : il attend quand la maison est vide. */
+  protected readonly mayFollow = computed(() => this.kind() !== 'silence' && this.modes.uses(this.watchedPlace()));
   /** Pour « aucun signe » : les heures, les détecteurs et l'accord. */
   protected readonly silence = signal<SilenceDraft>(firstSilence());
   private readonly fields = viewChild(SilenceFields);
@@ -433,6 +444,7 @@ export class RuleDialog extends DialogBase implements OnInit {
       element: rule?.element ?? '',
       urgent: rule?.urgent ?? false,
     });
+    this.onlyIn.set(rule?.modes ?? []);
     if (rule?.silence) this.silence.set({ ...rule.silence });
     if (rule?.roomId) {
       this.asked.set('room');
@@ -456,6 +468,8 @@ export class RuleDialog extends DialogBase implements OnInit {
       comparison: measured ? comparison : null,
       threshold: measured ? threshold : null,
       minutes: kind === 'event' ? 0 : (minutes ?? 0), urgent, silence: kind === 'silence' ? this.silence() : null,
+      // Tant que les modes ne sont pas lus, ce que la règle avait est gardé.
+      modes: kind === 'silence' || (this.ready() && this.modes.all() && !this.mayFollow()) ? [] : this.onlyIn(),
     };
   });
   /** « Maison : Température au-dessus de 5 °C ». Null tant qu'il manque de quoi la dire. */
@@ -464,10 +478,11 @@ export class RuleDialog extends DialogBase implements OnInit {
     if (!this.ready() || ((draft.kind === 'measure' || draft.kind === 'change') && typeof draft.threshold !== 'number') || (!['offline', 'online', 'silence'].includes(draft.kind) && !draft.signal)) return null;
     return t('{{target}} : {{what}}', { target: this.holderName(), what: this.said() });
   });
-  protected readonly placeName = computed(() => {
+  private readonly watchedPlace = computed(() => {
     const device = this.target();
-    return this.park.placeName((device ? this.reports()?.[device]?.placeId ?? this.devices.find((d) => d.id === device)?.placeId : null) ?? this.placeId());
+    return (device ? this.reports()?.[device]?.placeId ?? this.devices.find((d) => d.id === device)?.placeId : null) ?? this.placeId();
   });
+  protected readonly placeName = computed(() => this.park.placeName(this.watchedPlace()));
   /** Une règle créée avec une autre durée la garde dans la liste. */
   protected readonly spans = computed(() => [...new Set([...changeSpans, this.current().kind === 'change' ? this.current().minutes : 60])].sort((a, b) => a - b));
 

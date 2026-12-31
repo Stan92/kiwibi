@@ -271,6 +271,7 @@ export class Shell {
     const outside = member && !this.session.sandbox();
     return [
       ...(this.session.isSuper() ? [{ link: '/rooms', icon: 'bi-house-gear', name: t('Pièces') }] : []),
+      ...(member ? [{ link: '/modes', icon: 'bi-house-heart', name: t('Modes de la maison') }] : []),
       ...(member ? [{ link: '/users', icon: 'bi-people', name: t('Utilisateurs') }, { link: '/sign-ins', icon: 'bi-door-open', name: t('Connexions') }] : []),
       ...(outside ? [{ link: '/walls', icon: 'bi-tablet-landscape', name: t('Écrans muraux') }, { link: '/integrations', icon: 'bi-plug', name: t('Intégrations') }] : []),
       ...(manager ? [{ link: '/fleet', icon: 'bi-heart-pulse', name: t('État du parc') }] : []),

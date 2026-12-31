@@ -8,10 +8,13 @@ using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Modes;
 using Kiwibi.Application.Places;
+using Kiwibi.Application.Scenarios;
 using Kiwibi.Application.Scenes;
+using Kiwibi.Application.Walls;
 using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Modes;
+using Kiwibi.Core.Walls;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -168,5 +171,134 @@ public class HouseModeTests(CloudFixture cloud)
 
         // La règle en dépend : le mode ne s'éteint pas en silence.
         await StatusAsync(HttpStatusCode.Conflict, SettleAsync(user, place, On() with { Enabled = false }));
+    }
+
+    private Task ActAsync(DateTimeOffset now) => cloud.Services.GetRequiredService<ScenarioRunner>().RunAsync(now, CancellationToken.None);
+
+    private static ScenarioRequest When(string name, Guid place, HouseMode mode, params ScenarioStep[] steps) => new(
+        name, null, AlertKind.Mode, null, null, null, 0, null, steps, null, true, State: mode.ToString().ToLowerInvariant(), PlaceId: place);
+
+    private static ScenarioStep Into(Guid place, HouseMode mode) => new(null, null, null, Mode: new(place, mode));
+    private static ScenarioStep Tell(string text) => new(null, null, null, new(null, text));
+
+    private static async Task<List<ScenarioRunView>> RunsAsync(HttpClient user, Guid scenario) =>
+        (await ReadAsync<Page<ScenarioRunView>>(user.GetAsync($"/api/scenarios/{scenario}/runs"))).Items;
+
+    private static async Task<ScenarioView> ScenarioAsync(HttpClient user, string name) =>
+        Assert.Single((await ReadAsync<AutomationsView>(user.GetAsync("/api/automations"))).Scenarios, s => s.Name == name);
+
+    [Fact]
+    public async Task Un_scenario_part_quand_la_maison_change_de_mode_et_peut_le_changer()
+    {
+        var user = await cloud.NewUserAsync();
+        var (home, shed) = (await PlaceAsync(user), await PlaceAsync(user, "Atelier"));
+        Task<HttpResponseMessage> Save(ScenarioRequest r) => user.PostAsJsonAsync("/api/scenarios", r, Json);
+        await StatusAsync(HttpStatusCode.BadRequest, Save(When("Départ", home, HouseMode.Away, Tell("Parti"))));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, home, On()));
+        await StatusAsync(HttpStatusCode.BadRequest, Save(When("Départ", home, HouseMode.Away, Into(shed, HouseMode.Away))));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, shed, On()));
+        await StatusAsync(HttpStatusCode.BadRequest, Save(When("Départ", home, HouseMode.Away, Tell("Parti")) with { State = "parti" }));
+        await StatusAsync(HttpStatusCode.BadRequest, Save(When("Départ", home, HouseMode.Away, Tell("Parti")) with { Modes = [HouseMode.Away] }));
+        // Déjà absent au moment de l'enregistrer : ce n'est pas un changement.
+        await ReadAsync<ModeChanged>(ChangeAsync(user, home, HouseMode.Away));
+        await StatusAsync(HttpStatusCode.NoContent, Save(When("Départ", home, HouseMode.Away, Tell("{appareil} : parti"), Into(shed, HouseMode.Away))));
+        var saved = await ScenarioAsync(user, "Départ");
+        Assert.Equal((null, home, "away"), (saved.DeviceId, saved.PlaceId, saved.State));
+
+        var now = DateTimeOffset.UtcNow;
+        await ActAsync(now);
+        Assert.Empty(await RunsAsync(user, saved.Id));
+        await ReadAsync<ModeChanged>(ChangeAsync(user, home, HouseMode.Present));
+        await ActAsync(now);
+        Assert.Empty(await RunsAsync(user, saved.Id));
+        await ReadAsync<ModeChanged>(ChangeAsync(user, home, HouseMode.Away));
+        await ActAsync(DateTimeOffset.UtcNow);
+        await ActAsync(DateTimeOffset.UtcNow);
+        var run = Assert.Single(await RunsAsync(user, saved.Id));
+        Assert.Equal(ScenarioResult.Done, run.Result);
+        Assert.Equal(HouseMode.Away, run.Steps[1].Mode?.Mode);
+        var modes = await ReadAsync<List<ModeView>>(user.GetAsync("/api/modes"));
+        Assert.True(modes.Single(m => m.PlaceId == shed) is { Mode: HouseMode.Away, Origin: ModeOrigin.Scenario, By: null });
+        Assert.True(await cloud.QueryAsync(db => db.Notices.IgnoreQueryFilters().AnyAsync(n => n.Title.Contains("Départ"))));
+
+        // Les deux lieux s'en servent encore : le mode ne s'éteint pas.
+        await StatusAsync(HttpStatusCode.Conflict, SettleAsync(user, home, On() with { Enabled = false }));
+        await StatusAsync(HttpStatusCode.Conflict, SettleAsync(user, shed, On() with { Enabled = false }));
+        // À la corbeille, puis de retour.
+        await StatusAsync(HttpStatusCode.NoContent, user.DeleteAsync($"/api/scenarios/{saved.Id}"));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, shed, On() with { Enabled = false }));
+        await StatusAsync(HttpStatusCode.NoContent, user.PostAsync($"/api/trash/scenario/{saved.Id}/restore", null));
+        // Deux départs sont séparés d'une minute : le premier date maintenant d'une heure.
+        await cloud.QueryAsync(db => db.Scenarios.IgnoreQueryFilters().Where(x => x.Id == saved.Id)
+            .ExecuteUpdateAsync(x => x.SetProperty(y => y.DepartedAt, DateTimeOffset.UtcNow.AddHours(-1))));
+        // L'atelier ne se sert plus des modes : le scénario le dit et s'arrête, au lieu d'échouer chaque fois.
+        await ReadAsync<ModeChanged>(ChangeAsync(user, home, HouseMode.Present));
+        await ReadAsync<ModeChanged>(ChangeAsync(user, home, HouseMode.Away));
+        await ActAsync(DateTimeOffset.UtcNow);
+        Assert.True(await ScenarioAsync(user, "Départ") is { Enabled: false, Suspended: "Ce lieu ne se sert plus des modes de la maison." });
+    }
+
+    [Fact]
+    public async Task Seulement_si_retient_un_scenario_hors_de_ses_modes()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await PlaceAsync(user);
+        var probe = await ReadAsync<DeviceKeyView>(user.PostAsJsonAsync("/api/devices", new DeviceRequest("Sonde", place, null)));
+        var now = DateTimeOffset.UtcNow;
+        await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => d.Id == probe.DeviceId)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenAt, now.AddHours(-1))));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, place, On()));
+        var asked = new ScenarioRequest("Sonde muette", probe.DeviceId, AlertKind.Offline, null, null, null, 5, null, [Tell("Muette")], null, true, Modes: [HouseMode.Vacation, HouseMode.Away]);
+        await StatusAsync(HttpStatusCode.NoContent, user.PostAsJsonAsync("/api/scenarios", asked, Json));
+        var saved = await ScenarioAsync(user, "Sonde muette");
+        Assert.Equal([HouseMode.Away, HouseMode.Vacation], saved.Modes!);
+
+        var trial = await ReadAsync<ScenarioTrial>(user.PostAsJsonAsync("/api/scenarios/try", asked, Json));
+        Assert.True(trial is { Leaves: false, Gates: [{ Kind: ScenarioGateKind.Mode, Met: false, Value: null }] });
+        await ActAsync(now);
+        Assert.True(Assert.Single(await RunsAsync(user, saved.Id)) is { Result: ScenarioResult.Held, Why.Kind: ScenarioGateKind.Mode });
+        await ReadAsync<ModeChanged>(ChangeAsync(user, place, HouseMode.Away));
+        await ActAsync(now.AddSeconds(10));
+        Assert.Contains(await RunsAsync(user, saved.Id), r => r.Result == ScenarioResult.Done);
+
+        // Un collaborateur de Kiwibi lit le réglage, jamais ce qui dirait où en est la maison.
+        var helper = await cloud.AssistanceAsync(user);
+        await StatusAsync(HttpStatusCode.Forbidden, helper.GetAsync("/api/modes"));
+        await StatusAsync(HttpStatusCode.Forbidden, helper.GetAsync($"/api/modes/{place}/changes"));
+        Assert.Null((await ScenarioAsync(helper, "Sonde muette")).Last);
+        Assert.Empty(await RunsAsync(helper, saved.Id));
+        Assert.Empty((await ReadAsync<ScenarioTrial>(helper.PostAsJsonAsync("/api/scenarios/try", asked, Json))).Gates);
+    }
+
+    [Fact]
+    public async Task Une_tablette_change_le_mode_du_lieu_de_son_widget_et_de_lui_seul()
+    {
+        var user = await cloud.NewUserAsync();
+        var (home, other) = (await PlaceAsync(user), await PlaceAsync(user, "Atelier"));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, home, On()));
+        WallSettings Screen(bool commands, Guid? place) => new("Entrée", commands, null, null, [new(WidgetKind.Clock), new(WidgetKind.Mode, PlaceId: place)]);
+        // Il faut le droit de commander, un lieu, et que ce lieu se serve des modes.
+        foreach (var (commands, place) in new (bool, Guid?)[] { (false, home), (true, null), (true, other) })
+            await StatusAsync(HttpStatusCode.BadRequest, user.PostAsJsonAsync("/api/walls", Screen(commands, place)));
+        var wall = await ReadAsync<WallScreenView>(user.PostAsJsonAsync("/api/walls", Screen(true, home)));
+        var link = await ReadAsync<WallLinkView>(user.PostAsync($"/api/walls/{wall.Id}/link", null));
+        var tablet = cloud.CreateClient();
+        await CloudFixture.UseTokenAsync(tablet, await tablet.PostAsJsonAsync("/api/auth/wall", new { code = link.Code }));
+        async Task<List<WallModeView>> ShownAsync() => (await ReadAsync<WallView>(tablet.GetAsync("/api/wall"))).Modes;
+        Task<HttpResponseMessage> Press(int index, Guid place, HouseMode mode) =>
+            tablet.PostAsJsonAsync($"/api/wall/widgets/{index}/mode", new WallModeRequest(place, mode), Json);
+
+        Assert.Equal(new WallModeView(1, home, "Maison", HouseMode.Present), Assert.Single(await ShownAsync()));
+        Assert.True(await ReadAsync<WallSceneResult>(Press(1, home, HouseMode.Away)) is { Missed: [] });
+        Assert.Equal(HouseMode.Away, Assert.Single(await ShownAsync()).Mode);
+        // Une vieille image, un autre widget, et l'adresse d'une personne : refusés.
+        await StatusAsync(HttpStatusCode.NotFound, Press(1, other, HouseMode.Night));
+        await StatusAsync(HttpStatusCode.NotFound, Press(0, home, HouseMode.Night));
+        await StatusAsync(HttpStatusCode.Forbidden, ChangeAsync(tablet, home, HouseMode.Night));
+
+        // Le lieu ne s'en sert plus : le widget n'a plus rien à montrer, et ne commande plus.
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, home, On() with { Enabled = false }));
+        Assert.Empty(await ShownAsync());
+        await StatusAsync(HttpStatusCode.NotFound, Press(1, home, HouseMode.Night));
     }
 }
