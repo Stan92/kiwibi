@@ -48,6 +48,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<Scenario> Scenarios => Set<Scenario>();
     public DbSet<Scene> Scenes => Set<Scene>();
+    public DbSet<PlaceMode> PlaceModes => Set<PlaceMode>();
+    public DbSet<ModeChange> ModeChanges => Set<ModeChange>();
     public DbSet<ScenarioRun> ScenarioRuns => Set<ScenarioRun>();
     public DbSet<ScheduleRun> ScheduleRuns => Set<ScheduleRun>();
     public DbSet<SettingChange> SettingChanges => Set<SettingChange>();
@@ -540,6 +542,32 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<PlaceMode>(e =>
+        {
+            Owned(e);
+            e.HasKey(m => m.PlaceId);
+            e.HasQueryFilter(m => m.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == m.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            e.Ignore(m => m.Night);
+            e.Property(m => m.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(m => m.TimeZone).HasMaxLength(64);
+            JsonOf(e.Property(m => m.Scenes));
+            e.HasOne<Place>().WithOne().HasForeignKey<PlaceMode>(m => m.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ModeChange>(e =>
+        {
+            Owned(e);
+            e.HasKey(c => new { c.Id, c.At });
+            e.HasQueryFilter(c => c.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == c.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            e.Property(c => c.From).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.To).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Origin).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Place>().WithMany().HasForeignKey(c => c.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(c => new { c.PlaceId, c.At });
+        });
+
         builder.Entity<Scenario>(e =>
         {
             Owned(e);
@@ -713,6 +741,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(r => r.State).HasMaxLength(100);
             e.Property(r => r.Element).HasMaxLength(40);
             JsonOf(e.Property(r => r.Silence!));
+            JsonOf(e.Property(r => r.Modes)).HasDefaultValueSql("'[]'::jsonb");
             // Supprimer le lieu ou l'appareil supprime ses règles.
             e.HasOne<Place>().WithMany().HasForeignKey(r => r.PlaceId);
             e.HasOne<Device>().WithMany().HasForeignKey(r => r.DeviceId);

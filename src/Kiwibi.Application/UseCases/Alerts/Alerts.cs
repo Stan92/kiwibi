@@ -6,6 +6,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Modes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kiwibi.Application.Alerts;
@@ -14,7 +15,7 @@ namespace Kiwibi.Application.Alerts;
 public sealed record AlertRuleView(
     Guid Id, string Name, Guid? PlaceId, string? DeviceId, string Target, AlertKind Kind, string? Signal,
     Comparison? Comparison, double? Threshold, int Minutes, bool Enabled, string? State = null, string? Element = null, string? ElementName = null, Guid? RoomId = null, bool Urgent = false,
-    SilenceView? Silence = null, DateTimeOffset? AwayUntil = null);
+    SilenceView? Silence = null, DateTimeOffset? AwayUntil = null, HouseMode[]? Modes = null);
 
 /// <param name="DeviceId">Seulement les règles qui surveillent cet appareil : les siennes, celles de son lieu, et celles d'une pièce où il est, lui ou un objet derrière lui.</param>
 public sealed record ListAlertRules(string? DeviceId = null);
@@ -34,7 +35,7 @@ public sealed class ListAlertRulesHandler(KiwibiDbContext db) : IQueryHandler<Li
             : r.PlaceId != null
                 ? db.Places.Where(p => p.Id == r.PlaceId).Select(p => p.Name).First()
                 : db.Devices.Where(d => d.Id == r.DeviceId).Select(d => d.Name).First(),
-            r.Kind, r.Signal, r.Comparison, r.Threshold, r.Minutes, r.Enabled, r.State, r.Element, null, r.RoomId, r.Urgent, SilenceView.Of(r.Silence), r.AwayUntil)).ToListAsync(stop);
+            r.Kind, r.Signal, r.Comparison, r.Threshold, r.Minutes, r.Enabled, r.State, r.Element, null, r.RoomId, r.Urgent, SilenceView.Of(r.Silence), r.AwayUntil, r.Modes)).ToListAsync(stop);
         var ids = rules.Where(r => r.Element is not null).Select(r => r.DeviceId).Distinct().ToList();
         if (ids.Count == 0) return rules;
         // Le nom d'aujourd'hui : une porte se renomme. Retirée, il ne reste que la fin de son identifiant.
@@ -51,7 +52,7 @@ public sealed class ListAlertRulesHandler(KiwibiDbContext db) : IQueryHandler<Li
 public sealed record SaveAlertRule(
     Guid? Id, string? Name, Guid? PlaceId, string? DeviceId, AlertKind Kind, string? Signal,
     Comparison? Comparison, double? Threshold, int Minutes, bool Enabled, string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false,
-    SilenceRequest? Silence = null);
+    SilenceRequest? Silence = null, HouseMode[]? Modes = null);
 
 /// <summary>Ce qui rend une règle possible ou non, pour celle que l'on enregistre comme pour celle que l'assistant propose.</summary>
 public sealed class AlertRuleCheck(KiwibiDbContext db, CatalogCache catalogs, SilenceCheck silences)
@@ -76,6 +77,13 @@ public sealed class AlertRuleCheck(KiwibiDbContext db, CatalogCache catalogs, Si
             return Error.Invalid(T("Cette pièce n'existe plus : choisissez-en une autre."));
         if (deviceId is not null ? !await db.Devices.AnyAsync(d => d.Id == deviceId, stop)
                 : !await db.Places.AnyAsync(p => p.Id == command.PlaceId, stop)) return Error.NotFound;
+        if (command.Modes is { Length: > 0 } modes)
+        {
+            if (command.Kind == AlertKind.Silence) return Error.Invalid(T("« Aucun signe » se met déjà en attente quand la maison est vide."));
+            if (modes.Any(m => !Enum.IsDefined(m))) return Error.Invalid(T("Ce mode n'existe pas."));
+            var place = command.PlaceId ?? await db.Devices.Where(d => d.Id == deviceId).Select(d => (Guid?)d.PlaceId).SingleOrDefaultAsync(stop);
+            if (!await db.PlaceModes.AnyAsync(m => m.PlaceId == place && m.Enabled, stop)) return Error.Invalid(T("Ce lieu ne se sert pas des modes de la maison."));
+        }
         if (command is { Kind: AlertKind.State, Element: { } element })
         {
             var one = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == deviceId, stop);
@@ -145,6 +153,8 @@ public sealed class SaveAlertRuleHandler(KiwibiDbContext db, AlertRuleCheck chec
         var measured = command.Kind.IsMeasured();
         (rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Enabled) = (name, deviceId is null ? command.PlaceId : null, deviceId, command.Kind, command.Enabled);
         (rule.RoomId, rule.Urgent) = (command.RoomId, command.Urgent);
+        HouseMode[] modes = [.. (command.Modes ?? []).Distinct().Order()];
+        if (!modes.SequenceEqual(rule.Modes)) rule.Modes = modes;
         rule.Signal = command.Kind is AlertKind.Offline or AlertKind.Online or AlertKind.Silence ? null : command.Signal;
         (rule.Comparison, rule.Threshold) = measured ? (command.Comparison, command.Threshold) : (null, null);
         (rule.State, rule.Element) = command.Kind == AlertKind.State ? (command.State, command.Element) : (null, null);

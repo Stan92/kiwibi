@@ -1,3 +1,4 @@
+using Kiwibi.Core.Modes;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Ai;
@@ -440,6 +441,54 @@ public sealed record ScenarioCondition(
     Guid ITrigger.EventCursor => Guid.Empty;
 }
 
+/// <summary>
+/// Où en est la maison : présent, absent, nuit ou vacances. Un lieu sans ligne ne s'en sert pas. Cela dit si elle est vide :
+/// seuls ses membres le voient, jamais l'assistance, l'administration ni un webhook.
+/// </summary>
+public sealed class PlaceMode : IAccountOwned
+{
+    public Guid PlaceId { get; set; }
+    public Guid AccountId { get; set; }
+    /// <summary>Éteint, ses réglages sont gardés et plus rien n'en tient compte.</summary>
+    public bool Enabled { get; set; }
+    public HouseMode Mode { get; set; }
+    public DateTimeOffset Since { get; set; }
+    /// <summary>Quand « Absent » ou « Vacances » se termine seul.</summary>
+    public DateTimeOffset? Until { get; set; }
+    /// <summary>« Nuit » à ces heures-là, à l'heure de <see cref="TimeZone"/> ; toutes deux nulles : jamais tout seul.</summary>
+    public TimeOnly? NightFrom { get; set; }
+    public TimeOnly? NightTo { get; set; }
+    public string TimeZone { get; set; } = AlertPreference.DefaultZone;
+    /// <summary>L'ambiance lancée en entrant dans un mode. Sans lien en base : effacée, elle n'est plus lancée.</summary>
+    public Dictionary<HouseMode, Guid> Scenes { get; set; } = [];
+    /// <summary>L'assistant peut lire le mode.</summary>
+    public bool ForAssistant { get; set; }
+    /// <summary>La dernière personne qui l'a réglé : ce que l'heure lance part en son nom.</summary>
+    public Guid SettledBy { get; set; }
+    /// <summary>Une heure passée avant ce réglage ne compte pas.</summary>
+    public DateTimeOffset SettledAt { get; set; }
+
+    internal NightHours? Night => NightFrom is { } from && NightTo is { } to
+        ? new(from, to, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc) : null;
+}
+
+/// <summary>Ce qui a changé le mode d'un lieu.</summary>
+public enum ModeOrigin { Person, Hours, End, Scenario }
+
+/// <summary>Un changement de mode. Un journal : découpé par mois, gardé <c>Kiwibi:ModeChangeRetentionMonths</c> (12).</summary>
+public sealed class ModeChange : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid PlaceId { get; set; }
+    public HouseMode From { get; set; }
+    public HouseMode To { get; set; }
+    public ModeOrigin Origin { get; set; }
+    /// <summary>La personne, ou l'écran mural.</summary>
+    public Guid? By { get; set; }
+}
+
 /// <summary>« Soirée film » : plusieurs réglages d'un lieu, remis d'un seul geste. Ce n'est pas un état : rien ne dit qu'elle dure.</summary>
 public sealed class Scene : IAccountOwned, ITrashable
 {
@@ -735,6 +784,8 @@ public sealed class AlertRule : IAccountOwned, ITrashable, ITrigger
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Le dernier événement déjà examiné : ceux d'avant la règle, ou déjà comptés, ne préviennent pas.</summary>
     public Guid EventCursor { get; set; } = Guid.CreateVersion7();
+    /// <summary>Ne surveille que dans ces modes du lieu ; vide : toujours. Sans effet si le lieu ne se sert pas des modes.</summary>
+    public HouseMode[] Modes { get; set; } = [];
     /// <summary>Seulement pour « aucun signe ».</summary>
     public SilenceWatch? Silence { get; set; }
     /// <summary>« Personne à la maison » : la surveillance reprend seule à ce moment.</summary>
@@ -1120,10 +1171,10 @@ public sealed record ProposedTime(string? Date, string Days, string Time, string
 /// <summary>Une règle d'alerte pas encore créée : voir <see cref="AlertRule"/>.</summary>
 public sealed record ProposedRule(
     string Name, Guid? PlaceId, string? DeviceId, AlertKind Kind, string? Signal, Comparison? Comparison, double? Threshold, int Minutes,
-    string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false)
+    string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false, HouseMode[]? Modes = null)
 {
     public static ProposedRule Of(AlertRule rule) =>
-        new(rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, rule.State, rule.Element, rule.RoomId, rule.Urgent);
+        new(rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, rule.State, rule.Element, rule.RoomId, rule.Urgent, rule.Modes.Length == 0 ? null : rule.Modes);
 }
 
 /// <summary>Gardé en base par son rang : ajouter à la fin.</summary>

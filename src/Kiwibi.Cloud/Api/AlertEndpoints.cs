@@ -4,16 +4,17 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Application.Bulletins;
 using Kiwibi.Core.Alerts;
+using Kiwibi.Core.Modes;
 
 namespace Kiwibi.Cloud.Api;
 
 public sealed record AlertRuleRequest(
     string? Name, Guid? PlaceId, string? DeviceId, AlertKind Kind, string? Signal, Comparison? Comparison,
     double? Threshold, int Minutes, bool Enabled = true, string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false,
-    SilenceRequest? Silence = null)
+    SilenceRequest? Silence = null, HouseMode[]? Modes = null)
 {
     public SaveAlertRule ToCommand(Guid? id) =>
-        new(id, Name, PlaceId, DeviceId, Kind, Signal, Comparison, Threshold, Minutes, Enabled, State, Element, RoomId, Urgent, Silence);
+        new(id, Name, PlaceId, DeviceId, Kind, Signal, Comparison, Threshold, Minutes, Enabled, State, Element, RoomId, Urgent, Silence, Modes);
 }
 
 /// <param name="Until">La fin de l'absence ; null : la surveillance reprend.</param>

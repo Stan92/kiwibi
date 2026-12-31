@@ -331,7 +331,7 @@ internal static class ProposedRules
 {
     /// <param name="id">La règle à changer. Null : une nouvelle.</param>
     internal static SaveAlertRule ToCommand(this ProposedRule rule, Guid? id = null, bool enabled = true) =>
-        new(id, rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, enabled, rule.State, rule.Element, rule.RoomId, rule.Urgent);
+        new(id, rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, enabled, rule.State, rule.Element, rule.RoomId, rule.Urgent, Modes: rule.Modes);
 }
 
 public sealed record GetProposal(Guid Id);

@@ -89,6 +89,7 @@ api.MapSchedules();
 api.MapFavorites();
 api.MapScenarios();
 api.MapScenes();
+api.MapModes();
 api.MapMaps();
 api.MapRadio();
 api.MapUsers();

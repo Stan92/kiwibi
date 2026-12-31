@@ -6,6 +6,7 @@ using Kiwibi.Application.Mails;
 using Kiwibi.Application.Push;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Modes;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Core.Notifications;
 using Microsoft.EntityFrameworkCore;
@@ -74,16 +75,21 @@ public sealed class AlertWatcher(
         var current = (await db.Alerts.Where(a => a.ClosedAt == null).ToListAsync(stop))
             .ToDictionary(a => (a.RuleId, a.DeviceId, a.Element));
         var holders = await HoldersAsync(db, rules, stop);
+        var modes = await db.PlaceModes.AsNoTracking().Where(m => m.Enabled).ToDictionaryAsync(m => m.PlaceId, m => m.Mode, stop);
+        // Limitée à certains modes, une règle ne regarde plus rien dans les autres : ses alertes en cours se ferment.
+        bool Covers(AlertRule rule, Watched device) => InScope(rule, device)
+            && (rule.Modes.Length == 0 || !modes.TryGetValue(device.PlaceId, out var mode) || rule.Modes.Contains(mode));
         var events = await db.NewEventsAsync(rules, stop);
-        var moves = await MovesAsync(db, rules, devices, latest, now, stop);
+        var moves = await MovesAsync(db, rules, devices, Covers, latest, now, stop);
         var opened = new List<(Alert Alert, Watched Device)>();
 
         foreach (var rule in rules)
         {
             if (rule.Kind == AlertKind.Silence)
             {
-                var step = await SilenceWatcher.FollowAsync(db, rule, current.Values.FirstOrDefault(a => a.RuleId == rule.Id),
-                    devices.Find(d => Covers(rule, d))?.Id, now, stop);
+                var witness = devices.Find(d => Covers(rule, d));
+                var empty = witness is not null && modes.TryGetValue(witness.PlaceId, out var mode) && mode.IsEmpty();
+                var step = await SilenceWatcher.FollowAsync(db, rule, current.Values.FirstOrDefault(a => a.RuleId == rule.Id), witness?.Id, empty, now, stop);
                 if (step is null || devices.Find(d => d.Id == step.Alert.DeviceId) is not { } where) continue;
                 // Son retour se dit aussi : quelqu'un attend de savoir.
                 if (step.Told) opened.Add((step.Alert, where));
@@ -207,14 +213,14 @@ public sealed class AlertWatcher(
     private readonly record struct Move(double From, double Size, double Latest);
 
     private static async Task<Dictionary<(Guid Rule, string Device), Move>> MovesAsync(
-        KiwibiDbContext db, List<AlertRule> rules, List<Watched> devices, ILookup<string, LatestValue>? latest, DateTimeOffset now, CancellationToken stop)
+        KiwibiDbContext db, List<AlertRule> rules, List<Watched> devices, Func<AlertRule, Watched, bool> covers, ILookup<string, LatestValue>? latest, DateTimeOffset now, CancellationToken stop)
     {
         var moves = new Dictionary<(Guid, string), Move>();
         foreach (var rule in rules.Where(r => r.Kind == AlertKind.Change))
         {
             // Des mesures d'avant une coupure plus longue que la durée surveillée ne comptent pas.
             var from = now.AddMinutes(-rule.Minutes);
-            var ids = devices.Where(d => d.Online && Covers(rule, d)).Select(d => d.Id).ToArray();
+            var ids = devices.Where(d => d.Online && covers(rule, d)).Select(d => d.Id).ToArray();
             if (ids.Length == 0) continue;
             var inner = rule.Signal + ".";
             var ranges = await db.Measurements.Where(m => ids.Contains(m.DeviceId) && m.At >= from && (m.Metric == rule.Signal || m.Metric.StartsWith(inner)))
@@ -239,7 +245,7 @@ public sealed class AlertWatcher(
     }
 
     /// <remarks>Pour un état, une carte est regardée où qu'elle soit dans le lieu : ce qu'elle porte peut être rangé ailleurs qu'elle.</remarks>
-    private static bool Covers(AlertRule rule, Watched device) => rule.DeviceId is { } id ? device.Id == id
+    private static bool InScope(AlertRule rule, Watched device) => rule.DeviceId is { } id ? device.Id == id
         : device.PlaceId == rule.PlaceId && (rule.RoomId is null || rule.Kind == AlertKind.State || device.RoomId == rule.RoomId);
 
     /// <summary>Ce que portent les cartes dont un état est surveillé, et la pièce de ceux qui en ont une.</summary>

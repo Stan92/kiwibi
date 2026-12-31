@@ -137,11 +137,15 @@ public sealed class ExportDataHandler(
             s.Id, s.PlaceId, s.Name, s.Icon, s.Steps, s.CreatedAt,
             Author = db.Users.Where(u => u.Id == s.CreatedBy).Select(u => u.DisplayName).FirstOrDefault(),
         }), stop);
+        await RowsAsync(zip, "modes-de-la-maison.json", db.ModeChanges.OrderBy(c => c.At).Select(c => new
+        {
+            c.PlaceId, c.At, c.From, c.To, c.Origin, Author = db.Users.Where(u => u.Id == c.By).Select(u => u.DisplayName).FirstOrDefault(),
+        }), stop);
         await RowsAsync(zip, "departs-des-scenarios.json", db.ScenarioRuns.Where(r => db.Scenarios.Any(s => s.Id == r.ScenarioId)).OrderBy(r => r.At)
             .Select(r => new { r.ScenarioId, r.At, r.Back, r.Result, r.Steps, r.NextAt, r.Why, r.Count, r.LastAt }), stop);
         await RowsAsync(zip, "regles-alertes.json", db.AlertRules.OrderBy(r => r.CreatedAt).Select(r => new
         {
-            r.Id, r.Name, r.PlaceId, r.RoomId, r.DeviceId, r.Kind, r.Signal, r.State, r.Element, r.Comparison, r.Threshold, r.Minutes, r.Urgent, r.Enabled, r.CreatedAt, r.Silence, r.AwayUntil,
+            r.Id, r.Name, r.PlaceId, r.RoomId, r.DeviceId, r.Kind, r.Signal, r.State, r.Element, r.Comparison, r.Threshold, r.Minutes, r.Urgent, r.Enabled, r.CreatedAt, r.Silence, r.AwayUntil, r.Modes,
         }), stop);
         await RowsAsync(zip, "portes-et-detecteurs.json", db.ElementChanges.OrderBy(c => c.At)
             .Select(c => new { c.DeviceId, c.Element, c.Signal, c.Value, c.At }), stop);
@@ -175,6 +179,7 @@ public sealed class ExportDataHandler(
         commandes.json         les commandes envoyées, et par qui
         programmations.json    les commandes programmées, et par qui
         scenarios.json         les scénarios « si… alors », et leurs départs dans departs-des-scenarios.json
+        modes-de-la-maison.json  quand un lieu est passé en « Présent », « Absent », « Nuit » ou « Vacances »
         regles-alertes.json    les règles d'alerte
         alertes.json           les alertes déclenchées
         historique-des-reglages.json  qui a changé quel réglage, et quand (pour les administrateurs ; « • » tient la place d'une clé)

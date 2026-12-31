@@ -840,5 +840,15 @@
   "{0} : choisissez une ambiance.": "{0}: choose a scene.",
   "Choisissez une ambiance.": "Choose a scene.",
   "{0} n'a plus accès au lieu de cette ambiance.": "{0} no longer has access to this scene's place.",
-  "Commande programmée : lancer une ambiance": "Scheduled command: run a scene"
+  "Commande programmée : lancer une ambiance": "Scheduled command: run a scene",
+  "« Aucun signe » se met déjà en attente quand la maison est vide.": "“No sign” already pauses itself when the house is empty.",
+  "Ce mode n'existe pas.": "This mode doesn't exist.",
+  "Ce lieu ne se sert pas des modes de la maison.": "This place doesn't use house modes.",
+  "L'ambiance de ce mode n'existe plus, ou vous n'avez plus accès à ce lieu.": "This mode's scene no longer exists, or you no longer have access to this place.",
+  "Mode de la maison : {0}": "House mode: {0}",
+  "Donnez le début et la fin de la nuit, différents, ou laissez les deux vides.": "Give a different start and end for the night, or leave both empty.",
+  "Choisissez des ambiances de ce lieu.": "Choose scenes from this place.",
+  "Des réglages se servent encore du mode : {0}. Changez-les d'abord.": "Some settings still use the mode: {0}. Change them first.",
+  "Seuls « Absent » et « Vacances » se terminent à une date.": "Only “Away” and “Vacation” end on a date.",
+  "Quelqu'un vient de changer le mode : regardez-le de nouveau.": "Someone just changed the mode: check it again."
 }

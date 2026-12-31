@@ -153,6 +153,8 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.ScenarioRuns);
         await Erase(db.ScheduleRuns);
         await Erase(db.Favorites);
+        await Erase(db.ModeChanges);
+        await Erase(db.PlaceModes);
         await Erase(db.Scenarios);
         await Erase(db.Schedules);
         await Erase(db.Alerts);
