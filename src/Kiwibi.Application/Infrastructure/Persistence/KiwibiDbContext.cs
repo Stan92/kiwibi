@@ -251,6 +251,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
                 value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
                 text => JsonSerializer.Deserialize<ProposedRuleChange>(text, JsonSerializerOptions.Web)!);
             JsonOf(e.Property(p => p.Scenario!));
+            JsonOf(e.Property(p => p.Message!));
             e.HasIndex(p => new { p.ConversationId, p.CreatedAt });
         });
 

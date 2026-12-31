@@ -70,6 +70,9 @@ public static class AiEndpoints
         api.MapPost("/ai/proposals/{id:guid}/accept", async (
             Guid id, AcceptRequest r, ICommandHandler<AcceptProposal, ProposalView> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new AcceptProposal(id, r.Rule), stop)).ToHttp());
+        api.MapPost("/ai/proposals/{id:guid}/send", async (
+            Guid id, ICommandHandler<SendProposedMessage, ProposalView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new SendProposedMessage(id), stop)).ToHttp());
         api.MapPost("/ai/proposals/{id:guid}/dismiss", async (
             Guid id, ICommandHandler<DismissProposal, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new DismissProposal(id), stop)).ToHttp());

@@ -2,7 +2,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { httpResource } from '@angular/common/http';
 import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Assistant, CommandProposal, Proposal, RuleChangeProposal, RuleProposal, ScenarioProposal, deviceIn, linkOf, maxQuestion, readingName, weatherSite } from '../core/assistant';
+import { Assistant, CommandProposal, MessageProposal, Proposal, RuleChangeProposal, RuleProposal, ScenarioProposal, Source, deviceIn, guidePage, linkOf, maxQuestion, readingName, weatherSite } from '../core/assistant';
 import { Clock } from '../core/clock';
 import { errorMessage } from '../core/errors';
 import { ago } from '../core/format';
@@ -16,6 +16,7 @@ import { Pager } from '../shared/pager';
 import { CommandCard } from './command-card';
 import { LightsCard } from './lights-card';
 import { SceneCard } from './scene-card';
+import { MessageCard } from './message-card';
 import { OutputCard } from './output-card';
 import { ProposalCard } from './proposal-card';
 import { RuleChangeCard } from './rule-change-card';
@@ -31,7 +32,7 @@ interface Conversation {
 /** Le volet de l'assistant : poser une question sur ses appareils, et retrouver ses conversations. */
 @Component({
   selector: 'kiwibi-assistant-panel',
-  imports: [TranslatePipe, CommandCard, Dictate, LightsCard, OutputCard, Pager, ProposalCard, RouterLink, RuleChangeCard, ScenarioCard, SceneCard],
+  imports: [TranslatePipe, CommandCard, Dictate, LightsCard, MessageCard, OutputCard, Pager, ProposalCard, RouterLink, RuleChangeCard, ScenarioCard, SceneCard],
   host: { class: 'kb-drawer kb-assistant', '[class.open]': 'open()', '[attr.inert]': "open() ? null : ''" },
   template: `
     <section aria-labelledby="assistant-title">
@@ -134,6 +135,8 @@ interface Conversation {
                   <kiwibi-rule-change [proposal]="proposal" />
                 } @else if (isScenario(proposal)) {
                   <kiwibi-scenario [proposal]="proposal" />
+                } @else if (isMessage(proposal)) {
+                  <kiwibi-message [proposal]="proposal" />
                 }
               }
               @for (output of turn.outputs; track output.id) {
@@ -142,8 +145,8 @@ interface Conversation {
               @if (turn.sources.length) {
                 <ul class="kb-sources" [attr.aria-label]="'Vérifier dans Kiwibi' | translate">
                   @for (source of turn.sources; track $index) {
-                    @if (source.kind === 'weather') {
-                      <li><a [href]="weatherSite" target="_blank" rel="noopener"><i class="bi" [class]="icons[source.kind]" aria-hidden="true"></i>{{ source.label }}</a></li>
+                    @if (outside(source); as address) {
+                      <li><a [href]="address" target="_blank" rel="noopener"><i class="bi" [class]="icons[source.kind]" aria-hidden="true"></i>{{ source.label }}</a></li>
                     } @else {
                       @let link = linkOf(source);
                       <li><a [routerLink]="link.path" [queryParams]="link.query"><i class="bi" [class]="icons[source.kind]" aria-hidden="true"></i>{{ source.label }}</a></li>
@@ -193,14 +196,16 @@ export class AssistantPanel {
   protected readonly readingName = readingName;
   protected readonly isCommand = (proposal: Proposal): proposal is CommandProposal => !!proposal.command;
   protected readonly isChange = (proposal: Proposal): proposal is RuleChangeProposal => !!proposal.change;
+  protected readonly isMessage = (proposal: Proposal): proposal is MessageProposal => !!proposal.message;
+  /** L'adresse d'une source qui n'est pas dans Kiwibi : la météo, une page du guide. */
+  protected readonly outside = (source: Source) => (source.kind === 'weather' ? weatherSite : source.kind === 'guide' && source.page ? guidePage(source.page) : null);
   protected readonly isScenario = (proposal: Proposal): proposal is ScenarioProposal => !!proposal.scenario;
   protected readonly isRule = (proposal: Proposal): proposal is RuleProposal => !!proposal.rule;
   protected readonly linkOf = linkOf;
   protected readonly icons = {
     device: 'bi-cpu', measure: 'bi-graph-up', events: 'bi-clock-history', alerts: 'bi-bell', places: 'bi-house',
-    account: 'bi-person-gear', people: 'bi-people', signIns: 'bi-door-open', weather: 'bi-cloud-sun', automations: 'bi-diagram-2', photos: 'bi-camera', fleet: 'bi-heart-pulse', integrations: 'bi-plug', history: 'bi-clock-history', walls: 'bi-tablet-landscape', scenes: 'bi-stars',
+    account: 'bi-person-gear', people: 'bi-people', signIns: 'bi-door-open', weather: 'bi-cloud-sun', automations: 'bi-diagram-2', photos: 'bi-camera', fleet: 'bi-heart-pulse', integrations: 'bi-plug', history: 'bi-clock-history', walls: 'bi-tablet-landscape', scenes: 'bi-stars', guide: 'bi-book',
   };
-  protected readonly weatherSite = weatherSite;
   /** Ses commandes partent sans accord (choix de la personne, permis dans le compte) : l'accueil ne doit pas dire le contraire. */
   protected readonly autoSend = computed(() => {
     const status = this.assistant.status;

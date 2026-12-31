@@ -90,13 +90,13 @@ public sealed class OutputTools(AiOutputs outputs, TimeProvider clock, IMailer? 
     public const string Instructions = """
         Quand la personne demande un fichier, un export, un tableau Excel ou une liste à télécharger, lis d'abord la liste avec l'outil qui convient, pour connaître ses colonnes, puis appelle export_excel avec une feuille par liste, en reprenant les mêmes paramètres et en donnant le titre des colonnes dans sa langue : le fichier aura toutes les lignes, même celles que tu n'as pas vues. Ne recopie pas les données dans ta réponse : dis en une phrase ce que contient le fichier. Il s'affiche sous ta réponse, avec un bouton pour le télécharger pendant 24 heures. Un fichier ne contient que ce que tes outils de lecture donnent : rien de confidentiel, ni ce que la personne n'a pas le droit de voir.
 
-        Quand elle demande de lui envoyer quelque chose par e-mail, utilise send_me_email : il part à sa propre adresse, et à aucune autre. Si elle demande d'écrire à une autre adresse ou à quelqu'un d'autre, même un membre du compte, refuse en une phrase : tu n'écris qu'à elle, et elle peut faire suivre l'e-mail. Pour lui envoyer un fichier, prépare-le avec export_excel, puis appelle send_me_email avec attachFile vrai. Dis que l'e-mail est parti seulement si send_me_email répond « sent » vrai ; sinon, dis qu'il n'est pas parti.
+        Quand elle demande de lui envoyer quelque chose par e-mail, utilise send_me_email : il part à sa propre adresse, et à aucune autre. Si elle demande d'écrire à une autre adresse ou à quelqu'un d'autre, même un membre du compte, refuse en une phrase : tu n'écris qu'à elle, et elle peut faire suivre l'e-mail. Seule exception, si tu as propose_message : un message au créateur de Kiwibi. Pour lui envoyer un fichier, prépare-le avec export_excel, puis appelle send_me_email avec attachFile vrai. Dis que l'e-mail est parti seulement si send_me_email répond « sent » vrai ; sinon, dis qu'il n'est pas parti.
         """;
 
     public const int MaxSheets = 10, MaxSubject = 150, MaxText = 20_000, MaxAttachment = 10 * 1024 * 1024;
 
     /// <summary>Ceux qui écrivent ou préparent quelque chose ne remplissent pas un fichier.</summary>
-    private static readonly HashSet<string> NotReadings = ["export_excel", "send_me_email", "note_unanswered"];
+    private static readonly HashSet<string> NotReadings = ["export_excel", "send_me_email", "note_unanswered", "read_guide"];
 
     private IReadOnlyList<AIFunction> _readings = [];
     private IExportMode? _mode;

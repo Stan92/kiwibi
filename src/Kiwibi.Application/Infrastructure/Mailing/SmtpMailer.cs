@@ -134,6 +134,7 @@ public sealed class SmtpMailer(SmtpSettings settings, Uri site, string? sandboxD
         };
         message.From.Add(new MailboxAddress(settings.ExpediteurNom, settings.ExpediteurEmail));
         message.To.Add(new MailboxAddress(mail.ToName, debug ? settings.MailDebug : mail.To));
+        if (mail.ReplyTo is { } person) message.ReplyTo.Add(new MailboxAddress(person.Name, person.Email));
         // Le suivi de Mailjet remplacerait nos liens par d'autres, qui passent par lui : ils contiennent un jeton.
         // Ces en-têtes ne gênent pas un autre serveur d'envoi.
         message.Headers.Add("X-Mailjet-TrackOpen", "0");

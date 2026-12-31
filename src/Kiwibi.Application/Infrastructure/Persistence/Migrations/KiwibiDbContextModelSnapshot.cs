@@ -306,6 +306,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Message")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uuid");
 

@@ -1129,11 +1129,12 @@ public sealed class AiMessage : IAccountOwned
 }
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée dans les messages.</summary>
-public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes }
+public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide }
 
 /// <summary>D'où vient une réponse : ce que Kiwibi a lu pour elle, et que l'on peut ouvrir pour vérifier.</summary>
 /// <param name="Hours">Pour une mesure : la plus courte courbe qui montre toute la période.</param>
-public sealed record AiSource(AiSourceKind Kind, string Label, string? DeviceId = null, string? Metric = null, int? Hours = null);
+/// <param name="Page">Pour le guide : le nom de sa page dans le wiki.</param>
+public sealed record AiSource(AiSourceKind Kind, string Label, string? DeviceId = null, string? Metric = null, int? Hours = null, string? Page = null);
 
 public enum ProposalState { Pending, Accepted, Dismissed }
 
@@ -1158,13 +1159,18 @@ public sealed class AiProposal : IAccountOwned
     public ProposedRuleChange? Change { get; set; }
     /// <summary>Le scénario proposé.</summary>
     public SaveScenario? Scenario { get; set; }
+    /// <summary>Le message proposé pour le créateur de Kiwibi.</summary>
+    public ProposedMessage? Message { get; set; }
     /// <summary>La commande envoyée, une fois la fiche acceptée : de quoi suivre ce qu'elle devient.</summary>
     public Guid? CommandId { get; set; }
     /// <summary>Envoyée sans attendre l'accord de la personne, qui l'avait choisi.</summary>
     public bool Automatic { get; set; }
 
-    public string Title => Rule?.Name ?? Command?.Title ?? Change?.Title ?? Scenario!.Name!;
+    public string Title => Rule?.Name ?? Command?.Title ?? Change?.Title ?? Message?.Subject ?? Scenario!.Name!;
 }
+
+/// <summary>Un message que la personne peut envoyer au créateur de Kiwibi.</summary>
+public sealed record ProposedMessage(string Subject, string Text);
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée en base.</summary>
 public enum AiOutputKind { Excel, Mail }

@@ -89,7 +89,7 @@ public sealed class ExportDataHandler(
             c.Title, c.CreatedAt,
             Messages = db.AiMessages.Where(m => m.ConversationId == c.Id).OrderBy(m => m.At).ThenBy(m => m.Id)
                 .Select(m => new { m.At, m.Text, AnsweredBy = m.Provider }).ToList(),
-            Proposals = db.AiProposals.Where(p => p.ConversationId == c.Id).OrderBy(p => p.CreatedAt).Select(p => new { p.CreatedAt, p.Rule, p.Command, p.Change, p.Scenario, p.State }).ToList(),
+            Proposals = db.AiProposals.Where(p => p.ConversationId == c.Id).OrderBy(p => p.CreatedAt).Select(p => new { p.CreatedAt, p.Rule, p.Command, p.Change, p.Scenario, p.Message, p.State }).ToList(),
         }), stop);
 
         await RowsAsync(zip, "demandes-d-aide.json", db.HelpThreads.Where(t => t.AuthorId == user.Id).OrderBy(t => t.CreatedAt).Select(t => new

@@ -15,11 +15,13 @@ import { mark, t } from './translation';
 
 /** Ce que Kiwibi a lu pour répondre : de quoi ouvrir la page et vérifier. */
 export interface Source {
-  kind: 'device' | 'measure' | 'events' | 'alerts' | 'places' | 'account' | 'people' | 'signIns' | 'weather' | 'automations' | 'photos' | 'fleet' | 'integrations' | 'history' | 'walls' | 'scenes';
+  kind: 'device' | 'measure' | 'events' | 'alerts' | 'places' | 'account' | 'people' | 'signIns' | 'weather' | 'automations' | 'photos' | 'fleet' | 'integrations' | 'history' | 'walls' | 'scenes' | 'guide';
   label: string;
   deviceId: string | null;
   metric: string | null;
   hours: number | null;
+  /** Pour le guide : le nom de sa page dans le wiki. */
+  page?: string | null;
 }
 
 /** Ce que l'assistant propose, règle d'alerte ou commande : rien n'est fait tant que la personne ne l'a pas accepté. */
@@ -76,10 +78,13 @@ export interface Proposal {
   } | null;
   /** Un scénario à créer, et le nom de ses appareils qui existent encore. */
   scenario: { settings: ScenarioDraft; names: Record<string, string>; elements?: Record<string, DeviceElement[]>; people?: Record<string, string> } | null;
+  /** Un message pour le créateur de Kiwibi, avec le nom et l'adresse que Kiwibi y joindra. */
+  message?: { subject: string; text: string; name: string; email: string } | null;
 }
 export type RuleProposal = Proposal & { rule: RuleDraft };
 export type RuleChangeProposal = Proposal & { change: NonNullable<Proposal['change']> };
 export type ScenarioProposal = Proposal & { scenario: NonNullable<Proposal['scenario']> };
+export type MessageProposal = Proposal & { message: NonNullable<Proposal['message']> };
 export type CommandProposal = Proposal & { command: NonNullable<Proposal['command']> };
 
 /** Ce que Kiwa a remis sous une réponse : un fichier Excel à télécharger, ou un e-mail envoyé à la personne. */
@@ -164,6 +169,8 @@ const readings: Record<string, string> = {
   count_alerts: mark('Comptage des alertes…'),
   count_sign_ins: mark('Comptage des connexions…'),
   count_commands: mark('Comptage des commandes…'),
+  read_guide: mark('Lecture du guide…'),
+  propose_message: mark('Préparation du message…'),
   note_unanswered: mark('Note de la question…'),
   export_excel: mark('Préparation du fichier Excel…'),
   send_me_email: mark('Envoi de l\'e-mail…'),
@@ -207,6 +214,8 @@ const pages: Partial<Record<Source['kind'], string>> = {
 };
 
 export const weatherSite = 'https://open-meteo.com/';
+/** Une page du guide, dans le wiki du projet. */
+export const guidePage = (page: string): string => `https://github.com/Stan92/kiwibi/wiki/${encodeURIComponent(page)}`;
 
 /** La page qui montre ce qui a été lu. */
 export function linkOf(source: Source): { path: string[]; query: Params } {
@@ -299,6 +308,11 @@ export class Assistant {
     this.change(proposal, accepted);
     if (accepted.rule || accepted.change) this.rules.count.update((n) => n + 1);
     return accepted;
+  }
+
+  /** Envoie au créateur de Kiwibi le message d'une fiche. */
+  async send(proposal: string): Promise<void> {
+    this.change(proposal, await firstValueFrom(this.http.post<Proposal>(`/api/ai/proposals/${proposal}/send`, null)));
   }
 
   /** Relit une fiche : l'appareil est revenu en ligne, ou sa carte a répondu. */

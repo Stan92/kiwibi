@@ -27,8 +27,14 @@ public sealed class MemberPseudonyms(KiwibiDbContext db, CurrentAccount current)
     private HashSet<string>? common;
 
     /// <summary>Peu de personnes : même un prénom seul se reconnaît, sauf s'il est aussi dans le nom d'un lieu, d'une ambiance ou d'un appareil.</summary>
-    public async Task<string> HideAsync(string text, CancellationToken stop) =>
-        Pseudonyms.Hide(text, await PeopleAsync(stop), words: true, common: await CommonAsync(stop));
+    public async Task<string> HideAsync(string text, CancellationToken stop)
+    {
+        // Le créateur de Kiwibi, dont le nom est public, reste nommé même dans un compte dont il est membre : sinon « qui est
+        // Stan Sainte-Rose ? » parlerait à l'IA d'un inconnu. Son adresse, elle, est masquée comme les autres.
+        var members = (await PeopleAsync(stop)).Select(p => Creator.Is(p.Name) ? p with { Name = "" } : p).ToList();
+        var words = await CommonAsync(stop);
+        return Creator.Around(text, part => Pseudonyms.Hide(part, members, words: true, common: words));
+    }
 
     public async Task<string> HideReadingAsync(string json, CancellationToken stop) => Pseudonyms.Hide(json, await PeopleAsync(stop), json: true);
 

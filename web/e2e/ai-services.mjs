@@ -33,6 +33,10 @@ function blocksFor({ messages, output_config: config, system }) {
   if (question.includes('Excel')) return results.length
     ? [{ text: ['Le fichier est prêt, ', 'sous ma réponse.'] }]
     : [{ tool: 'export_excel', input: { title: 'Appareils', sheets: [{ name: 'Appareils', tool: 'list_devices', columns: { name: 'Nom' } }] } }];
+  // « Comment faire pour ranger… » : la page du guide, puis les étapes.
+  if (question.includes('Comment faire pour ranger')) return results.length
+    ? [{ text: ['Ouvrez Appareils, ', 'puis Rangement.'] }]
+    : [{ tool: 'read_guide', input: { page: 'Pieces' } }];
   if (!results.length && question.includes('ambiance')) return [{ tool: 'list_scenes', input: {} }];
   if (!results.length) return [{ tool: question.includes('la règle') ? 'list_rules' : 'list_devices', input: {} }];
   const text = typeof results[0].content === 'string' ? results[0].content : results[0].content.map((c) => c.text).join('');

@@ -1,4 +1,8 @@
 {
+  "Message à {{name}}": "Message to {{name}}",
+  "Message proposé : {{subject}}": "Suggested message: {{subject}}",
+  "Message envoyé. La réponse arrivera à {{email}}.": "Message sent. The reply will come to {{email}}.",
+  "Votre nom ({{name}}) et votre adresse ({{email}}) seront joints au message, pour la réponse.": "Your name ({{name}}) and your address ({{email}}) will be attached to the message, for the reply.",
   "Connexion - Kiwibi": "Sign in - Kiwibi",
   "Créer un compte - Kiwibi": "Create an account - Kiwibi",
   "Invitation - Kiwibi": "Invitation - Kiwibi",

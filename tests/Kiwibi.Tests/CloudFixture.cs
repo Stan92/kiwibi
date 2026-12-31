@@ -35,6 +35,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
 
     public int MqttPort => 1885;
 
+    public const string ContactEmail = "createur@contact.example";
     public const string SandboxSecret = "secret-commun-du-bac-a-sable-pour-les-essais";
     /// <summary>Celui de l'adresse où l'administration confie ses clés d'IA.</summary>
     public const string InternalSecret = "secret-interne-de-l-administration-pour-les-essais";
@@ -258,6 +259,8 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         builder.UseSetting("Kiwibi:Live:VideoUrl", "http://video.example");   // jamais appelé : voir Videos
         builder.UseSetting("Kiwibi:Weather:Url", "");
         builder.UseSetting("Kiwibi:Unusual:Shown", "true");
+        builder.UseSetting("Kiwibi:Contact:Email", ContactEmail);
+        builder.UseSetting("Kiwibi:Contact:Phone", "01 02 03 04 05");
         builder.UseSetting("Kiwibi:Geolocation:Directory", "");
         builder.UseSetting("Kiwibi:Vision:Directory", "");   // le vrai modèle fait 36 Mo : les tests ont le leur
     }
@@ -407,7 +410,7 @@ public sealed class CloudCollection : ICollectionFixture<CloudFixture>;
 
 /// <summary>Un e-mail tel que son destinataire le lit, dans sa langue.</summary>
 public sealed record Written(string To, string ToName, string Subject, WrittenContent Content, bool Limited, string? Language,
-    IReadOnlyList<MailAttachment> Attachments)
+    IReadOnlyList<MailAttachment> Attachments, MailPerson? ReplyTo = null)
 {
     public static Written Of(Mail mail)
     {
@@ -416,7 +419,7 @@ public sealed record Written(string To, string ToName, string Subject, WrittenCo
         return new(mail.To, mail.ToName, In(mail.Subject), new WrittenContent(In(c.Title), [.. c.Paragraphs.Select(In)], In(c.Note),
             c.Button is { } button ? new WrittenButton(In(button.Label), button.Url) : null,
             c.Table is { } table ? new WrittenTable([.. table.Headers.Select(In)], table.Rows) : null, c.Unsubscribe), mail.Limited, mail.Language,
-            mail.Attachments ?? []);
+            mail.Attachments ?? [], mail.ReplyTo);
     }
 }
 

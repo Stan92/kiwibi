@@ -1,4 +1,11 @@
 {
+  "Les messages ne peuvent pas partir d'ici.": "Messages can't be sent from here.",
+  "Il faut une adresse e-mail pour recevoir une réponse.": "An email address is needed to get a reply.",
+  "Vous avez déjà envoyé {0} messages aujourd'hui. Réessayez demain.": "You have already sent {0} messages today. Try again tomorrow.",
+  "Le message n'est pas parti. Réessayez dans un instant.": "The message was not sent. Try again in a moment.",
+  "Message de {0} : {1}": "Message from {0}: {1}",
+  "De : {0} ({1})": "From: {0} ({1})",
+  "Écrit avec Kiwa, l'assistant de Kiwibi, puis relu et envoyé par cette personne. Répondre à cet e-mail lui écrit directement.": "Written with Kiwa, the Kiwibi assistant, then read and sent by this person. Replying to this email writes to them directly.",
   "Introuvable.": "Not found.",
   "Cette annonce est terminée : elle ne se modifie plus.": "This announcement has ended: it can no longer be edited.",
   "Écrivez le texte de l'annonce.": "Write the text of the announcement.",

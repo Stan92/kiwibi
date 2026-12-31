@@ -97,6 +97,9 @@ public static class ServiceRegistration
         services.AddScoped<ProposalCards>();
         services.AddScoped<ProposalDrafts>();
         services.AddKiwaOutputs();
+        services.AddSingleton(configuration.GetSection("Kiwibi:Contact").Get<ContactSettings>() ?? new ContactSettings());
+        services.AddSingleton<MessageQuota>();
+        services.AddScoped<MessageTools>();
         services.AddScoped<RuleTools>();
         services.AddScoped<RuleChangeTools>();
         services.AddScoped<BulletinWriter>();
