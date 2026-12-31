@@ -8,7 +8,7 @@ using static Kiwibi.Core.Languages.Text;
 namespace Kiwibi.Core.History;
 
 /// <summary>Ce qui a changé. L'ordre est gardé en base : ajouter à la fin.</summary>
-public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene, Pass }
+public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene, Pass, Sensor }
 
 /// <summary>Ce qui lui est arrivé. L'ordre est gardé en base : ajouter à la fin.</summary>
 public enum ChangeAction { Created, Updated, Trashed, Restored, Deleted }
@@ -214,6 +214,12 @@ public static class SettingHistory
             new("ends", T("Fin"), FieldKind.Hidden, "EndsAt"),
             new("hours", T("Heures permises"), FieldKind.Time, ["HourFrom", "HourTo"]),
         ],
+        [ChangeSubject.Sensor] =
+        [
+            Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"),
+            new("password", T("Mot de passe"), FieldKind.Hidden, "PasswordHash"),
+            new("suspended", T("Suspendu"), FieldKind.Flag, "Suspended"),
+        ],
         [ChangeSubject.AiKey] = [],
         [ChangeSubject.Assistance] =
         [
@@ -251,6 +257,7 @@ public static class SettingHistory
         ChangeSubject.Webhook => T("Webhook"),
         ChangeSubject.Wall => T("Écran mural"),
         ChangeSubject.Pass => T("Accès de passage"),
+        ChangeSubject.Sensor => T("Capteur à qualifier"),
         ChangeSubject.AiKey => T("Clé d'IA"),
         ChangeSubject.Assistance => T("Accès d'assistance"),
         _ => throw new ArgumentOutOfRangeException(nameof(subject)),

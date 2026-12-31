@@ -43,6 +43,9 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
     /// <summary>Celui des secrets du développement s'il y en a un : la base de développement partage ce rôle.</summary>
     public string SandboxRolePassword => _settings["Kiwibi:SandboxDatabasePassword"] is { Length: > 0 } password ? password : "Role-bac-a-sable-2-essais";
 
+    /// <summary>De même pour le rôle de la porte des capteurs.</summary>
+    public string IntakeRolePassword => _settings["Kiwibi:IntakeDatabasePassword"] is { Length: > 0 } password ? password : "Role-porte-3-essais";
+
     public static string Connection(string user) => $"Host=127.0.0.1;Port=5430;Database={Database};Username={user}";
 
     /// <summary>Tout ce que le programme a écrit dans ses journaux, avec ses détails.</summary>
@@ -235,6 +238,9 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         builder.UseSetting("Kiwibi:InternalSecret", InternalSecret);
         builder.UseSetting("Kiwibi:Sandbox:Url", "https://sandbox.kiwibi.example");
         builder.UseSetting("Kiwibi:SandboxDatabasePassword", SandboxRolePassword);
+        builder.UseSetting("Kiwibi:IntakeDatabasePassword", IntakeRolePassword);
+        builder.UseSetting("Kiwibi:Intake:Host", "capteurs.kiwibi.example");
+        builder.UseSetting("Kiwibi:Intake:MaxSensors", "5");
         builder.ConfigureServices(services =>
         {
             // Les essais font passer le guetteur des alertes eux-mêmes, à l'heure qu'ils veulent : un passage de plus, à l'heure

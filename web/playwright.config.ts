@@ -75,6 +75,8 @@ const settings = {
   // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Aucune carte ne s'y connecte.
   'Kiwibi:Mqtt:DeviceUrl': 'mqtts://cartes.example:8883',
   'Kiwibi:Mqtt:Root': 'kiwibi-e2e',
+  // Les capteurs du commerce sont proposés ; aucun ne s'y connecte.
+  'Kiwibi:Intake:Host': 'capteurs.example',
   // Rien ne sort de ce PC : ni e-mail, ni journal, ni recherche d'adresse, ni fond de carte.
   'Smtp:Serveur': '',
   'Kiwibi:Monitoring:LokiUrl': '',

@@ -927,5 +927,16 @@
   "Les e-mails partent bien": "Emails are going out",
   "Vous avez demandé cet essai depuis « État du service ».": "You asked for this test from “Service status”.",
   "Aucun serveur d'envoi d'e-mails n'est réglé.": "No mail server is set up.",
-  "L'e-mail d'essai n'est pas parti : le serveur d'envoi ne l'a pas accepté.": "The test email was not sent: the mail server did not accept it."
+  "L'e-mail d'essai n'est pas parti : le serveur d'envoi ne l'a pas accepté.": "The test email was not sent: the mail server did not accept it.",
+  "Cette installation de Kiwibi ne reçoit pas les capteurs du commerce.": "This Kiwibi installation doesn't accept off-the-shelf sensors.",
+  "{0} capteurs à qualifier au plus : qualifiez-en ou supprimez-en d'abord.": "No more than {0} sensors to identify: identify or delete some first.",
+  "Collez un message.": "Paste a message.",
+  "Ce texte n'est pas lisible.": "This text can't be read.",
+  "Ce message est trop long : 16 Ko au plus.": "This message is too long: 16 KB at most.",
+  "L'adresse MQTT fait {0} caractères au plus.": "The MQTT topic is {0} characters at most.",
+  "{0} exemples au plus par capteur.": "No more than {0} examples per sensor.",
+  "Ce lieu contient des capteurs à qualifier. Déplacez-les ou supprimez-les d'abord.": "This place contains sensors to identify. Move or delete them first.",
+  "Capteur à qualifier": "Sensor to identify",
+  "Mot de passe": "Password",
+  "Suspendu": "Suspended"
 }

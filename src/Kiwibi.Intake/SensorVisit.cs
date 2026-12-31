@@ -70,6 +70,8 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         ClientName = connect.ClientId is { Length: <= MaxName } given ? given : "";
         Access = access;
         door.Enter(this, access);
+        // Supprimé pendant qu'il se présentait : la porte ne le connaissait pas encore, et n'a donc rien pu couper.
+        if (await door.Accesses.FindAsync(name, connect.Password, stop) != access) return null;
         await line.SendPacketAsync(new MqttConnAckPacket
         {
             ReturnCode = MqttConnectReturnCode.ConnectionAccepted, ReasonCode = MqttConnectReasonCode.Success,

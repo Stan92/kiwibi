@@ -36,6 +36,10 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
     Task<SensorAccess?> ISensorAccesses.FindAsync(string name, byte[] password, CancellationToken stop) =>
         Task.FromResult(Encoding.UTF8.GetString(password) == "bon-" + name ? _accesses.GetValueOrDefault(name) : null);
 
+    Task<IReadOnlyDictionary<string, string>> ISensorAccesses.StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(
+            _accesses.Where(a => ids.Contains(a.Value.Id)).ToDictionary(a => a.Value.Id, a => a.Value.Stamp));
+
     Task IRawMessages.KeepAsync(RawMessage message, CancellationToken stop)
     {
         if (_broken) throw new IOException("Mosquitto ne répond pas");
@@ -95,12 +99,22 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
     {
         var (a, b) = (await ConnectAsync("a"), await ConnectAsync("b"));
         _accesses.TryRemove("a", out _);
-        _door.Close("a");
+        await _door.RecheckAsync("a", default);
         await UntilAsync(() => !a.IsConnected);
 
         await SendAsync(b, "x", "1");
         Assert.True(b.IsConnected);
         Assert.Equal(MqttClientConnectResultCode.BadUserNameOrPassword, (await TryAsync("a", "bon-a")).Code);
+    }
+
+    [Fact]
+    public async Task Un_mot_de_passe_change_ferme_la_liaison_et_les_autres_restent()
+    {
+        var (a, b) = (await ConnectAsync("a"), await ConnectAsync("b"));
+        _accesses["a"] = _accesses["a"] with { Stamp = "nouveau" };
+        await _door.RecheckAsync(null, default);
+        await UntilAsync(() => !a.IsConnected);
+        Assert.True(b.IsConnected);
     }
 
     [Fact]

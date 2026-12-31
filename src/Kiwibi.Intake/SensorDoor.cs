@@ -41,11 +41,18 @@ public sealed class SensorDoor(
         _accepting = AcceptAsync();
     }
 
-    /// <summary>Accès changé, suspendu ou supprimé : ses liaisons en cours sont coupées.</summary>
-    public void Close(string accessId)
+    /// <summary>Un accès a pu changer (null : tous). Les liaisons d'un accès changé, suspendu ou supprimé sont coupées.</summary>
+    public async Task RecheckAsync(string? accessId, CancellationToken stop)
     {
+        string[] present;
+        lock (_gate) present = accessId is null ? [.. _present.Keys] : _present.ContainsKey(accessId) ? [accessId] : [];
+        if (present.Length == 0) return;
+        var stamps = await accesses.StampsAsync(present, stop);
         lock (_gate)
-            if (_present.TryGetValue(accessId, out var visits)) foreach (var visit in visits) visit.Leave();
+            foreach (var id in present)
+                if (_present.TryGetValue(id, out var visits))
+                    foreach (var visit in visits)
+                        if (stamps.GetValueOrDefault(id) != visit.Access!.Stamp) visit.Leave();
     }
 
     /// <summary>Les noms que se donnent les liaisons ouvertes d'un accès : plusieurs, et c'est peut-être un lot.</summary>

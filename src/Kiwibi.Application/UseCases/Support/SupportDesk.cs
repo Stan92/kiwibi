@@ -87,6 +87,7 @@ public sealed class SupportDesk(IServiceScopeFactory scopes, TimeProvider clock,
                     db.Events.Add(new DeviceEvent { DeviceId = device.Id, At = account.SuspendedAt.Value, Type = EventType.Offline });
                 }
                 await db.SaveChangesAsync(stop);
+                await DatabaseSignals.SendAsync(db.Database, Kiwibi.Core.Sensors.SensorChannels.Access, [""], stop);
                 foreach (var person in owners) mails?.AccountSuspended(person, account.Name, request.Reason ?? "");
                 return Done;
 

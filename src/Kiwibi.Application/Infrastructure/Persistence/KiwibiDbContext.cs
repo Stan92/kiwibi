@@ -39,6 +39,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<ElementRoom> ElementRooms => Set<ElementRoom>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<Sensor> Sensors => Set<Sensor>();
+    public DbSet<SensorMessage> SensorMessages => Set<SensorMessage>();
     public DbSet<Measurement> Measurements => Set<Measurement>();
     public DbSet<LatestValue> LatestValues => Set<LatestValue>();
     public DbSet<UsualRange> UsualRanges => Set<UsualRange>();
@@ -491,6 +493,29 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             // Supprimer une pièce ne supprime rien d'autre.
             e.HasOne<Room>().WithMany().HasForeignKey(d => d.RoomId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(d => d.Latest).WithOne().HasForeignKey(l => l.DeviceId);
+        });
+
+        builder.Entity<Sensor>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(s => s.AccountId == AccountId && (AllPlaces || PlaceIds.Contains(s.PlaceId)));
+            e.Property(s => s.Id).HasMaxLength(20);
+            e.Property(s => s.Name).HasMaxLength(100);
+            e.Property(s => s.UserName).HasMaxLength(Kiwibi.Core.Sensors.SensorCredentials.MaxUserName);
+            e.HasIndex(s => s.UserName).IsUnique();
+            e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SensorMessage>(e =>
+        {
+            // La date fait partie de la clé : PostgreSQL l'exige d'une table découpée par date.
+            e.HasKey(m => new { m.Id, m.At });
+            e.HasQueryFilter(m => m.AccountId == AccountId && Set<Sensor>().Any(s => s.Id == m.SensorId));
+            e.Property(m => m.SensorId).HasMaxLength(20);
+            e.Property(m => m.Topic).HasMaxLength(SensorMessage.MaxTopic);
+            e.Property(m => m.Client).HasMaxLength(SensorMessage.MaxClient);
+            e.HasOne<Sensor>().WithMany().HasForeignKey(m => m.SensorId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(m => new { m.SensorId, m.At });
         });
 
         builder.Entity<Measurement>(e =>

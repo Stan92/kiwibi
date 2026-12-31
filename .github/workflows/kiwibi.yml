@@ -64,6 +64,7 @@ jobs:
       admin: ${{ steps.which.outputs.admin }}
       sandbox: ${{ steps.which.outputs.sandbox }}
       gateway: ${{ steps.which.outputs.gateway }}
+      intake: ${{ steps.which.outputs.intake }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -73,7 +74,7 @@ jobs:
         run: |
           # Lancé à la main, ou point de départ inconnu : tout.
           if [ "$GITHUB_EVENT_NAME" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            printf 'kiwibi=true\nadmin=true\nsandbox=true\ngateway=true\n' >> "$GITHUB_OUTPUT"; exit 0
+            printf 'kiwibi=true\nadmin=true\nsandbox=true\ngateway=true\nintake=true\n' >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           # À l'administration seule.
@@ -82,20 +83,24 @@ jobs:
           sandbox='^(src/Kiwibi\.Sandbox/|web/sandbox/|Dockerfile\.sandbox$|web/tsconfig\.sandbox\.json$|web/proxy\.sandbox\.conf\.json$|web/e2e/sandbox\.spec\.ts$|deploy/nginx-sandbox\.conf$)'
           # À la passerelle seule : elle tourne chez les gens, jamais sur ce serveur.
           gateway='^(src/Kiwibi\.Gateway/|Dockerfile\.gateway$|deploy/gateway/)'
+          # À la porte des capteurs seule.
+          intake='^(src/Kiwibi\.Intake/|Dockerfile\.intake$|deploy/intake-certificate\.sh$)'
           demo='^(tools/Kiwibi\.Demo/|tools/Kiwibi\.Simulator/)'
           # Ce dont l'administration et le bac à sable dépendent aussi, et la mise en ligne elle-même.
           shared='^(\.github/workflows/|\.dockerignore$|src/Kiwibi\.Core/|src/Kiwibi\.Application/|web/src/app/core/|web/src/app/shared/|web/src/app/pages/account/two-factor-dialogs\.ts$|web/src/styles/|web/package(-lock)?\.json$|web/angular\.json$|web/tsconfig\.json$|global\.json$)'
-          echo "kiwibi=$(grep -vE "$own|$sandbox|$gateway" <<<"$files" | grep -q . && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "kiwibi=$(grep -vE "$own|$sandbox|$gateway|$intake" <<<"$files" | grep -q . && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "admin=$(grep -qE "$own|$shared" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "sandbox=$(grep -qE "$sandbox|$demo|$shared" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           # Du reste, elle n'emploie que les messages et les règles des caméras.
           echo "gateway=$(grep -qE "$gateway|^src/Kiwibi\.Core/(Messages/|Cameras/|Catalog/|DeviceKey\.cs$|DeviceId\.cs$)" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # Elle n'emploie que les règles des accès ; ne la refaire que pour elles laisse les capteurs reliés.
+          echo "intake=$(grep -qE "$intake|^src/Kiwibi\.Core/Sensors/|^global\.json$" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           printf 'Fichiers changés :\n%s\n' "$files"
 
   # Une machine par image : les deux fabrications à la suite ne tiennent pas sur le disque d'une seule.
   publish:
     needs: [test, changes]
-    if: needs.changes.outputs.kiwibi == 'true' || needs.changes.outputs.admin == 'true' || needs.changes.outputs.sandbox == 'true'
+    if: needs.changes.outputs.kiwibi == 'true' || needs.changes.outputs.admin == 'true' || needs.changes.outputs.sandbox == 'true' || needs.changes.outputs.intake == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -107,6 +112,7 @@ jobs:
           - { target: kiwibi, suffix: '', dockerfile: Dockerfile }
           - { target: admin, suffix: '-admin', dockerfile: Dockerfile.admin }
           - { target: sandbox, suffix: '-sandbox', dockerfile: Dockerfile.sandbox }
+          - { target: intake, suffix: '-intake', dockerfile: Dockerfile.intake }
     steps:
       - uses: actions/checkout@v7
         if: needs.changes.outputs[matrix.target] == 'true'
@@ -169,6 +175,9 @@ jobs:
           SANDBOX: ${{ needs.changes.outputs.sandbox }}
           # Tant que le .env du serveur ne connaît pas l'image du bac à sable, il n'est pas mis en ligne.
           SANDBOX_READY: ${{ vars.DEPLOY_SANDBOX }}
+          INTAKE: ${{ needs.changes.outputs.intake }}
+          # De même pour la porte des capteurs.
+          INTAKE_READY: ${{ vars.DEPLOY_INTAKE }}
         run: |
           umask 077
           printf '%s\n' "$SSH_KEY" > key
@@ -181,3 +190,4 @@ jobs:
           if [ "$KIWIBI" = true ]; then deploy kiwibi; fi
           if [ "$ADMIN" = true ]; then deploy admin; fi
           if [ "$SANDBOX" = true ] && [ "$SANDBOX_READY" = true ]; then deploy sandbox; fi
+          if [ "$INTAKE" = true ] && [ "$INTAKE_READY" = true ]; then deploy intake; fi

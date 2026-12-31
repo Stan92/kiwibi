@@ -65,6 +65,8 @@ public static class ServiceRegistration
         services.AddSingleton<Fleet.FleetCache>();
         services.AddHostedService<Fleet.FleetListener>();
         services.AddScoped<Fleet.FleetReader>();
+        services.AddSingleton(configuration.GetSection("Kiwibi:Intake").Get<Sensors.IntakeSettings>() ?? new Sensors.IntakeSettings());
+        services.AddHostedService<Sensors.SensorMessageListener>();
         services.AddScoped<Devices.OfflineDiagnoser>();
         services.AddScoped<Help.HelpContexts>();
         services.AddScoped<Help.HelpAnswers>();
@@ -435,13 +437,19 @@ public static class ServiceRegistration
             UPDATE partman.part_config SET retention = {kept}, retention_keep_table = false
             WHERE parent_table = 'public.WebhookAttempts'
             """);
+        // Les messages bruts des capteurs du commerce : 7 jours, par jour aussi.
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE partman.part_config SET retention = '7 days', retention_keep_table = false
+            WHERE parent_table = 'public.SensorMessages'
+            """);
 
         // L'administration se connecte avec son propre rôle, ouvert seulement si son mot de passe est réglé. Seule
         // l'empreinte part vers la base : la commande peut finir dans un journal. PostgreSQL n'accepte pas de
         // paramètre dans ALTER ROLE : l'empreinte est écrite dans la commande. Elle ne contient que des chiffres, des
         // lettres et « + / = $ : », jamais d'apostrophe, et pas un caractère du mot de passe lui-même.
-        // Le bac à sable de même, avec le sien.
-        foreach (var (role, setting) in new[] { ("kiwibi_admin", "Kiwibi:AdminDatabasePassword"), ("kiwibi_sandbox", "Kiwibi:SandboxDatabasePassword") })
+        // Le bac à sable et la porte des capteurs de même, avec le leur.
+        foreach (var (role, setting) in new[] { ("kiwibi_admin", "Kiwibi:AdminDatabasePassword"), ("kiwibi_sandbox", "Kiwibi:SandboxDatabasePassword"),
+                     ("kiwibi_intake", "Kiwibi:IntakeDatabasePassword") })
             if (configuration[setting] is { Length: > 0 } rolePassword)
 #pragma warning disable EF1002
                 await db.Database.ExecuteSqlRawAsync(

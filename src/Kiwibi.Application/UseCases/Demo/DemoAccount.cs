@@ -187,6 +187,7 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.PlaceAccess);
         await Erase(db.Rooms);
         await Erase(db.Devices.Where(d => !kept.Contains(d.Id)));
+        await Erase(db.Sensors);
         // Les lieux partent après le déplacement des cartes de départ vers les nouveaux (un lieu occupé ne s'efface pas).
         var members = db.Memberships.Where(m => m.AccountId == account && m.Role != MemberRole.SuperAdministrator);
         var invited = await members.Select(m => m.UserId).ToListAsync(stop);

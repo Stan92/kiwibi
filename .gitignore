@@ -8,6 +8,7 @@ data/
 models/*.onnx
 # Le certificat de Mosquitto et sa clé, créés au premier démarrage.
 docker/mosquitto/certificates/
+docker/intake/certificates/
 # Les mots de passe des services : voir README.md.
 .env
 # Les réglages de développement, propres à chaque poste : copier appsettings.Development.example.json.

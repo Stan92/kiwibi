@@ -1,6 +1,6 @@
 #!/bin/bash
-# Met Kiwibi, son administration ou son bac à sable à jour. Lancé par GitHub Actions, dont la clé SSH ne peut rien faire d'autre.
-#   arguments : [kiwibi|admin|sandbox] commit, en arguments ou dans la commande SSH ; sans le premier, Kiwibi
+# Met Kiwibi, son administration, son bac à sable ou la porte des capteurs à jour. Lancé par GitHub Actions, dont la clé SSH ne peut rien faire d'autre.
+#   arguments : [kiwibi|admin|sandbox|intake] commit, en arguments ou dans la commande SSH ; sans le premier, Kiwibi
 #   entrée    : un jeton qui permet de lire l'image, sur une ligne ; vide si l'image est déjà là
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -12,7 +12,8 @@ case $target in
   kiwibi) prefix=KIWIBI; service=kiwibi ;;
   admin) prefix=KIWIBI_ADMIN; service=admin ;;
   sandbox) prefix=KIWIBI_SANDBOX; service=sandbox ;;
-  *) echo "Cible attendue : kiwibi, admin ou sandbox." >&2; exit 2 ;;
+  intake) prefix=KIWIBI_INTAKE; service=intake ;;
+  *) echo "Cible attendue : kiwibi, admin, sandbox ou intake." >&2; exit 2 ;;
 esac
 [[ $version =~ ^[0-9a-f]{40}$ ]] || { echo "Version attendue : les 40 caractères d'un commit." >&2; exit 2; }
 exec 9>.deploy.lock
@@ -24,10 +25,10 @@ image=$(setting ${prefix}_IMAGE)
 previous=$(setting ${prefix}_VERSION)
 use() { sed -i "s/^${prefix}_VERSION=.*/${prefix}_VERSION=$1/" .env; }
 # Mettre à jour l'un ne redémarre pas les autres. Kiwibi part avec tout ce dont il a besoin ; l'administration
-# (profil « admin ») et le bac à sable (profil « sandbox ») seuls, Kiwibi devant déjà tourner.
+# (profil « admin »), le bac à sable (« sandbox ») et la porte des capteurs (« intake ») seuls, Kiwibi devant déjà tourner.
 up() {
   if [ "$service" = kiwibi ]; then
-    docker compose up -d --wait --wait-timeout 300 $(docker compose config --services | grep -vxE 'admin|sandbox')
+    docker compose up -d --wait --wait-timeout 300 $(docker compose config --services | grep -vxE 'admin|sandbox|intake')
   else
     docker compose --profile "$service" up -d --wait --wait-timeout 300 --no-deps "$service"
   fi

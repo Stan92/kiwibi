@@ -86,7 +86,7 @@ Si la mise à jour échoue, `deploy.sh` remet la version précédente. Il ne dé
 
 ## Mises à jour
 
-Chaque envoi sur `main` met l'image à jour seule (`deploy.sh`). Les fichiers copiés à la main dans `/opt/kiwibi` ne changent pas avec elle : quand une version modifie `compose.infrastructure.yaml`, `compose.production.yaml`, `deploy/deploy.sh`, `deploy/backup.sh`, `deploy/Caddyfile` ou le dossier `docker/`, les recopier, puis redémarrer le service concerné. Pour savoir lesquels ont changé depuis la version en place :
+Chaque envoi sur `main` met l'image à jour seule (`deploy.sh`). Les fichiers copiés à la main dans `/opt/kiwibi` ne changent pas avec elle : quand une version modifie `compose.infrastructure.yaml`, `compose.production.yaml`, `deploy/deploy.sh`, `deploy/backup.sh`, `deploy/intake-certificate.sh`, `deploy/Caddyfile` ou le dossier `docker/`, les recopier, puis redémarrer le service concerné. Pour savoir lesquels ont changé depuis la version en place :
 
 ```
 git diff --stat <ancienne-version> <nouvelle-version> -- compose.*.yaml deploy/*.sh deploy/Caddyfile docker/
@@ -190,6 +190,19 @@ Facultatif. Une caméra reliée par la passerelle (`deploy/gateway/`) peut alors
 nginx et le proxy en conteneur ne changent pas : la vidéo n'y passe pas. Une passerelle vérifie le serveur vidéo comme elle vérifie Mosquitto ; ils ont donc le même certificat, et le nom doit être le même (`mqtt.example.com`).
 
 Le direct reste éteint pour chaque caméra tant qu'un administrateur du lieu ne l'allume pas. Limites, dans `compose.production.yaml` si besoin : `Kiwibi__Live__Minutes` (30 par séance), `Kiwibi__Live__WallMinutes` (2, sur un écran mural) et `Kiwibi__Live__WallLongest` (10 d'affilée), `Kiwibi__Live__ViewersPerCamera` (4), `Kiwibi__Live__Cameras` (10 regardées en même temps). La vidéo entre une fois par caméra et sort une fois par personne : compter environ 0,5 Mbit/s en « Fluide » et plusieurs Mbit/s en « Haute définition ». Pour s'en passer : vider `VIDEO_PUBLIC_IP` et retirer `video` de `COMPOSE_PROFILES`.
+
+## Capteurs du commerce
+
+Facultatif. Un capteur qui parle MQTT peut envoyer ses données à Kiwibi sans notre SDK. Il arrive par une porte à part, `…/kiwibi-intake`, jamais par Mosquitto : elle ne sait que vérifier un accès et ranger un message, tout y est chiffré, et rien ne se lit par là. Comme ces capteurs ne connaissent pas notre autorité privée, la porte a besoin d'un certificat public (Let's Encrypt, gratuit).
+
+1. Créer le nom `capteurs.example.com` vers le serveur, et ouvrir le port 8884 (TCP).
+2. Dans `.env` : `KIWIBI_INTAKE_IMAGE` (l'image de Kiwibi suivie de `-intake`), `KIWIBI_INTAKE_VERSION=aucune` et `KIWIBI_INTAKE_DB_PASSWORD` (`openssl rand -hex 32`). Laisser `KIWIBI_INTAKE_HOST` vide pour l'instant : Kiwibi ne proposera ces capteurs qu'une fois la porte ouverte.
+3. Recopier `compose.production.yaml`, `deploy.sh` et `intake-certificate.sh` (`chmod +x`), puis `docker compose up -d kiwibi` : il donne son mot de passe au rôle `kiwibi_intake` de la base.
+4. Le certificat, avec le nginx du serveur : `certbot certonly --nginx -d capteurs.example.com --deploy-hook /opt/kiwibi/intake-certificate.sh`. La copie est refaite à chaque renouvellement ; la porte la relit seule, sans couper les capteurs. Si `docker/intake/certificates` reste vide, lancer une fois `intake-certificate.sh /etc/letsencrypt/live/capteurs.example.com`. Avec le proxy en conteneur, rien n'est prévu : obtenir ce certificat autrement (défi DNS, par exemple) et lancer le même script.
+5. Dans GitHub (Settings, Environments, `production`), la variable `DEPLOY_INTAKE` à `true`, puis lancer la mise en ligne.
+6. Une fois la porte en marche : `KIWIBI_INTAKE_HOST=capteurs.example.com` dans `.env`, puis `docker compose up -d kiwibi`.
+
+Les messages sont gardés 7 jours, 1 440 messages et 2 Mo au plus par capteur et par jour. `Kiwibi__Intake__MaxSensors` (200) limite les capteurs à qualifier d'un même compte. Pour s'en passer : vider `KIWIBI_INTAKE_HOST` et arrêter le service (`docker compose --profile intake stop intake`).
 
 ## Assistant
 
