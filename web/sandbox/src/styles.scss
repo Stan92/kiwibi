@@ -1,0 +1,187 @@
+// La charte de Kiwibi, sans rien recopier. La barre prend la teinte des espaces d'essai.
+@use '../../src/styles/bootstrap';
+@use '../../src/styles/theme';
+@use '../../src/styles/components';
+@use '../../src/styles/layout';
+
+:root,
+[data-bs-theme='dark'] {
+  --kb-bar: var(--kb-trial);
+}
+
+// Le mot « Bac à sable » à côté du logo.
+.kb-sandbox-mark {
+  font-family: var(--kb-display);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  opacity: .9;
+
+  @media (max-width: 575.98px) { display: none; }
+}
+
+.kb-sandbox-page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+
+  // La page affichée (à côté de router-outlet) range ses cartes avec le même écart.
+  > :not(router-outlet) { display: grid; gap: 1.25rem; }
+}
+
+.kb-sandbox-hero {
+  h1 { font-family: var(--kb-display); font-weight: 700; }
+  .lead { max-width: 44rem; color: var(--kb-muted); }
+}
+
+.kb-sandbox-columns {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.kb-sandbox-narrow { max-width: 32rem; width: 100%; margin: 0 auto; }
+
+// Ce que contient un espace.
+.kb-sandbox-list {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  gap: .75rem;
+
+  li { display: flex; align-items: center; gap: .75rem; }
+  .bi { font-size: 1.25rem; color: var(--kb-trial); }
+}
+
+// Les fiches matérielles des cartes virtuelles : une colonne sur téléphone, deux ensuite.
+.kb-sheets { display: grid; gap: 1rem; }
+
+.kb-sheet-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.kb-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .875rem 1.125rem;
+  border-bottom: 1px solid var(--kb-border);
+
+  > .bi { font-size: 1.5rem; color: var(--kb-trial); }
+}
+
+.kb-sheet-title { flex: 1; min-width: 0; display: grid; }
+
+.kb-sheet-body {
+  display: grid;
+  gap: 1.125rem;
+  padding: 1rem 1.125rem 1.25rem;
+}
+
+.kb-sheet-label {
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--kb-muted);
+  margin-bottom: .5rem;
+}
+
+.kb-sheet-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.kb-sheet-settings {
+  display: grid;
+  gap: .375rem;
+  margin: 0;
+
+  > div { display: flex; gap: .75rem; justify-content: space-between; }
+  dt { font-weight: 400; color: var(--kb-muted); }
+  dd { margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+}
+
+.kb-sheet-lamps,
+.kb-sheet-orders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+
+  li { display: flex; align-items: center; gap: .625rem; }
+}
+
+// Une ampoule : cercle vide si elle est éteinte, de sa couleur si elle est allumée.
+.kb-sheet-lamp {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--kb-border);
+
+  &.on { border-color: transparent; }
+}
+
+.kb-sheet-measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .75rem;
+  margin-bottom: .5rem;
+
+  output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .form-range { grid-column: 1 / -1; }
+}
+
+.kb-sheet-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+// Le temps qui reste, toujours en haut ; il passe en avertissement dans la dernière heure.
+.kb-sandbox-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin: 0;
+
+  > span { flex: 1 1 12rem; }
+
+  &.kb-soon {
+    background: var(--kb-warn-tint);
+    box-shadow: inset 4px 0 0 var(--kb-warn), var(--kb-raised);
+    > .bi { color: var(--kb-warn); }
+  }
+}
+
+
+// Le journal de « Ma carte » : heure, sorte, contenu ; sur téléphone, le contenu passe dessous.
+.kb-journal {
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .125rem .75rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--kb-border);
+
+    @media (min-width: 768px) { grid-template-columns: 6rem 11rem minmax(0, 1fr); }
+  }
+  li:last-child { border-bottom: 0; }
+
+  .kb-journal-time { font-variant-numeric: tabular-nums; color: var(--kb-muted); }
+  .kb-journal-kind { font-weight: 600; white-space: nowrap; }
+  .kb-journal-kind .bi { color: var(--kb-trial); }
+  .kb-journal-text {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+
+    @media (min-width: 768px) { grid-column: auto; }
+    code { color: inherit; }
+  }
+  .kb-journal-problem { border-left: 3px solid var(--kb-alert); padding-left: .5rem; }
+}

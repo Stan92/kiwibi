@@ -1,0 +1,20 @@
+bin/
+obj/
+.vs/
+.idea/
+# Les données reçues (photos, base) : jamais dans le dépôt.
+data/
+# Le modèle IA (36 Mo), à télécharger : voir README.md.
+models/*.onnx
+# Le certificat de Mosquitto et sa clé, créés au premier démarrage.
+docker/mosquitto/certificates/
+# Les mots de passe des services : voir README.md.
+.env
+# Les réglages de développement, propres à chaque poste : copier appsettings.Development.example.json.
+appsettings.Development.json
+
+# Réglages des cartes de démonstration : ils contiennent des clés.
+tools/Kiwibi.Demo/demo.json
+
+# Les réglages reçus par la passerelle.
+src/Kiwibi.Gateway/data/

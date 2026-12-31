@@ -1,0 +1,50 @@
+// Transforme les couleurs en variables CSS, en clair et en sombre.
+@use 'sass:color';
+@use 'sass:map';
+@use 'colors';
+
+// Une couleur oubliée dans un des deux modes arrête la compilation.
+@each $name in map.keys(colors.$light) {
+  @if not map.has-key(colors.$dark, $name) {
+    @error 'Couleur « #{$name} » absente du mode sombre (_colors.scss).';
+  }
+}
+
+@mixin variables($colors) {
+  @each $name, $value in $colors {
+    --kb-#{$name}: #{$value};
+  }
+}
+
+:root {
+  color-scheme: light;
+  @include variables(colors.$light);
+
+  --kb-display: 'Red Hat Display Variable', system-ui, sans-serif;
+  --kb-raised: 0 1px 2px var(--kb-shadow), 0 2px 5px var(--kb-shadow-soft);
+  --kb-card-shadow: 0 1px 1px var(--kb-shadow), 0 2px 5px var(--kb-shadow-soft), 0 10px 22px -8px var(--kb-shadow);
+  --kb-sunken: inset 0 1px 3px var(--kb-shadow);
+}
+
+[data-bs-theme='dark'] {
+  color-scheme: dark;
+  @include variables(colors.$dark);
+}
+
+// Contraste fort, et texte plus grand : tout est mesuré en « rem », donc tout grandit ensemble.
+// Bootstrap a calculé les siennes à la compilation : elles sont redites ici.
+@mixin strong($colors) {
+  $link: map.get($colors, 'link');
+  $rgb: color.channel($link, 'red', $space: rgb), color.channel($link, 'green', $space: rgb), color.channel($link, 'blue', $space: rgb);
+  @include variables($colors);
+  --bs-body-bg: var(--kb-ground);
+  --bs-body-color: var(--kb-text);
+  --bs-border-color: var(--kb-border);
+  --bs-link-color: var(--kb-link);
+  --bs-link-color-rgb: #{$rgb};
+  --bs-link-hover-color-rgb: #{$rgb};
+}
+:root[data-kb-contrast='strong'] { @include strong(colors.$light-strong); }
+:root[data-bs-theme='dark'][data-kb-contrast='strong'] { @include strong(colors.$dark-strong); }
+[data-kb-text='large'] { font-size: 115%; }
+[data-kb-text='huge'] { font-size: 130%; }

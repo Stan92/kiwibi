@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Les traductions des textes du serveur (Languages/Text.cs). -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Kiwibi.Core.Languages.%(Filename).json" />
+    <EmbeddedResource Include="Accounts\demo-account.json" LogicalName="Kiwibi.Core.Accounts.demo-account.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Les textes montrés aux personnes : T("…"), traduits au départ (Kiwibi.Core/Languages). -->
+    <Using Include="Kiwibi.Core.Languages" />
+    <Using Include="Kiwibi.Core.Languages.Text" Static="true" />
+  </ItemGroup>
+
+</Project>

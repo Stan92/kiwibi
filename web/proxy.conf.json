@@ -1,0 +1,6 @@
+{
+  "/api": { "target": "http://localhost:5140", "secure": false, "ws": true },
+  "/mcp": { "target": "http://localhost:5140", "secure": false },
+  "/oauth": { "target": "http://localhost:5140", "secure": false },
+  "/.well-known": { "target": "http://localhost:5140", "secure": false }
+}

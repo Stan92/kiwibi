@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kiwibi.Admin/Kiwibi.Admin.csproj" />
+    <Project Path="src/Kiwibi.Application/Kiwibi.Application.csproj" />
+    <Project Path="src/Kiwibi.Cloud/Kiwibi.Cloud.csproj" />
+    <Project Path="src/Kiwibi.Core/Kiwibi.Core.csproj" />
+    <Project Path="src/Kiwibi.Gateway/Kiwibi.Gateway.csproj" />
+    <Project Path="src/Kiwibi.Sandbox/Kiwibi.Sandbox.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kiwibi.Tests/Kiwibi.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Kiwibi.Demo/Kiwibi.Demo.csproj" />
+    <Project Path="tools/Kiwibi.Simulator/Kiwibi.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="web/kiwibi-web.esproj">
+      <Build />
+      <Deploy />
+    </Project>
+  </Folder>
+</Solution>

@@ -1,0 +1,74 @@
+@for (p of order().parameters; track p.code) {
+  @let field = prefix() + '-' + p.code;
+  @let label = p.name + (p.unit ? ' (' + p.unit + ')' : '') + (p.required ? '' : optional());
+  @switch (p.kind) {
+    @case ('switch') {
+      <div class="form-check form-switch kb-setting">
+        <label class="form-check-label" [for]="field">{{ p.name }}</label>
+        <input
+          #toggle type="checkbox" role="switch" class="form-check-input" [id]="field"
+          [checked]="values()[p.code] === 'on'" (change)="set(p, toggle.checked ? 'on' : 'off')"
+        />
+      </div>
+    }
+    @case ('days') {
+      <div>
+        <div class="form-label" [id]="field">{{ p.name }}</div>
+        <div class="btn-group btn-group-sm w-100" role="group" [attr.aria-labelledby]="field">
+          @for (day of weekDays; track day; let i = $index) {
+            <button
+              type="button" class="btn btn-plain px-0" [class.active]="hasDay(p, i)" [attr.aria-pressed]="hasDay(p, i)"
+              (click)="toggleDay(p, i)"
+            >{{ day | translate }}</button>
+          }
+        </div>
+      </div>
+    }
+    @case ('drawing') {
+      @if (device(); as id) {
+        <kiwibi-drawing-ask [device]="id" [drawing]="values()[p.code] ?? ''" (made)="drawn(p, $event)" />
+      }
+      <kiwibi-drawing-pad [value]="values()[p.code] ?? ''" (valueChange)="set(p, $event)" />
+    }
+    @case ('stations') {
+      <kiwibi-station-list [value]="values()[p.code] ?? ''" (valueChange)="set(p, $event)" />
+    }
+    @case ('color') {
+      <div>
+        <label class="form-label" [for]="field">{{ label }}</label>
+        <input
+          #tint type="color" class="form-control form-control-color" [id]="field" [value]="'#' + (values()[p.code] || 'ffffff')"
+          (change)="setColor(p, tint.value)"
+        />
+      </div>
+    }
+    @case ('choice') {
+      <div>
+        <label class="form-label" [for]="field">{{ label }}</label>
+        <select #list class="form-select" [id]="field" (change)="set(p, list.value)">
+          @for (choice of p.choices; track choice.code) {
+            <option [value]="choice.code" [selected]="values()[p.code] === choice.code">{{ choice.name }}</option>
+          }
+        </select>
+      </div>
+    }
+    @default {
+      <div>
+        <label class="form-label" [for]="field">{{ label }}</label>
+        @if (p.kind === 'text' && (p.max ?? 500) > 100) {
+          <textarea
+            #area class="form-control" rows="2" [id]="field" [attr.maxlength]="p.max" [required]="p.required"
+            [value]="values()[p.code] ?? ''" (input)="set(p, area.value)"
+          ></textarea>
+        } @else {
+          <input
+            #box class="form-control" [type]="p.kind" [id]="field" [required]="p.required"
+            [attr.maxlength]="p.kind === 'text' ? p.max : null" [attr.min]="p.kind === 'number' ? p.min : null"
+            [attr.max]="p.kind === 'number' ? p.max : null" [attr.step]="p.kind === 'number' ? 'any' : null"
+            [value]="values()[p.code] ?? ''" (input)="set(p, box.value)"
+          />
+        }
+      </div>
+    }
+  }
+}

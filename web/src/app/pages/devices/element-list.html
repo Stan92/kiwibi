@@ -1,0 +1,162 @@
+<div class="kb-lamps-head">
+  <h2 class="h3 mb-0">{{ heading() }} <span class="badge rounded-pill kb-badge">{{ elements().length }}</span></h2>
+  @if (!locked()) {
+    @if (together(); as all) {
+      <div class="d-flex gap-2 me-auto" role="group" [attr.aria-label]="allName()">
+        <button type="button" class="btn btn-plain" [disabled]="disabled() || !all.those.length" (click)="toggleAll(all.order, all.those, 'on')">{{ 'Tout allumer' | translate }}</button>
+        <button type="button" class="btn btn-plain" [disabled]="disabled() || !all.those.length" (click)="toggleAll(all.order, all.those, 'off')">{{ 'Tout éteindre' | translate }}</button>
+      </div>
+    }
+    @for (action of actions(); track action.order.code) {
+      <button type="button" class="btn btn-primary" [disabled]="disabled()" (click)="act(action)">{{ action.order.name }}</button>
+    }
+  }
+</div>
+<ul class="kb-lamps" [attr.aria-label]="heading()">
+  @for (row of rows(); track row.element.id) {
+    @let id = row.element.id;
+    @let off = disabled() || locked();
+    <li class="card kb-lamp" [class.lost]="row.lost" [attr.aria-label]="row.name">
+      <div class="kb-lamp-top">
+        <!-- Le rond prend la couleur que l'ampoule donne en ce moment. -->
+        <span
+          class="kb-bulb" [class.lit]="row.light" [class.on-dark]="row.light && !isLight(row.light)"
+          [style.background-color]="row.light ? '#' + row.light : null" aria-hidden="true"
+        ><i class="bi" [class]="icon(!!row.light)"></i></span>
+        <div class="kb-lamp-name">
+          <strong class="text-break" [class.fst-italic]="!row.element.name">{{ row.name }}</strong>
+          <div class="small text-secondary" [class.kb-lamp-over]="row.dimmed">
+            @if (row.lost) {
+              <span class="kb-lamp-lost"><i class="bi bi-wifi-off" aria-hidden="true"></i>{{ 'Injoignable' | translate }}</span>
+            }
+            <span class="kb-lamp-text">{{ row.text }}</span>
+            @for (alert of row.alerts; track alert) {
+              <span class="kb-lamp-lost"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ alert }}</span>
+            }
+            <!-- Montré d'avance : l'ampoule n'a pas encore confirmé. -->
+            @if (row.pending) {
+              <span class="kb-lamp-wait" role="status">{{ '· à confirmer' | translate }}</span>
+            }
+          </div>
+        </div>
+        @if (row.on; as order) {
+          <div class="form-check form-switch m-0">
+            <input
+              #switcher type="checkbox" role="switch" class="form-check-input" [disabled]="off" [checked]="row.state?.[codes.on] === 'on'"
+              [attr.aria-label]="text.of(order.name, row.name)" (change)="toggle(row.element, order, switcher.checked)"
+            />
+          </div>
+        }
+        <div dropdown placement="bottom right" class="kb-lamp-menu">
+          <button dropdownToggle type="button" class="btn btn-icon kb-more" [attr.aria-label]="text.more(row.name)">
+            <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+          </button>
+          <ul *dropdownMenu class="dropdown-menu dropdown-menu-end">
+            @if (row.dimmed) {
+              <li class="dropdown-item-text small text-secondary kb-lamp-why">{{ "La carte n'arrive plus à la joindre : coupée à l'interrupteur, ou trop loin. Son dernier état connu est affiché." | translate }}</li>
+            }
+            @if (lasting(id); as timed) {
+              <li><button type="button" class="dropdown-item" [disabled]="disabled() || row.dimmed" (click)="timed.open()">
+                <i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>{{ 'Pour une durée…' | translate }}
+              </button></li>
+            }
+            @if (session.member()) {
+            @let pinned = favorites.has(deviceId(), kind().kind, id);
+            <li><button type="button" class="dropdown-item" (click)="favorites.toggle(deviceId(), kind().kind, id, row.name)">
+              <i class="bi me-2" [class]="pinned ? 'bi-star-fill kb-starred' : 'bi-star'" aria-hidden="true"></i>@if (pinned) { {{ 'Retirer des favoris' | translate }} } @else { {{ 'Ajouter aux favoris' | translate }} }
+            </button></li>
+            }
+            @if (!locked()) {
+                @if (row.rename) {
+                  <li><button type="button" class="dropdown-item" [disabled]="disabled()" (click)="rename(row)">
+                    <i class="bi bi-pencil me-2" aria-hidden="true"></i>{{ 'Renommer' | translate }}
+                  </button></li>
+                }
+                @if (row.remove; as order) {
+                  <li><button type="button" class="dropdown-item text-danger" [disabled]="disabled()" (click)="remove(row)">
+                    <i class="bi bi-trash me-2" aria-hidden="true"></i>{{ order.name }}
+                  </button></li>
+                }
+            }
+          </ul>
+        </div>
+      </div>
+
+      <div class="kb-lamp-settings">
+        <!-- Une ampoule injoignable garde ses réglages, grisés : sa carte ne change pas de hauteur à chaque aller-retour. -->
+        @if (row.lost && !row.dimmed) {
+          <p class="small text-secondary mb-0">{{ "La carte n'a plus de ses nouvelles : pile vide, ou trop loin. Son dernier état connu est affiché." | translate }}</p>
+        } @else {
+          @if (row.brightness; as order) {
+            @let p = parameter(order);
+            <div class="kb-lamp-row">
+              <label [for]="id + '-brightness'">{{ order.name }}</label>
+              <input
+                #level type="range" class="form-range" [id]="id + '-brightness'" [min]="p.min" [max]="p.max" [disabled]="off || row.dimmed"
+                [value]="row.state?.[codes.brightness] ?? p.min" (input)="slide(row.element, codes.brightness, level.value)"
+                (change)="apply(row.element, order, level.value)"
+              />
+              <span class="kb-lamp-value">{{ row.state?.[codes.brightness] ? valueText(p, row.state![codes.brightness]) : '–' }}</span>
+            </div>
+          }
+          @if (row.white; as order) {
+            @let p = parameter(order);
+            <!-- Blanc ou couleur : celui qui n'est pas en vigueur est grisé, mais reste utilisable. -->
+            <div class="kb-lamp-row" [class.idle]="row.mode === 'color'">
+              <label [for]="id + '-white'">{{ order.name }}</label>
+              <input
+                #warmth type="range" class="form-range kb-white" [id]="id + '-white'" [min]="p.min" [max]="p.max" [disabled]="off || row.dimmed"
+                [value]="row.state?.[codes.white] || (p.min! + p.max!) / 2" (input)="slide(row.element, codes.white, warmth.value)"
+                (change)="apply(row.element, order, warmth.value)"
+              />
+              <span class="kb-lamp-value">{{ row.state?.[codes.white] ? valueText(p, row.state![codes.white]) : '–' }}</span>
+            </div>
+          }
+          @if (row.color; as order) {
+            @let current = row.state?.[codes.color] || null;
+            <div class="kb-lamp-row" [class.idle]="row.mode !== 'color'">
+              <span [id]="id + '-color'">{{ order.name }}</span>
+              <div class="kb-tint-place">
+                <button
+                  #trigger type="button" class="kb-tint" [disabled]="off || row.dimmed" [class.empty]="!current"
+                  [style.background-color]="current ? '#' + current : null"
+                  [attr.aria-label]="text.change(order.name, row.name)" aria-haspopup="dialog"
+                  [attr.aria-expanded]="palette()?.id === id" (click)="showPalette(id, trigger)"
+                ></button>
+                @if (palette(); as shown) {
+                  @if (shown.id === id) {
+                    <div class="kb-palette" [class.up]="shown.up" [class.start]="shown.start" role="dialog" [attr.aria-label]="text.color(row.name)">
+                      <p>{{ 'Choisir une couleur' | translate }}</p>
+                      <div class="kb-swatches">
+                        @for (swatch of swatches; track swatch.color) {
+                          <button
+                            type="button" [style.background-color]="'#' + swatch.color" [attr.aria-label]="swatch.name | translate"
+                            [attr.aria-pressed]="current === swatch.color" (click)="tint(row.element, order, swatch.color)"
+                          ></button>
+                        }
+                      </div>
+                      <label [for]="id + '-picker'">{{ 'Ou une autre' | translate }}</label>
+                      <input
+                        #picker type="color" [id]="id + '-picker'" [value]="'#' + (current ?? 'ff8800')"
+                        (change)="tint(row.element, order, picker.value)"
+                      />
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          }
+          @for (order of row.others; track order.code) {
+            <kiwibi-order [order]="order" [state]="row.settings" [locked]="locked()" [disabled]="disabled() || row.dimmed" [send]="row.give" />
+          }
+          <kiwibi-timed
+            [quiet]="true" [orders]="row.timed" [current]="row.current" [ends]="endsOf(id)" [element]="id" [name]="row.name" [locked]="locked()"
+            [disabled]="disabled() || row.dimmed" [send]="send()" [sendFor]="sendFor()" (changed)="endsChanged.emit()"
+          />
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="card kb-lamp text-secondary">{{ "Aucune pour l'instant." | translate }}</li>
+  }
+</ul>

@@ -1,0 +1,73 @@
+<kiwibi-band [heading]="'Lieux et carte' | translate" />
+<div class="kb-content">
+  <kiwibi-place-views />
+  <section class="card" [attr.aria-label]="'Filtres' | translate">
+    <div class="card-body kb-filters">
+      <div>
+        <label class="form-label" for="place">{{ 'Lieu' | translate }}</label>
+        <select id="place" class="form-select" (change)="choosePlace($any($event.target).value)">
+          <option value="" [selected]="!place()">{{ 'Tous les lieux' | translate }}</option>
+          @for (p of park.places(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === place()">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="btn-group" role="group" [attr.aria-label]="'État' | translate">
+        @for (s of states(); track s.value) {
+          <button
+            type="button" class="btn btn-plain" [class.active]="state() === s.value"
+            [attr.aria-pressed]="state() === s.value" (click)="state.set(s.value)"
+          >
+            {{ s.name }} <span class="text-secondary">{{ s.count }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (failed()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "La carte n'a pas pu être lue." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+
+  <section class="card" [attr.aria-label]="'Carte des appareils' | translate">
+    @if (options(); as options) {
+      <div
+        class="kb-map" leaflet [leafletOptions]="options" [leafletMarkerCluster]="markers()"
+        [leafletMarkerClusterOptions]="clusters" (leafletMapReady)="ready($event)"
+      ></div>
+    } @else {
+      <p class="card-body text-secondary mb-0">@if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }</p>
+    }
+    @if (unplaced(); as count) {
+      <p class="card-body small text-secondary mb-0">
+        {{ count === 1 ? ("1 appareil n'a pas de position." | translate) : ("{{count}} appareils n'ont pas de position." | translate: { count: count }) }}
+        @if (session.canManage()) {
+          {{ 'Donnez-en une à leur lieu, ou à chacun, avec le bouton « Modifier ».' | translate }}
+        }
+      </p>
+    }
+  </section>
+</div>
+
+<!-- Le contenu de la bulle : Leaflet le déplace dans la carte, Angular continue de le tenir à jour. -->
+<div hidden>
+  <div #card>
+    @if (chosen(); as c) {
+      <a class="kb-name text-break" [routerLink]="['/devices', c.device.id]">{{ c.device.name }}</a>
+      <div class="text-secondary"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ c.place }}</div>
+      <div>
+        <span class="kb-state" [class.off]="!c.device.online">@if (c.device.online) { {{ 'En ligne' | translate }} } @else { {{ 'Hors ligne' | translate }} }</span>
+        <span class="text-secondary"> · {{ c.seen }}</span>
+      </div>
+      @for (m of c.measures; track m.metric) {
+        <div><span class="text-secondary">{{ m.name }}</span> {{ m.text }}</div>
+      }
+    } @else {
+      {{ "Cet appareil n'est plus là." | translate }}
+    }
+  </div>
+</div>

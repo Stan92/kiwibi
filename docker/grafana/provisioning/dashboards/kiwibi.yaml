@@ -1,0 +1,10 @@
+# Les tableaux de bord de Kiwibi. Les modifier ici : un changement fait dans Grafana ne s'enregistre pas.
+apiVersion: 1
+
+providers:
+  - name: Kiwibi
+    folder: Kiwibi
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards

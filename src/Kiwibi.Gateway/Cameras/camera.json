@@ -1,0 +1,56 @@
+{
+  "contract": 1,
+  "model": "ip_camera",
+  "name": "Caméra IP",
+  "category": "camera",
+  "events": [
+    { "code": "person", "name": "Personne détectée", "about": "La caméra a reconnu une personne ; elle peut se tromper.", "confidential": true },
+    { "code": "motion", "name": "Mouvement", "about": "Quelque chose a bougé devant la caméra.", "confidential": true },
+    { "code": "snapshot", "name": "Photo demandée", "about": "Photo prise à la demande, depuis Kiwibi." }
+  ],
+  "orders": [
+    { "code": "take_photo", "name": "Prendre une photo", "group": "Caméra", "about": "Prend une photo tout de suite et l'envoie à Kiwibi." },
+    {
+      "code": "photo_sending", "name": "Photos envoyées", "group": "Caméra", "resend": true,
+      "about": "Choisit les photos envoyées : seulement les personnes, tout mouvement, ou aucune.",
+      "parameters": [
+        {
+          "code": "value", "name": "Photos envoyées", "kind": "choice",
+          "choices": [
+            { "code": "person", "name": "Personne détectée" },
+            { "code": "motion", "name": "Tout mouvement" },
+            { "code": "off", "name": "Aucune" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "photo_interval", "name": "Temps minimal entre deux photos", "group": "Caméra", "resend": true,
+      "about": "Évite les rafales : rien d'autre ne part pendant ce temps, sauf une personne après un simple mouvement.",
+      "parameters": [{ "code": "value", "name": "Temps", "kind": "number", "min": 5, "max": 600, "unit": "s" }]
+    }
+  ],
+  "texts": {
+    "en": {
+      "name": "IP camera",
+      "group:Caméra": "Camera",
+      "signal:person": "Person detected",
+      "signal:motion": "Motion",
+      "signal:snapshot": "Photo requested",
+      "about:signal:person": "The camera recognized a person; it can be wrong.",
+      "about:signal:motion": "Something moved in front of the camera.",
+      "about:signal:snapshot": "Photo taken on request, from Kiwibi.",
+      "order:take_photo": "Take a photo",
+      "about:order:take_photo": "Takes a photo right away and sends it to Kiwibi.",
+      "order:photo_sending": "Photos sent",
+      "about:order:photo_sending": "Picks the photos that are sent: people only, any motion, or none.",
+      "parameter:photo_sending:value": "Photos sent",
+      "choice:photo_sending:value:person": "Person detected",
+      "choice:photo_sending:value:motion": "Any motion",
+      "choice:photo_sending:value:off": "None",
+      "order:photo_interval": "Shortest time between two photos",
+      "about:order:photo_interval": "Prevents bursts: nothing else is sent in that time, except a person after a simple motion.",
+      "parameter:photo_interval:value": "Time"
+    }
+  }
+}

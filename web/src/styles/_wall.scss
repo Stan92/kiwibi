@@ -1,0 +1,89 @@
+// L'écran mural (pages/wall) : une page sans menu, lisible de loin. Ses boutons sont un composant à part, d'où une feuille commune.
+kiwibi-wall-page { display: flex; flex-direction: column; gap: 1.25rem; min-height: 100dvh; padding: clamp(1rem, 3vw, 2.5rem);
+  background: var(--kb-ground); color: var(--kb-text); transition: filter .5s; }
+kiwibi-wall-page.kb-wall-night { filter: brightness(.6); }
+// Sans transition : pendant qu'un filtre s'efface, une couche fixe se place d'après la page et non d'après l'écran.
+kiwibi-wall-page.kb-wall-watching { transition: none; }
+kiwibi-wall-page .kb-wall-message { margin: auto; max-width: 36rem; text-align: center; font-size: 1.25rem; }
+kiwibi-wall-page .kb-wall-message > .bi { font-size: 4rem; color: var(--kb-muted); }
+kiwibi-wall-page .kb-wall-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+kiwibi-wall-page .kb-wall-places { font-size: clamp(1.5rem, 4vw, 2.75rem); margin: 0; overflow-wrap: anywhere; }
+kiwibi-wall-page .kb-wall-date { color: var(--kb-muted); font-size: clamp(1rem, 2vw, 1.4rem); }
+kiwibi-wall-page .kb-wall-time { font-size: clamp(3rem, 10vw, 6.5rem); font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+kiwibi-wall-page .kb-wall-weather { display: flex; align-items: center; gap: .5rem; font-size: clamp(1.5rem, 4vw, 2.5rem); }
+kiwibi-wall-page .kb-wall-weather small { color: var(--kb-muted); font-size: .55em; }
+kiwibi-wall-page .kb-wall-troubles { display: grid; gap: .75rem; }
+kiwibi-wall-page .kb-wall-trouble { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-radius: .75rem;
+  background: var(--kb-alert-tint); color: var(--kb-alert); font-size: clamp(1.1rem, 2.5vw, 1.6rem); font-weight: 500; }
+kiwibi-wall-page .kb-wall-trouble.kb-wall-offline { background: var(--kb-warn-tint); color: var(--kb-warn); }
+kiwibi-wall-page .kb-wall-trouble small { font-weight: 400; font-size: .7em; white-space: nowrap; }
+kiwibi-wall-page .kb-wall-fine { display: flex; align-items: center; gap: .75rem; color: var(--kb-online); font-size: clamp(1.1rem, 2.5vw, 1.6rem); font-weight: 500; }
+kiwibi-wall-page .kb-wall-place { font-size: clamp(1.1rem, 2.5vw, 1.5rem); color: var(--kb-muted); margin: 0 0 .75rem; }
+kiwibi-wall-page .kb-wall-tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+kiwibi-wall-page .kb-wall-tile { background: var(--kb-surface); border: 1px solid var(--kb-border); border-radius: .75rem; padding: 1rem 1.25rem; }
+kiwibi-wall-page .kb-wall-tile h3 { font-size: clamp(1rem, 2vw, 1.25rem); margin-bottom: .5rem; overflow-wrap: anywhere; }
+kiwibi-wall-page .kb-wall-dim { opacity: .55; }
+kiwibi-wall-page .kb-wall-value + .kb-wall-value { margin-top: .5rem; }
+kiwibi-wall-page .kb-wall-number { display: block; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+kiwibi-wall-page .kb-wall-metric { color: var(--kb-muted); font-size: clamp(.95rem, 1.8vw, 1.15rem); }
+kiwibi-wall-page .kb-wall-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; color: var(--kb-muted); font-size: .95rem; }
+kiwibi-wall-page .kb-wall-lost { color: var(--kb-warn); font-weight: 500; }
+kiwibi-wall-page .kb-wall-switch .form-check-input { width: 3.5rem; height: 2rem; }
+kiwibi-wall-page .kb-wall-said { margin: .75rem 0 0; color: var(--kb-online); font-size: 1.1rem; }
+kiwibi-wall-page .kb-wall-said.kb-wall-failed { color: var(--kb-alert); }
+// Les widgets, dans l'ordre choisi : quatre colonnes en paysage, deux en portrait (un widget large y prend toute la ligne).
+kiwibi-wall-page .kb-wall-grid { display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+kiwibi-wall-page .kb-wall-cell { min-width: 0; display: flex; flex-direction: column; }
+kiwibi-wall-page .kb-wall-cell > * { flex: 1; }
+kiwibi-wall-page .kb-wall-cell.kb-size-2 { grid-column: span 2; }
+kiwibi-wall-page .kb-wall-cell.kb-size-4 { grid-column: 1 / -1; }
+@media (orientation: portrait), (max-width: 700px) {
+  kiwibi-wall-page .kb-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  kiwibi-wall-page .kb-wall-cell.kb-size-2 { grid-column: 1 / -1; }
+}
+kiwibi-wall-page .kb-wall-clock { display: flex; flex-direction: column; justify-content: center; }
+kiwibi-wall-page .kb-wall-huge { font-size: clamp(3rem, 8vw, 5.5rem); }
+kiwibi-wall-page .kb-wall-photo { display: block; width: 100%; max-height: 22rem; object-fit: cover; border-radius: .5rem; margin-bottom: .5rem; }
+kiwibi-wall-page .kb-wall-cell .kb-wall-troubles { align-content: start; }
+kiwibi-wall-page .kb-wall-tile.kb-wall-fine { flex: 1; justify-content: center; }
+
+// Écran pas encore relié : le code se tape ici (16 px au moins, sinon Safari zoome), la marche à suivre est repliée.
+kiwibi-wall-page .kb-wall-code { display: flex; gap: .75rem; justify-content: center; margin: 1.5rem auto 0; max-width: 26rem; }
+kiwibi-wall-page .kb-wall-code input { text-align: center; letter-spacing: .12em; text-transform: uppercase; font-size: 1.5rem; }
+kiwibi-wall-page .kb-wall-problem { color: var(--kb-alert); margin-top: 1rem; }
+kiwibi-wall-page .kb-wall-install { margin-top: 2rem; text-align: start; font-size: 1rem; }
+kiwibi-wall-page .kb-wall-install summary { cursor: pointer; color: var(--kb-primary); text-align: center; }
+kiwibi-wall-page .kb-wall-install .kb-install-steps { margin-top: 1rem; }
+
+// Une ambiance : toute la tuile se touche, « Remettre comme avant » dessous.
+kiwibi-wall-scene { display: flex; > * { flex: 1; min-width: 0; } }
+kiwibi-wall-page .kb-wall-scene { display: flex; flex-direction: column; gap: .5rem; padding: .5rem;
+  .btn { min-height: 3.25rem; }
+}
+.kb-wall-scene-run { display: flex; flex: 1; align-items: center; gap: 1rem; min-height: 5rem; padding: .5rem .75rem; border: 0; border-radius: .5rem;
+  background: none; color: inherit; font-size: clamp(1.1rem, 2.2vw, 1.5rem); text-align: start;
+  &:active { background: var(--kb-tint); }
+  &:disabled { opacity: .6; }
+}
+
+// Une caméra : son bouton, « Quelqu'un est passé », et le direct par-dessus tout l'écran.
+kiwibi-wall-page .kb-wall-touch { cursor: pointer; }
+kiwibi-wall-page .kb-wall-watch { margin-top: .75rem; min-height: 3.25rem; }
+kiwibi-wall-page .kb-wall-passed { outline: 4px solid var(--kb-link); outline-offset: -2px; }
+kiwibi-wall-page .kb-wall-badge { display: flex; align-items: center; gap: .5rem; width: fit-content; margin: 0 0 .5rem; padding: .375rem .75rem;
+  border-radius: .5rem; background: var(--kb-tint); color: var(--kb-link); font-size: clamp(1rem, 2vw, 1.25rem); font-weight: 600; }
+.kb-wall-live { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--kb-film); color: var(--kb-on-film); }
+.kb-wall-live-view { position: relative; display: grid; flex: 1; min-height: 0; overflow: hidden;
+  > video, > img { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  &.veiled > video, &.veiled > img { object-fit: cover; filter: blur(14px) brightness(.5); }
+  .kb-live-words { font-size: clamp(1.1rem, 2.5vw, 1.5rem); padding: 1.5rem; }
+  .kb-live-words > .bi { font-size: 2.5rem; }
+}
+.kb-wall-live-name { top: calc(1rem + env(safe-area-inset-top)); left: 1rem; max-width: calc(100% - 2rem); padding: .5rem .875rem; font-size: 1.125rem; font-weight: 600; }
+.kb-wall-live-gauge { height: 5px; background: var(--kb-film-veil); > span { display: block; height: 100%; background: var(--kb-on-film); transition: width .5s linear; } }
+.kb-wall-live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; padding: .875rem 1rem calc(.875rem + env(safe-area-inset-bottom));
+  .btn { min-height: 3.75rem; padding-inline: 1.5rem; }
+}
+.kb-wall-live-left { flex: 1; min-width: 8rem; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 575px) { .kb-wall-live-left { flex-basis: 100%; } .kb-wall-live-bar .btn { flex: 1; padding-inline: .75rem; } }
+@media (prefers-reduced-motion: reduce) { .kb-wall-live-gauge > span { transition: none; } }

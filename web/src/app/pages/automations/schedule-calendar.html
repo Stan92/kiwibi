@@ -1,0 +1,193 @@
+<section class="card" [attr.aria-label]="'Calendrier' | translate">
+  <div class="card-body kb-calendar-bar">
+    <button type="button" class="btn btn-plain btn-icon" [title]="'Avant' | translate" [attr.aria-label]="'Avant' | translate" (click)="step(-1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-plain today" (click)="today()">{{ "Aujourd'hui" | translate }}</button>
+    <button type="button" class="btn btn-plain btn-icon" [title]="'Après' | translate" [attr.aria-label]="'Après' | translate" (click)="step(1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    <h3 class="h5" aria-live="polite">
+      <!-- Le titre ouvre le calendrier où choisir un jour. -->
+      <button type="button" class="kb-cal-title" [title]="'Aller au jour' | translate" bsDatepicker [bsConfig]="calendarStyle()" [bsValue]="anchor()" (bsValueChange)="go($event)">
+        {{ title() }}<i class="bi bi-chevron-down" aria-hidden="true"></i>
+      </button>
+    </h3>
+    <button type="button" class="btn btn-plain filter" aria-controls="calendar-filters" [attr.aria-expanded]="filtering()" [title]="'Filtrer' | translate" (click)="filtering.set(!filtering())">
+      <i class="bi bi-funnel" aria-hidden="true"></i><span class="d-none d-md-inline ms-2">{{ 'Filtrer' | translate }}</span>
+      <span class="visually-hidden d-md-none">{{ 'Filtrer' | translate }}</span>
+      @if (filters(); as count) { <span class="badge kb-badge ms-1">{{ count }}</span> }
+    </button>
+    <div class="btn-group views" role="group" [attr.aria-label]="'Vue' | translate">
+      @for (v of views; track v.code) {
+        <button type="button" class="btn btn-plain" [class.active]="view() === v.code" [attr.aria-pressed]="view() === v.code" (click)="view.set(v.code)">{{ v.name | translate }}</button>
+      }
+    </div>
+  </div>
+
+  @if (filtering()) {
+    <div class="kb-cal-filters" id="calendar-filters">
+      <div>
+        <label class="form-label" for="calendar-place">{{ 'Lieu' | translate }}</label>
+        <select id="calendar-place" class="form-select" [ngModel]="place()" (ngModelChange)="place.set($event)">
+          <option value="">{{ 'Tous' | translate }}</option>
+          @for (p of park.places() ?? []; track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="calendar-device">{{ 'Appareil' | translate }}</label>
+        <select id="calendar-device" class="form-select" [ngModel]="device()" (ngModelChange)="device.set($event)">
+          <option value="">{{ 'Tous' | translate }}</option>
+          @for (d of placeDevices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+        </select>
+      </div>
+      <div role="group" aria-labelledby="calendar-only">
+        <span class="form-label d-block" id="calendar-only">{{ 'Affichage' | translate }}</span>
+        <div class="toggles">
+          <button type="button" class="btn btn-plain" [class.active]="mine()" [attr.aria-pressed]="mine()" (click)="mine.set(!mine())">
+            <i class="bi me-2" [class]="mine() ? 'bi-check-lg' : 'bi-person'" aria-hidden="true"></i>{{ 'Seulement les miennes' | translate }}
+          </button>
+          <button type="button" class="btn btn-plain" [class.active]="endings()" [attr.aria-pressed]="endings()" [title]="'Le retour à la valeur d\'avant, après une commande donnée pour une durée.' | translate" (click)="endings.set(!endings())">
+            <i class="bi me-2" [class]="endings() ? 'bi-check-lg' : 'bi-hourglass-bottom'" aria-hidden="true"></i>{{ 'Avec les fins de durée' | translate }}
+          </button>
+        </div>
+      </div>
+      @if (filters()) {
+        <button type="button" class="btn btn-link clear" (click)="clear()">{{ 'Tout effacer' | translate }}</button>
+      }
+    </div>
+  }
+
+  <!-- Une fois sur toute la largeur : le jour, et la semaine sur téléphone. -->
+  <ng-template #wide let-s>
+    <button type="button" class="kb-cal-time" [class]="'tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" (click)="choose(s, $any($event.currentTarget))">
+      <i class="bi" [class]="s.icon" aria-hidden="true"></i>
+      <span class="flex-grow-1">
+        <span class="kb-cal-name">{{ s.name }}, {{ s.what }}</span>
+        @if (s.conflict) { <span class="d-block small kb-warning">⚠ {{ 'En même temps que {{other}}' | translate: { other: s.conflict } }}</span> }
+        <span class="d-block small text-secondary">{{ s.state }}</span>
+      </span>
+      @if (s.mark) { <i class="bi" [class]="s.mark" aria-hidden="true"></i> }
+    </button>
+  </ng-template>
+
+  <div class="card-body pt-0">
+    <div class="kb-cal-body" #body>
+      @if (resource.error()) {
+        <div class="kb-alert" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ "Le calendrier n'a pas pu être lu." | translate }}</div>
+      } @else {
+        @if (view() === 'day') {
+          <div class="kb-cal-strip">
+            @for (day of week(); track day.key) {
+              <button type="button" class="kb-cal-day" [class.today]="day.today" [class.on]="day.on" [attr.aria-label]="day.name" [attr.aria-current]="day.on ? 'date' : null" (click)="openDay(day.date)">{{ day.short }}<b>{{ day.number }}</b></button>
+            }
+          </div>
+        }
+        @if (!data()) {
+          <p class="text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+        } @else if (view() === 'day') {
+          @for (line of lines(); track line.one?.key ?? line.name) {
+            <div class="kb-cal-line" [class]="line.one ? 'kb-kind-' + line.one.color : line.now ? 'sign now' : 'sign'">
+              <div class="at">{{ line.hour }}</div>
+              <div class="what">
+                @if (line.one; as s) { <ng-container [ngTemplateOutlet]="wide" [ngTemplateOutletContext]="{ $implicit: s }" /> }
+                @else { @if (line.icon) { <i class="bi me-1" [class]="line.icon" aria-hidden="true"></i> }{{ line.name }} }
+              </div>
+            </div>
+          }
+          @if (!shown().length) { <p class="text-secondary mb-0">{{ 'Rien de programmé ce jour-là.' | translate }}</p> }
+        } @else if (view() === 'week' && !shown().length) {
+          <p class="text-secondary mb-0">{{ 'Rien de programmé cette semaine.' | translate }}</p>
+        } @else if (view() === 'week' && small) {
+          @for (day of week(); track day.key) {
+            @if (day.times.length) {
+              <h4 class="kb-cal-head">{{ day.name }}</h4>
+              @for (s of day.times; track s.key) {
+                <div class="kb-cal-line" [class]="'kb-kind-' + s.color">
+                  <div class="at">{{ s.hour }}</div>
+                  <div class="what"><ng-container [ngTemplateOutlet]="wide" [ngTemplateOutletContext]="{ $implicit: s }" /></div>
+                </div>
+              }
+            }
+          }
+        } @else if (view() === 'week') {
+          <div class="kb-cal-week">
+            <div></div>
+            @for (day of week(); track day.key) {
+              <button type="button" class="kb-cal-day" [class.today]="day.today" [attr.aria-label]="day.name" (click)="openDay(day.date)">{{ day.short }}<b>{{ day.number }}</b></button>
+            }
+            @for (row of parts(); track row.part) {
+              <div class="kb-cal-part"><i class="bi" [class]="row.icon" aria-hidden="true"></i>{{ row.name | translate }}</div>
+              @for (day of row.days; track day.key) {
+                <div class="kb-cal-cell" [class.today]="day.today">
+                  @for (s of day.times; track s.key) {
+                    <button type="button" class="kb-cal-time" [class]="'kb-kind-' + s.color + ' tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" (click)="choose(s, $any($event.currentTarget))">
+                      <span class="kb-cal-hour">
+                        <i class="bi" [class]="s.icon" aria-hidden="true"></i>{{ s.hour }}
+                        @if (s.conflict) { <i class="bi bi-exclamation-triangle-fill kb-cal-warn sign" [title]="'En même temps que {{other}}' | translate: { other: s.conflict }" aria-hidden="true"></i> }
+                        @else if (s.mark) { <i class="bi sign" [class]="s.mark" [title]="s.state" aria-hidden="true"></i> }
+                      </span>
+                      <span class="kb-cal-name d-block">{{ s.name }}</span>
+                      <span class="kb-cal-name d-block">{{ s.what }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            }
+          </div>
+          <p class="kb-cal-legend">
+            <span><i class="bi bi-check-lg kb-cal-ok" aria-hidden="true"></i> {{ 'Faite' | translate }}</span>
+            <span><i class="bi bi-exclamation-triangle-fill kb-cal-warn" aria-hidden="true"></i> {{ 'À regarder' | translate }}</span>
+            <span>{{ 'Barrée : elle ne partira pas, ou n\'est pas partie.' | translate }}</span>
+          </p>
+        }
+      }
+      @if (view() === 'month') {
+        <!-- Toujours là : il garde son mois pendant une relecture. Ses classes changent d'une version à l'autre : nos styles visent les nôtres. -->
+        <div class="kb-fc" [class.kb-fc-small]="small" [class.d-none]="resource.error()">
+          <full-calendar #calendar [options]="options()">
+            <ng-template #eventContent let-arg>
+              <span class="kb-fc-event-body">
+                <i class="bi" [class]="arg.event.extendedProps.icon" aria-hidden="true"></i>
+                <!-- Sur téléphone : l'icône seule, le jour s'ouvre d'un toucher. -->
+                @if (!small) {
+                  <span class="kb-fc-time">{{ arg.timeText }}</span>
+                  @if (arg.event.extendedProps.conflict) { <i class="bi bi-exclamation-triangle-fill kb-cal-warn" aria-hidden="true"></i> }
+                  @else if (arg.event.extendedProps.mark) { <i class="bi" [class]="arg.event.extendedProps.mark" aria-hidden="true"></i> }
+                  <span class="kb-fc-title">{{ arg.event.title }}</span>
+                }
+              </span>
+            </ng-template>
+          </full-calendar>
+        </div>
+      }
+
+      @if (chosen(); as c) {
+        <div class="kb-cal-sheet" #sheet role="region" tabindex="-1" [attr.aria-label]="'La fois choisie' | translate" [style.--top.px]="spot().top" [style.--left.px]="spot().left">
+          <div class="d-flex align-items-start gap-2">
+            <i class="bi" [class]="c.icon" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+              <strong class="d-block">{{ c.name }}, {{ c.what }}</strong>
+              <span class="d-block small">{{ when(c) }} · {{ c.state }}</span>
+              <span class="d-block small text-secondary">{{ repeat(c.schedule) }}@if (c.schedule.author) { · {{ 'programmée par {{name}}' | translate: { name: c.schedule.author.displayName } }} }</span>
+              @if (origin(c); as other) { <span class="d-block small text-secondary">{{ 'Heure de là où elle a été programmée : {{time}}' | translate: { time: other } }}</span> }
+              @if (c.conflict) { <span class="d-block small kb-warning">⚠ {{ 'En même temps que {{other}}' | translate: { other: c.conflict } }}</span> }
+            </div>
+            <button type="button" class="btn-close" [attr.aria-label]="'Fermer' | translate" (click)="close()"></button>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            @if (session.canManage() && !c.schedule.undoes) {
+              @if (c.time.state === 'coming') {
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="skip(c, true)">{{ 'Sauter cette fois' | translate }}</button>
+              } @else if (c.time.state === 'skip') {
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="skip(c, false)">{{ 'Ne plus sauter' | translate }}</button>
+              }
+              @if (c.device || c.schedule.room || c.schedule.scene) {
+                <button type="button" class="btn btn-sm btn-plain" [disabled]="busy()" (click)="edit(c)">{{ 'Modifier' | translate }}</button>
+              }
+              <kiwibi-more [label]="'Autres actions' | translate" [actions]="actions(c)" />
+            } @else if (c.schedule.deviceId) {
+              <a class="btn btn-sm btn-plain" [routerLink]="['/devices', c.schedule.deviceId]" [queryParams]="{ tab: 'orders' }">{{ "Voir l'appareil" | translate }}</a>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>

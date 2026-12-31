@@ -1,0 +1,151 @@
+<kiwibi-band [heading]="'Alertes' | translate" />
+<div class="kb-content">
+  @if (failed()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "Les alertes n'ont pas pu être lues." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+
+  <section class="card" aria-labelledby="alerts-title">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0" id="alerts-title">@if (onlyOpen()) { {{ 'Alertes en cours' | translate }} } @else { {{ 'Toutes les alertes' | translate }} }</h2>
+      <div class="btn-group" role="group" [attr.aria-label]="'Alertes à montrer' | translate">
+        <button type="button" class="btn btn-plain" [class.active]="onlyOpen()" [attr.aria-pressed]="onlyOpen()" (click)="onlyOpen.set(true)">
+          {{ 'En cours ({{count}})' | translate: { count: open.count() } }}
+        </button>
+        <button type="button" class="btn btn-plain" [class.active]="!onlyOpen()" [attr.aria-pressed]="!onlyOpen()" (click)="onlyOpen.set(false)">{{ 'Toutes' | translate }}</button>
+      </div>
+    </div>
+    @if (list(); as page) {
+      @if (page.total) {
+        <ul class="kb-events">
+          @for (row of alerts(); track row.alert.id) {
+            <li>
+              <i class="bi" [class]="row.closed ? 'bi-check-circle' : 'bi-bell-fill alert-icon'" aria-hidden="true"></i>
+              <div class="kb-shrink">
+                @if (row.outage; as outage) {
+                  <strong class="text-break">{{ outage.title }}</strong>
+                  @if (outage.cause) { <div>{{ outage.cause }}</div> }
+                  <details>
+                    <summary>{{ 'Voir les {{count}} appareils' | translate: { count: outage.devices.length } }}</summary>
+                    <ul class="kb-fallen">
+                      @for (device of outage.devices; track device.id) {
+                        <li><a [routerLink]="['/devices', device.id]">{{ device.name }}</a></li>
+                      }
+                    </ul>
+                  </details>
+                } @else {
+                  @if (row.alert.kind === 'silence') { <strong class="text-break">{{ row.alert.placeName }}</strong> }
+                  @else { <a class="kb-name text-break" [routerLink]="['/devices', row.alert.deviceId]">{{ row.alert.deviceName }}</a> }
+                  <div>{{ row.text }}</div>
+                  <div class="small text-secondary text-break">
+                    {{ row.alert.ruleName }}@if (row.alert.kind !== 'silence') { · <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ row.alert.placeName }} }
+                  </div>
+                  @if (row.alert.urgent) { <span class="kb-urgent"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {{ 'Urgente' | translate }}</span> }
+                }
+              </div>
+              <div class="small text-secondary text-end ms-auto">
+                <div>{{ 'Depuis le' | translate }} <time [attr.datetime]="row.outage?.since ?? row.alert.since">{{ row.since }}</time></div>
+                @if (row.closed) {
+                  <div>{{ 'Terminée le' | translate }} <time [attr.datetime]="row.outage?.endedAt ?? row.alert.closedAt">{{ row.closed }}</time></div>
+                } @else {
+                  <span class="kb-state off">{{ 'En cours' | translate }}</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+        <kiwibi-pager [label]="'alertes' | translate" [current]="page.number" [total]="page.total" [size]="page.size" (choose)="number.set($event)" />
+      } @else {
+        <p class="card-body pt-0 mb-0">@if (onlyOpen()) { {{ 'Aucune alerte en cours : tout va bien.' | translate }} } @else { {{ "Aucune alerte pour l'instant." | translate }} }</p>
+      }
+    } @else if (alertsResource.isLoading()) {
+      <p class="card-body pt-0 text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="rules-title">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0" id="rules-title">{{ 'Règles' | translate }}</h2>
+      <!-- Liste vide : le bouton est au centre, avec les exemples. -->
+      @if (session.canManage() && park.places()?.length && rules().length) {
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-plain" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button>
+          <button type="button" class="btn btn-primary" (click)="add()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter une règle' | translate }}</button>
+        </div>
+      }
+    </div>
+    <p class="card-body pt-0 mb-0 text-secondary">
+      {{ 'Une règle prévient toutes les personnes qui ont accès au lieu. Chacune choisit, dans « Mon compte », comment elle est prévenue : e-mail, notification sur son téléphone, ou rien.' | translate }}
+    </p>
+    @if (rules().length) {
+      <div class="table-responsive">
+        <table class="table table-striped table-hover kb-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Nom' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Surveille' | translate }}</th>
+              <th scope="col" class="d-none d-lg-table-cell">{{ 'Condition' | translate }}</th>
+              <th scope="col">{{ 'État' | translate }}</th>
+              @if (session.canManage()) {
+                <th scope="col" class="kb-fit"><span class="visually-hidden">{{ 'Actions' | translate }}</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rulePages.rows(); track row.rule.id) {
+              <tr class="kb-openable" [class.kb-fresh]="fresh.is(row.rule.id)">
+                <td>
+                  @if (session.canManage()) { <button type="button" class="kb-open text-break" (click)="edit(row.rule)">{{ row.rule.name }}</button> } @else { <strong class="text-break">{{ row.rule.name }}</strong> }
+                  @if (row.rule.urgent) { <span class="kb-urgent"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {{ 'Urgente' | translate }}</span> }
+                  <div class="d-md-none small"><i class="bi" [class]="row.rule.deviceId ? 'bi-cpu' : row.rule.roomId ? 'bi-house' : 'bi-geo-alt'" aria-hidden="true"></i> {{ row.rule.target || ('Pièce supprimée' | translate) }}</div>
+                  <div class="d-lg-none small text-secondary">{{ row.text }}</div>
+                  @if (row.away) { <div class="small text-secondary"><i class="bi bi-house-dash" aria-hidden="true"></i> {{ row.away }}</div> }
+                </td>
+                <td class="d-none d-md-table-cell">
+                  <i class="bi text-secondary" [class]="row.rule.deviceId ? 'bi-cpu' : row.rule.roomId ? 'bi-house' : 'bi-geo-alt'" aria-hidden="true"></i>
+                  {{ row.rule.target || ('Pièce supprimée' | translate) }}
+                </td>
+                <td class="d-none d-lg-table-cell">{{ row.text }}</td>
+                <td class="text-nowrap">
+                  @if (row.rule.enabled) {
+                    <span class="kb-state">{{ 'Active' | translate }}</span>
+                  } @else {
+                    <span class="text-secondary"><i class="bi bi-pause-fill" aria-hidden="true"></i> {{ 'Suspendue' | translate }}</span>
+                  }
+                </td>
+                @if (session.canManage()) {
+                  <td class="kb-fit">
+                    <kiwibi-more [label]="labels.more(row.rule.name)" [actions]="actionsFor(row.rule)" />
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <kiwibi-pager [label]="'règles' | translate" [current]="rulePages.page()" [total]="rulePages.total()" [size]="rulePages.size" (choose)="rulePages.choose($event)" />
+    } @else if (loaded()) {
+      @if (session.canManage() && park.places()?.length) {
+        <kiwibi-empty
+          icon="bi-bell" [heading]="'Kiwibi ne vous prévient encore de rien' | translate"
+          [text]="'Choisissez un exemple pour commencer : tout se change avant d\'enregistrer.' | translate"
+        >
+          <div class="kb-examples">
+            @for (example of examples(); track example.draft.name) {
+              <button type="button" (click)="start(example.draft)">{{ example.label }}</button>
+            }
+          </div>
+          <button type="button" class="btn btn-primary" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button>
+          <button type="button" class="btn btn-plain" (click)="add()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter une règle' | translate }}</button>
+        </kiwibi-empty>
+      } @else {
+        <p class="card-body pt-0 mb-0">
+          @if (session.canManage()) { {{ "Il faut au moins un lieu avant d'ajouter une règle." | translate }} } @else { {{ 'Aucune règle pour vos lieux.' | translate }} }
+        </p>
+      }
+    }
+  </section>
+</div>

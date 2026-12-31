@@ -1,0 +1,211 @@
+// LES COULEURS DE KIWIBI : le seul fichier à modifier pour changer la charte.
+// Les autres feuilles emploient ces noms, sous la forme var(--kb-nom).
+// Seule exception : l'icône de l'onglet, public/favicon.svg, qui porte ses propres couleurs.
+// Les teintes viennent de la palette Material Design.
+
+$light: (
+  // Structure
+  'bar': #3f51b5,               // Indigo 500 : barre du haut
+  'on-bar': #ffffff,            // texte et icônes sur la barre
+  'admin-bar': #00695c,         // Teal 800 : barre de l'administration, pour ne jamais la confondre avec Kiwibi
+  'ground': #f5f7fa,            // fond de page
+  'surface': #ffffff,           // cartes, menu
+  'inset': #f7f9fb,             // zones creusées : courbes, champs, bandeau
+  'border': #e1e6ec,
+  'text': #2f3640,
+  'muted': #667080,             // texte secondaire
+
+  // Actions
+  'primary': #3f51b5,           // Indigo 500 : boutons principaux, modifier
+  'on-primary': #ffffff,
+  'locate': #673ab7,            // Deep Purple 500 : voir sur la carte
+  'on-locate': #ffffff,
+  'danger': #e53935,            // Red 600 : supprimer
+  'on-danger': #ffffff,
+  'danger-tint': #ffebee,       // Red 50 : annonce d'un incident
+  'link': #1976d2,              // Blue 700 : liens, menu actif
+  'chart': #1976d2,             // Blue 700 : courbes des mesures
+  'qr': #000000,                // QR code : toujours sombre sur clair, sinon il ne se lit pas
+  'qr-ground': #ffffff,
+  'tint': #e8eaf6,              // Indigo 50 : survol, fond des icônes
+
+  // États
+  'online': #2e7d32,            // Green 800
+  'alert': #bf360c,             // Deep Orange 900 : alerte, hors ligne
+  'alert-tint': #fbe9e7,        // Deep Orange 50
+  'warn': #e65100,              // Orange 900 : à surveiller (un appareil hors ligne)
+  'warn-tint': #fff3e0,         // Orange 50
+  'info': #1565c0,              // Blue 800 : annonce d'information
+  'info-tint': #e3f2fd,         // Blue 50
+  'trial': #00838f,             // Cyan 800 : espace d'essai et démonstration, de la famille du cœur du logo
+  'trial-tint': #e0f7fa,        // Cyan 50
+  'badge': #ff7043,             // Deep Orange 400 : compteur de la cloche, sur la barre
+  'on-badge': #ffffff,
+  'star': #f9a825,              // Yellow 800 : étoile des favoris
+
+  // Logo
+  'logo': #3f51b5,
+  'logo-cut': #ffffff,          // les graines
+  'signal': #00acc1,            // Cyan 600 : cœur du logo, dernier point d'une courbe
+  'bar-signal': #00e5ff,        // Cyan A400 : le même, sur la barre
+
+  // Ampoules : le rond d'une ampoule éteinte, et le curseur du blanc, du chaud au froid
+  'lamp-off': #eceff3,
+  'lamp-warm': #ffa757,         // 2 700 K environ
+  'lamp-cold': #d6e6ff,         // 6 500 K environ
+  'on-lamp': #263238,           // icône sur une couleur claire
+  'on-lamp-dark': #ffffff,      // icône sur une couleur sombre
+
+  // Sur l'image d'une caméra : les mêmes dans tous les modes
+  'film': #10141c,
+  'on-film': #ffffff,
+  'film-veil': rgb(10 14 22 / 72%),
+  'film-live': #ff5252,         // le point de « En direct »
+
+  // Relief
+  'edge': #ffffff,              // filet clair en haut des cartes
+  'shadow': rgba(#1f2937, .16),
+  'shadow-soft': rgba(#1f2937, .1),
+
+  // Drapeaux du choix de la langue : leurs couleurs officielles, dans les deux modes
+  'flag-white': #ffffff,
+  'flag-fr-blue': #002395,
+  'flag-fr-red': #ed2939,
+  'flag-us-blue': #0a3161,
+  'flag-us-red': #b31942,
+);
+
+$dark: (
+  'bar': #283372,
+  'admin-bar': #004d40,         // Teal 900
+  'on-bar': #ffffff,
+  'ground': #12151f,
+  'surface': #1c2130,
+  'inset': #171b28,
+  'border': #2e3548,
+  'text': #eceff1,
+  'muted': #a9b2c3,
+
+  'primary': #9fa8da,           // Indigo 200
+  'on-primary': #151b3d,
+  'locate': #b39ddb,            // Deep Purple 200
+  'on-locate': #151b3d,
+  'danger': #ef9a9a,            // Red 200
+  'on-danger': #3b0d0d,
+  'danger-tint': #3b1c1e,
+  'link': #90caf9,              // Blue 200
+  'chart': #2196f3,             // Blue 500 : courbes des mesures
+  'qr': #000000,                // QR code : toujours sombre sur clair, sinon il ne se lit pas
+  'qr-ground': #ffffff,
+  'tint': #222b4a,
+
+  'online': #81c784,            // Green 300
+  'alert': #ffab91,             // Deep Orange 200
+  'alert-tint': #3e231c,
+  'warn': #ffb74d,              // Orange 300
+  'warn-tint': #3a2a14,
+  'info': #90caf9,              // Blue 200
+  'info-tint': #172a40,
+  'trial': #4dd0e1,             // Cyan 300
+  'trial-tint': #10303a,
+  'badge': #ff7043,
+  'on-badge': #ffffff,
+  'star': #ffd54f,              // Yellow 300
+
+  'logo': #eceff1,
+  'logo-cut': #1c2130,
+  'signal': #00e5ff,
+  'bar-signal': #00e5ff,
+
+  'lamp-off': #2a3144,
+  'lamp-warm': #ffa757,
+  'lamp-cold': #d6e6ff,
+  'on-lamp': #263238,
+  'on-lamp-dark': #ffffff,
+
+  'edge': rgba(#ffffff, .07),
+  'shadow': rgba(#000000, .5),
+  'shadow-soft': rgba(#000000, .35),
+
+  // Drapeaux du choix de la langue : leurs couleurs officielles, dans les deux modes
+  'flag-white': #ffffff,
+  'flag-fr-blue': #002395,
+  'flag-fr-red': #ed2939,
+  'flag-us-blue': #0a3161,
+  'flag-us-red': #b31942,
+  // Sur l'image d'une caméra
+  'film': #10141c,
+  'on-film': #ffffff,
+  'film-veil': rgb(10 14 22 / 72%),
+  'film-live': #ff5252,
+);
+
+// Contraste fort, choisi dans « Mon compte » : seulement ce qui change. Le texte vise 7 pour 1 au moins sur son fond.
+$light-strong: (
+  'bar': #1a237e,               // Indigo 900
+  'ground': #ffffff,
+  'inset': #ffffff,
+  'border': #5b6472,
+  'text': #000000,
+  'muted': #30363f,
+  'primary': #1a237e,
+  'locate': #4a148c,            // Deep Purple 900
+  'danger': #8e0000,
+  'link': #0d3c80,
+  'chart': #0d3c80,
+  'online': #1b5e20,            // Green 900
+  'alert': #7f1d00,
+  'warn': #7a3000,
+  'info': #0d3c80,
+  'trial': #004d56,
+);
+$dark-strong: (
+  'bar': #000000,
+  'ground': #000000,
+  'surface': #000000,
+  'inset': #000000,
+  'border': #b6bfce,
+  'text': #ffffff,
+  'muted': #dfe5ee,
+  'primary': #c5cae9,           // Indigo 100
+  'on-primary': #000000,
+  'locate': #d1c4e9,            // Deep Purple 100
+  'on-locate': #000000,
+  'danger': #ffcdd2,            // Red 100
+  'on-danger': #000000,
+  'link': #bbdefb,              // Blue 100
+  'chart': #64b5f6,             // Blue 300
+  'online': #a5d6a7,            // Green 200
+  'alert': #ffccbc,             // Deep Orange 100
+  'warn': #ffcc80,              // Orange 200
+  'info': #bbdefb,
+  'trial': #80deea,             // Cyan 200
+  'edge': #000000,
+);
+
+// Fond des vignettes rondes, une par sorte d'appareil. Identique en clair et en sombre.
+$kinds: (
+  'temperature': #4fc3f7,       // Light Blue 300
+  'humidity': #80deea,          // Cyan 200
+  'camera': #ffca28,            // Amber 400
+  'switch': #b39ddb,            // Deep Purple 200
+  'display': #a5d6a7,           // Green 200
+  'watch': #ffab91,             // Deep Orange 200
+  'gateway': #90caf9,           // Blue 200
+  'heat': #ffa726,              // Orange 400 : chauffage, dans le calendrier
+  'other': #cfd8dc,             // Blue Grey 100
+);
+$on-kind: #263238;
+
+// Les blocs d'un scénario, une teinte par famille, parmi celles des vignettes.
+$steps: (
+  'when': #ffca28,              // Amber 400 : quand
+  'if': #cfd8dc,                // Blue Grey 100 : seulement si
+  'then': #a5d6a7,              // Green 200 : alors
+  'after': #80deea,             // Cyan 200 : et après
+  'tell': #b39ddb,              // Deep Purple 200 : prévenir
+);
+
+// Les encres d'un dessin, dans l'ordre où les cartes les numérotent, sur le fond sombre de leur écran.
+$inks: (#eef2f5, #7cc4f0, #ffc857, #5bd08a, #f0736b, #c9a0f5);
+$ink-ground: #0e141b;

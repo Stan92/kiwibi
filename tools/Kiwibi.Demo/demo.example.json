@@ -1,0 +1,9 @@
+{
+  // Le Mosquitto de Kiwibi. En ligne : port TLS et "tls": true.
+  "broker": { "host": "127.0.0.1", "port": 1885, "tls": false, "root": "kiwibi" },
+  "intervalSeconds": 30,
+  // L'identifiant et la clé de chaque appareil, donnés par Kiwibi à sa création (« Identifiant et clé »).
+  "cards": [
+    { "profile": "ronde", "device": "<identifiant>", "key": "<clé>" }
+  ]
+}

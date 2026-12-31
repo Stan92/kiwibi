@@ -1,0 +1,43 @@
+import { TranslatePipe } from '@ngx-translate/core';
+import { Component, ElementRef, input, signal, viewChild } from '@angular/core';
+import { mark } from '../core/translation';
+
+/** Une valeur à recopier ailleurs, avec un bouton pour la copier. */
+@Component({
+  selector: 'kiwibi-copy',
+  imports: [TranslatePipe],
+  template: `
+    <label class="form-label" [for]="fieldId()">{{ label() }}</label>
+    <div class="input-group">
+      <input #field class="form-control kb-code" readonly [id]="fieldId()" [value]="value()" (focus)="field.select()" />
+      <button type="button" class="btn btn-plain" (click)="copy()">
+        <i class="bi" [class]="copied() ? 'bi-check-lg' : 'bi-copy'" aria-hidden="true"></i>
+        {{ copied() ? (text.copied | translate) : (text.copy | translate) }}
+      </button>
+    </div>
+    @if (manual()) {
+      <div class="form-text" role="status">{{ 'Le texte est sélectionné : copiez-le avec Ctrl + C.' | translate }}</div>
+    }
+  `,
+})
+export class CopyField {
+  readonly fieldId = input.required<string>();
+  readonly label = input.required<string>();
+  readonly value = input.required<string>();
+
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+  protected readonly copied = signal(false);
+  protected readonly text = { copied: mark('Copié'), copy: mark('Copier') };
+  protected readonly manual = signal(false);
+
+  protected async copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.value());
+      this.copied.set(true);
+    } catch {
+      // Le navigateur ne l'autorise qu'en HTTPS ou sur ce PC.
+      this.field().nativeElement.select();
+      this.manual.set(true);
+    }
+  }
+}

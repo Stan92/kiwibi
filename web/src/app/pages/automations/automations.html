@@ -1,0 +1,113 @@
+<kiwibi-band [heading]="'Automatismes' | translate">
+  <!-- Sur téléphone, les onglets prennent toute la largeur : la pause est à côté du titre. -->
+  @if (mayPause()) { <button type="button" class="btn btn-plain d-sm-none" [attr.aria-label]="'Tout mettre en pause' | translate" (click)="pause()"><i class="bi bi-pause-circle me-2" aria-hidden="true"></i>{{ 'Pause' | translate }}</button> }
+</kiwibi-band>
+<div class="kb-content">
+  @if (resource.error()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "Les automatismes n'ont pas pu être lus." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="retry()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+
+  <kiwibi-pause-band />
+  <kiwibi-waiting-list [all]="all()" [names]="names" (changed)="retry()" />
+  <div class="kb-tabs-line">
+    <kiwibi-tab-bar [label]="'Rubriques des automatismes' | translate" [tabs]="tabs" [active]="active()" (choose)="open($event)" />
+    <div class="buttons d-none d-sm-flex">
+      @if (mayFind() && !bare()) { <button type="button" class="btn btn-plain" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button> }
+      @if (mayPause()) { <button type="button" class="btn btn-plain" (click)="pause()"><i class="bi bi-pause-circle me-2" aria-hidden="true"></i>{{ 'Tout mettre en pause' | translate }}</button> }
+    </div>
+  </div>
+  <div role="tabpanel" class="kb-panel" [id]="'panel-' + active()" [attr.aria-labelledby]="'tab-' + active()">
+  @switch (active()) {
+  @case ('scenarios') {
+  <section class="card" aria-labelledby="scenarios-title">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0" id="scenarios-title">{{ 'Scénarios' | translate }}</h2>
+      <!-- Liste vide : le bouton est au centre, avec les exemples. -->
+      @if (scenarios().length) {
+        @if (session.member() && mayFind()) { <a class="btn btn-primary" routerLink="/automations/new"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Nouveau scénario' | translate }}</a> }
+        @if (mayFind()) { <button type="button" class="btn kb-idea d-sm-none" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button> }
+      }
+    </div>
+    <p class="card-body pt-0 mb-0 text-secondary">
+      {{ "Si quelque chose arrive, alors Kiwibi commande un appareil ou prévient quelqu'un. Un scénario passe par Internet : ne lui confiez pas une sécurité (gaz, eau, chauffage sans surveillance)." | translate }}
+    </p>
+    @if (scenarios().length) {
+      <kiwibi-scenario-list [scenarios]="scenarios()" [names]="names" [paused]="paused" [fresh]="freshScenarios.is" (changed)="retry()" />
+    } @else if (all(); as automations) {
+      @if (automations.devices.length) {
+        <kiwibi-empty icon="bi-diagram-2" [heading]="'Aucun scénario' | translate" [text]="'Par exemple :' | translate">
+          <div class="kb-examples">
+            <span>{{ "Une personne passe : allumer l'entrée" | translate }}</span>
+            <span>{{ "Fenêtre ouverte : un message sur l'écran" | translate }}</span>
+          </div>
+          @if (mayFind()) { <button type="button" class="btn btn-primary" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button> }
+          @if (session.member() && mayFind()) { <a class="btn btn-plain" routerLink="/automations/new"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Nouveau scénario' | translate }}</a> }
+        </kiwibi-empty>
+      } @else {
+        <p class="card-body pt-0 mb-0">{{ 'Il faut au moins un appareil avant de créer un scénario.' | translate }}</p>
+      }
+    } @else if (resource.isLoading()) {
+      <p class="card-body pt-0 text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+    }
+  </section>
+
+  }
+  @case ('schedules') {
+  <section class="card" aria-labelledby="schedules-title">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0" id="schedules-title">{{ 'Commandes programmées' | translate }}</h2>
+      @if (schedules().length) {
+        @if (choices().length) { <button type="button" class="btn btn-primary" (click)="plan()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Programmer une commande' | translate }}</button> }
+        @if (mayFind()) { <button type="button" class="btn kb-idea d-sm-none" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button> }
+      }
+    </div>
+    @if (schedules().length) {
+      <ul class="kb-rows">
+        @for (row of schedulePages.rows(); track row.one.id) {
+          <li class="kb-openable" [class.kb-fresh]="freshSchedules.is(row.one.id)">
+            <i class="bi" [class]="'kb-step if ' + (row.one.sun === 'rise' ? 'bi-sunrise' : row.one.sun ? 'bi-sunset' : 'bi-clock')" aria-hidden="true"></i>
+            <div class="what">
+              @if (row.actions) {
+                <button type="button" class="kb-open text-break" (click)="edit(row.one)">{{ row.name }}</button>
+              } @else if (row.one.deviceId) {
+                <a class="kb-open text-break" [routerLink]="['/devices', row.one.deviceId]" [queryParams]="{ tab: 'automations' }">{{ row.name }}</a>
+              } @else {
+                <strong class="text-break">{{ row.name }}</strong>
+              }
+              <div class="small text-secondary"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ row.place }}</div>
+              <div class="small">{{ row.when }}{{ row.status }}</div>
+              @if (row.paused) { <div class="small"><i class="bi bi-pause-circle" aria-hidden="true"></i> {{ "En pause pour l'instant" | translate }}</div> }
+              @if (row.result) {
+                <div class="small text-secondary text-break">{{ row.result }}</div>
+              }
+            </div>
+            @if (row.actions; as actions) {
+              <kiwibi-more [label]="row.more" [actions]="actions" />
+            } @else if (row.one.deviceId) {
+              <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
+            }
+          </li>
+        }
+      </ul>
+      <kiwibi-pager [label]="'commandes programmées' | translate" [current]="schedulePages.page()" [total]="schedulePages.total()" [size]="schedulePages.size" (choose)="schedulePages.choose($event)" />
+    } @else if (all()) {
+      <kiwibi-empty
+        icon="bi-clock" [heading]="'Rien de programmé' | translate"
+        [text]="(choices().length || !mayFind() ? emptyText : noOrder) | translate"
+      >
+        @if (mayFind()) { <button type="button" class="btn btn-primary" (click)="find()"><i class="bi bi-lightbulb me-2" aria-hidden="true"></i>{{ 'Trouver une idée' | translate }}</button> }
+        @if (choices().length) { <button type="button" class="btn btn-plain" (click)="plan()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Programmer une commande' | translate }}</button> }
+      </kiwibi-empty>
+    }
+  </section>
+  }
+  @case ('calendar') {
+  <kiwibi-schedule-calendar [devices]="all()?.devices ?? []" [start]="device() ?? ''" />
+  }
+  }
+  </div>
+</div>

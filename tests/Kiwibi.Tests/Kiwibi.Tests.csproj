@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NSubstitute" Version="5.*" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Kiwibi.Application.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Kiwibi.Admin\Kiwibi.Admin.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Application\Kiwibi.Application.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Cloud\Kiwibi.Cloud.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Core\Kiwibi.Core.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Gateway\Kiwibi.Gateway.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Sandbox\Kiwibi.Sandbox.csproj" />
+    <ProjectReference Include="..\..\tools\Kiwibi.Demo\Kiwibi.Demo.csproj" />
+    <ProjectReference Include="..\..\tools\Kiwibi.Simulator\Kiwibi.Simulator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Le contrat de la passerelle simulée, lu par les essais des éléments. -->
+    <None Include="..\..\tools\Kiwibi.Simulator\contrat-portes.json" Link="contrat-portes.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\Kiwibi.Simulator\contrat-ampoules.json" Link="contrat-ampoules.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\Kiwibi.Simulator\contrat-exemple.json" Link="contrat-exemple.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Les textes montrés aux personnes : T("…"), traduits au départ (Kiwibi.Core/Languages). -->
+    <Using Include="Kiwibi.Core.Languages" />
+    <Using Include="Kiwibi.Core.Languages.Text" Static="true" />
+  </ItemGroup>
+
+</Project>

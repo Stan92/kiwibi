@@ -1,0 +1,156 @@
+# Les services dont Kiwibi a besoin, accessibles depuis cette machine seulement, sauf la porte chiffrée des
+# cartes si .env contient KIWIBI_DEVICES_BIND=0.0.0.0.
+#   docker compose -f compose.infrastructure.yaml up -d --wait
+# Les mots de passe viennent du fichier .env : voir README.md.
+#
+# Grafana, Prometheus et Loki sont facultatifs : ils démarrent avec « --profile observability », ou
+# toujours si .env contient COMPOSE_PROFILES=observability.
+name: kiwibi
+
+services:
+  postgres:
+    image: kiwibi-postgres:18
+    build: docker/postgres
+    container_name: kiwibi-postgres
+    restart: unless-stopped
+    # pg_partman_bgw : prépare les mois à venir et efface les mois trop anciens.
+    # pg_stat_statements : montre les requêtes les plus lentes.
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_partman_bgw,pg_stat_statements
+      - -c
+      - pg_partman_bgw.dbname=kiwibi
+      - -c
+      - pg_partman_bgw.role=kiwibi
+    environment:
+      POSTGRES_DB: kiwibi
+      POSTGRES_USER: kiwibi
+      POSTGRES_PASSWORD: ${KIWIBI_DB_PASSWORD:?à définir dans .env, voir README.md}
+    ports:
+      - "127.0.0.1:5430:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiwibi -d kiwibi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Crée le certificat de Mosquitto au premier démarrage, puis s'arrête.
+  certificates:
+    image: kiwibi-postgres:18
+    container_name: kiwibi-certificates
+    depends_on: [postgres]
+    network_mode: none
+    entrypoint: ["sh", "/certificates.sh"]
+    volumes:
+      - ./docker/mosquitto/certificates.sh:/certificates.sh:ro
+      - ./docker/mosquitto/certificates:/certificates
+
+  mosquitto:
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: kiwibi-mosquitto
+    restart: unless-stopped
+    environment:
+      KIWIBI_MQTT_PASSWORD: ${KIWIBI_MQTT_PASSWORD:?à définir dans .env, voir README.md}
+    # Au premier démarrage, crée la liste des accès avec celui de Kiwibi.Cloud, qui ajoute ensuite les appareils.
+    command:
+      - sh
+      - -c
+      - |
+        accesses=/mosquitto/data/dynamic-security.json
+        if [ ! -f $$accesses ]; then
+          mosquitto_ctrl dynsec init $$accesses kiwibi-cloud "$$KIWIBI_MQTT_PASSWORD" || exit 1
+          chown mosquitto:mosquitto $$accesses
+        fi
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    ports:
+      - "127.0.0.1:1885:1883"
+      - "${KIWIBI_DEVICES_BIND:-127.0.0.1}:8885:8883"
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/certificates:/mosquitto/certificates:ro
+      - mosquitto:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -u kiwibi-cloud -P \"$$KIWIBI_MQTT_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 3"]
+      interval: 60s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+
+  # Le fil des conversations en cours avec l'assistant. Un cache : rien n'y est sauvegardé, et Kiwibi marche sans lui.
+  redis:
+    image: redis:8.6
+    container_name: kiwibi-redis
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${KIWIBI_REDIS_PASSWORD:?à définir dans .env, voir README.md}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --save '' --maxmemory 256mb --maxmemory-policy allkeys-lru"]
+    ports:
+      - "127.0.0.1:6381:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+      start_interval: 1s
+
+  # --- Surveillance, facultative
+
+  # Les journaux.
+  loki:
+    image: grafana/loki:3.7.11
+    container_name: kiwibi-loki
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    ports:
+      - "127.0.0.1:3105:3100"
+    volumes:
+      - ./docker/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki:/loki
+
+  # Les mesures techniques : messages par seconde, durées, erreurs.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: kiwibi-prometheus
+    profiles: [observability]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-otlp-receiver
+    ports:
+      - "127.0.0.1:9095:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+
+  # Les tableaux de bord : http://localhost:3005, utilisateur « admin ».
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: kiwibi-grafana
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${KIWIBI_GRAFANA_PASSWORD:?à définir dans .env, voir README.md}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3005:3000"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana:/var/lib/grafana
+    depends_on: [loki, prometheus]
+
+volumes:
+  postgres:
+  # Contient les accès des appareils : à sauvegarder. Perdu, il faut redonner une clé à chaque appareil.
+  mosquitto:
+  loki:
+  prometheus:
+  grafana:

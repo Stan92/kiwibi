@@ -1,0 +1,2145 @@
+// Les éléments communs à tous les écrans.
+@use 'sass:list';
+@use 'sass:map';
+@use 'colors';
+
+h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
+
+.text-secondary { color: var(--kb-muted) !important; }
+
+:focus-visible { outline: 3px solid var(--kb-link); outline-offset: 2px; }
+
+// Cartes : posées au-dessus du fond.
+.card {
+  --bs-card-bg: var(--kb-surface);
+  --bs-card-border-width: 0;
+  --bs-card-border-radius: 5px;
+  --bs-card-inner-border-radius: 5px;
+  --bs-card-spacer-y: 1.125rem;
+  --bs-card-spacer-x: 1.125rem;
+  box-shadow: inset 0 1px 0 var(--kb-edge), 0 0 0 1px var(--kb-border), var(--kb-card-shadow);
+}
+
+// Courbes et plans : creusés dans la carte.
+.kb-well {
+  background: var(--kb-inset);
+  border-radius: 4px;
+  box-shadow: var(--kb-sunken);
+  padding: .625rem .75rem;
+}
+
+.form-control, .form-select { box-shadow: var(--kb-sunken); }
+
+// Une case vide doit se voir.
+.form-check-input { border-color: var(--kb-muted); }
+
+// Boutons
+@mixin button($color) {
+  --bs-btn-color: var(--kb-on-#{$color});
+  --bs-btn-bg: var(--kb-#{$color});
+  --bs-btn-border-color: var(--kb-#{$color});
+  --bs-btn-hover-color: var(--kb-on-#{$color});
+  --bs-btn-hover-bg: color-mix(in srgb, var(--kb-#{$color}) 88%, var(--kb-text));
+  --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
+  --bs-btn-active-color: var(--kb-on-#{$color});
+  --bs-btn-active-bg: color-mix(in srgb, var(--kb-#{$color}) 78%, var(--kb-text));
+  --bs-btn-active-border-color: var(--bs-btn-active-bg);
+  --bs-btn-disabled-color: var(--kb-on-#{$color});
+  --bs-btn-disabled-bg: var(--kb-#{$color});
+  --bs-btn-disabled-border-color: var(--kb-#{$color});
+}
+
+.btn { box-shadow: var(--kb-raised); }
+.btn:active { box-shadow: var(--kb-sunken); }
+.btn-link { box-shadow: none; }
+.btn-primary { @include button('primary'); }
+.btn-locate { @include button('locate'); }
+.btn-danger { @include button('danger'); }
+
+// Bouton discret : écrire, annuler, voir.
+.btn-plain {
+  --bs-btn-color: var(--kb-text);
+  --bs-btn-bg: var(--kb-surface);
+  --bs-btn-border-color: var(--kb-border);
+  --bs-btn-hover-color: var(--kb-text);
+  --bs-btn-hover-bg: var(--kb-tint);
+  --bs-btn-hover-border-color: var(--kb-border);
+  --bs-btn-active-color: var(--kb-text);
+  --bs-btn-active-bg: var(--kb-tint);
+  --bs-btn-active-border-color: var(--kb-border);
+}
+
+// Bouton carré des tableaux, réduit à une icône.
+.btn-icon {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: .25rem;
+  width: 2.625rem;
+}
+// Un bouton à icône qui montre aussi son nom quand la place le permet (ordinateur).
+.btn-icon.kb-labelled {
+  > span { display: none; }
+  @media (min-width: 992px) {
+    --bs-btn-padding-x: .875rem;
+    width: auto;
+    > span { display: inline; margin-left: .5rem; }
+  }
+}
+
+.form-switch .form-check-input {
+  width: 2.875rem;
+  height: 1.5rem;
+
+  &:checked { background-color: var(--kb-primary); border-color: var(--kb-primary); }
+}
+// Un interrupteur et son libellé : le libellé à .75rem, centré sur l'interrupteur, et une description dessous (« .form-text »)
+// alignée sur le libellé.
+.form-check.form-switch:has(> .form-check-label) {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 1.5rem;
+  padding-left: 0;
+
+  .form-check-input { float: none; flex: none; margin: 0; }
+  .form-check-label { min-width: 0; }
+  + .form-text { margin-top: .125rem; padding-left: 3.625rem; }
+}
+
+// Tableaux quadrillés
+.kb-table {
+  --bs-table-color: var(--kb-text);
+  --bs-table-striped-color: var(--kb-text);
+  --bs-table-hover-color: var(--kb-text);
+  --bs-table-striped-bg: var(--kb-inset);
+  --bs-table-hover-bg: var(--kb-tint);
+  margin: 0;
+  vertical-align: middle;
+
+  > :not(caption) > * > * { padding: .6875rem .75rem; }
+  > :not(caption) > * > :first-child { padding-left: 1.125rem; }
+  > :not(caption) > * > :last-child { padding-right: 1.125rem; }
+  > :not(caption) > * > * + * { border-left: 1px solid var(--kb-border); }
+  th { font-weight: 600; white-space: nowrap; }
+}
+
+// Le nom d'une pièce, au-dessus de ses appareils.
+.kb-table > tbody > tr.kb-group:nth-of-type(n) { background: var(--kb-inset); }
+.kb-table > tbody > .kb-group > th {
+  padding-block: .5rem;
+  background: var(--kb-inset);
+  box-shadow: none;
+  font-size: .875rem;
+  .bi { color: var(--kb-muted); }
+}
+
+// Des choix qui se touchent : les pièces, les icônes.
+.kb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.kb-chips .btn { min-height: 2.5rem; --bs-btn-disabled-border-color: var(--kb-border); }
+.kb-room-lights {
+  padding: .75rem .875rem;
+  border-radius: .5rem;
+  background: var(--kb-inset);
+  ul { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .375rem 0; padding: 0; list-style: none; }
+  li { overflow-wrap: anywhere; }
+  li .bi { margin-right: .375rem; }
+}
+.kb-chips .active { --bs-btn-active-border-color: var(--kb-primary); }
+// De quoi être prévenu : deux colonnes de boutons, l'exemple seulement s'il y a la place.
+.kb-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .5rem;
+
+  .btn { display: flex; align-items: center; gap: .625rem; padding: .5rem .625rem; text-align: left; line-height: 1.25; }
+  .btn > .bi { flex: none; font-size: 1.25rem; }
+  .active { --bs-btn-active-border-color: var(--kb-primary); }
+  small { display: none; font-weight: 400; color: var(--kb-muted); }
+  @media (min-width: 576px) { small { display: block; } }
+}
+.kb-urgent { display: inline-block; font-size: .8125rem; font-weight: 600; color: var(--kb-alert); white-space: nowrap; }
+// Les appareils d'une coupure
+.kb-events .kb-fallen { margin: 0; padding: 0; list-style: none; > li { display: block; padding: .375rem 0; border: 0; } }
+
+// « Sans affectation » n'est pas une pièce : des rayures légères le disent.
+.kb-none {
+  border-style: dashed;
+  --bs-btn-border-color: var(--kb-muted);
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--kb-border) 7px 9px);
+}
+// Au bas de la fenêtre, d'un bord à l'autre.
+.kb-new-room {
+  margin: 1rem calc(-1 * var(--bs-modal-padding)) calc(-1 * var(--bs-modal-padding));
+  padding: var(--bs-modal-padding);
+  border-top: 1px solid var(--kb-border);
+  border-radius: 0 0 var(--bs-modal-inner-border-radius) var(--bs-modal-inner-border-radius);
+  background: var(--kb-inset);
+}
+.kb-icon-pick { flex: none; display: inline-flex; align-items: center; gap: .375rem; .bi:first-child { font-size: 1.125rem; } .bi:last-child { font-size: .75rem; } }
+.kb-icon-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid var(--kb-border);
+  border-radius: .5rem;
+  background: var(--kb-surface);
+  box-shadow: 0 .5rem 1.5rem var(--kb-shadow);
+  &:popover-open { display: grid; grid-template-columns: repeat(6, 2.75rem); gap: .375rem; }
+  .btn { width: 2.75rem; height: 2.75rem; box-shadow: none; font-size: 1.125rem; }
+  .btn:not(.active) { border-color: transparent; }
+  .active { --bs-btn-active-border-color: var(--kb-primary); }
+}
+.kb-tidy li {
+  flex-wrap: wrap;
+  .kb-room-pick { min-height: 2.5rem; max-width: 100%; --bs-btn-active-border-color: var(--kb-primary); }
+  // Un bouton large passe sous le nom, plutôt que de le couper.
+  .what { flex: 1 0 8rem; }
+  .kb-room-pick { margin-left: auto; }
+  // Un objet est sous sa carte : son rond commence où commence le nom de la carte.
+  &.sub { padding: .375rem 1.125rem .375rem calc(1.125rem + 2.25rem + .875rem); min-height: 3rem; border-top: 0; strong { font-weight: 500; } .what { flex-basis: 7rem; } }
+}
+.kb-sub .kb-kind, .kb-tidy .sub .kb-kind { width: 2rem; height: 2rem; font-size: .9375rem; }
+.kb-sub td > .d-flex { margin-left: calc(2.25rem + 1rem); }
+.kb-objects {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2rem;
+  margin-left: -.25rem;
+  padding: .125rem .5rem .125rem .25rem;
+  border: 0;
+  border-radius: .3125rem;
+  background: none;
+  color: var(--kb-muted);
+  font-size: .875rem;
+  text-align: left;
+  &:hover { color: var(--kb-link); }
+  .bi { transition: transform .15s; }
+  &[aria-expanded='false'] .bi { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: reduce) { .bi { transition: none; } }
+}
+
+// Sur un téléphone, un tableau devient une suite de fiches : chaque ligne s'empile, rien ne défile de côté.
+// « kb-grid » garde un vrai tableau, pour quelques colonnes de chiffres courts.
+@media (max-width: 767.98px) {
+  .table-responsive { overflow-x: visible; }
+
+  .kb-table:not(.kb-grid) {
+    display: block;
+    overflow-wrap: anywhere;
+
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tbody, tr { display: block; }
+    tr { padding: .75rem 1.125rem; border-bottom: 1px solid var(--kb-border); }
+    tbody > tr:nth-of-type(odd) { background: var(--kb-inset); }
+    > tbody > tr > * {
+      display: block;
+      width: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      white-space: normal;
+    }
+    > tbody > tr > .d-none { display: none; }
+    > tbody > tr > * + * { margin-top: .5rem; }
+    // Le nom de la colonne, quand la valeur seule ne dit pas ce qu'elle est.
+    td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--kb-muted); }
+    td.kb-fit { margin-top: .75rem; }
+    // « … » en haut à droite de la fiche, là où s'ouvre son menu.
+    tr:has(> td > kiwibi-more) { position: relative; padding-right: 3.75rem; }
+    td:has(> kiwibi-more) { position: absolute; top: .625rem; right: .625rem; margin: 0; }
+  }
+
+  // En dessous de 16 px, Safari zoome sur le champ qu'on touche.
+  .form-control, .form-select { font-size: 1rem; }
+}
+
+.kb-code { font-family: var(--bs-font-monospace); font-size: .8125rem; }
+
+// État d'un appareil : la forme change aussi, pas seulement la couleur.
+.kb-state {
+  display: inline-flex;
+  align-items: center;
+  gap: .4375rem;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &::before { content: ''; width: .5625rem; height: .5625rem; border-radius: 50%; background: var(--kb-online); }
+  &.off { color: var(--kb-alert); }
+  &.off::before { background: none; border: 2px solid var(--kb-alert); }
+}
+
+// Bandeau d'alerte
+.kb-alert {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .75rem 1rem;
+  border-radius: 5px;
+  background: var(--kb-alert-tint);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kb-alert) 22%, transparent), var(--kb-raised);
+
+  > .bi { color: var(--kb-alert); font-size: 1.375rem; }
+}
+
+// Bandeau d'un compte qui n'est pas celui d'un client (espace d'essai, démonstration) : les teintes du cœur du logo,
+// pour se marier avec la barre indigo sans ressembler à une alerte.
+.kb-alert.kb-trial {
+  background: var(--kb-trial-tint);
+  box-shadow: inset 4px 0 0 var(--kb-trial), 0 0 0 1px color-mix(in srgb, var(--kb-trial) 28%, transparent), var(--kb-raised);
+
+  > .bi { color: var(--kb-trial); }
+  a { color: var(--kb-trial); font-weight: 600; }
+}
+
+// Vignette ronde d'un appareil
+.kb-kind {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--kb-surface);
+  box-shadow: 0 0 0 1px var(--kb-border), var(--kb-raised);
+  background: map.get(colors.$kinds, 'other');
+  color: colors.$on-kind;
+
+  @each $name, $color in colors.$kinds {
+    &.#{$name} { background: $color; }
+  }
+}
+
+// Dessin
+.kb-drawing {
+  max-width: 20rem;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: colors.$ink-ground;
+  cursor: crosshair;
+  // Le doigt dessine, il ne fait pas défiler la page.
+  touch-action: none;
+  user-select: none;
+
+  polyline { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+}
+.kb-ink {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--kb-muted);
+  border-radius: 50%;
+  background: currentColor;
+
+  &[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--kb-surface), 0 0 0 4px var(--kb-primary); }
+}
+@for $i from 1 through list.length(colors.$inks) {
+  .ink-#{$i - 1} { color: list.nth(colors.$inks, $i); }
+}
+
+// Grande mesure
+.kb-figure {
+  font: 600 3.25rem/1 var(--kb-display);
+  letter-spacing: -.02em;
+  white-space: nowrap;
+
+  small { font-size: .5em; font-weight: 500; color: var(--kb-muted); margin-left: .15em; }
+}
+
+// Titre d'une carte, avec son bouton à droite
+.kb-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: none; padding: .875rem 1.125rem; > .btn { flex-shrink: 0; } }
+
+// Colonne réduite à son contenu ; texte qui peut se couper au lieu d'élargir la page
+.kb-fit { width: 1%; white-space: nowrap; }
+.kb-shrink { min-width: 0; }
+
+.btn-plain.active { --bs-btn-active-bg: var(--kb-tint); --bs-btn-active-color: var(--kb-link); }
+
+.kb-badge { background: var(--kb-tint); color: var(--kb-link); }
+
+.dropdown-menu {
+  --bs-dropdown-link-hover-bg: var(--kb-tint);
+  --bs-dropdown-link-active-bg: var(--kb-tint);
+  --bs-dropdown-link-active-color: var(--kb-link);
+}
+
+// Bas d'une liste : ce qui est affiché, et les pages
+.kb-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .625rem 1rem;
+  padding: .625rem 1.125rem;
+  background: var(--kb-inset);
+  border-radius: 0 0 5px 5px;
+
+  .pagination {
+    --bs-pagination-color: var(--kb-text);
+    --bs-pagination-bg: transparent;
+    --bs-pagination-border-width: 0;
+    --bs-pagination-hover-color: var(--kb-text);
+    --bs-pagination-hover-bg: var(--kb-tint);
+    --bs-pagination-focus-color: var(--kb-text);
+    --bs-pagination-focus-bg: var(--kb-tint);
+    --bs-pagination-active-color: var(--kb-on-primary);
+    --bs-pagination-active-bg: var(--kb-primary);
+    --bs-pagination-disabled-color: var(--kb-muted);
+    --bs-pagination-disabled-bg: transparent;
+    margin: 0;
+  }
+  .page-link { min-width: 2.5rem; text-align: center; border-radius: 3px; font-variant-numeric: tabular-nums; }
+}
+
+.kb-name { font-weight: 600; }
+.kb-kind.large { width: 3.25rem; height: 3.25rem; font-size: 1.375rem; }
+
+// Une case par grandeur : la choisir montre sa courbe
+.kb-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: .75rem;
+  margin-bottom: 1rem;
+
+  .btn { display: grid; gap: .125rem; text-align: left; font-weight: 400; }
+  strong { font: 600 1.5rem/1.2 var(--kb-display); color: var(--kb-text); }
+  .active { box-shadow: inset 0 -3px 0 var(--kb-link); }
+}
+
+// Photos d'un appareil : des vignettes, puis une photo en grand dans une fenêtre.
+.kb-photo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--kb-inset);
+
+  img { width: 100%; height: 100%; object-fit: contain; }
+}
+.kb-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 1rem;
+
+  button { display: grid; gap: .125rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; align-content: start; }
+  strong { margin-top: .375rem; font-weight: 500; }
+  button:hover strong { color: var(--kb-link); }
+  // Choisie : un cadre et une coche, pour ne pas s'en remettre à la seule couleur.
+  [aria-pressed] { position: relative; }
+  [aria-pressed]::after {
+    content: ''; position: absolute; top: .5rem; right: .5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem;
+    border: 2px solid var(--kb-link); border-radius: 50%; background: var(--kb-surface); color: var(--kb-link); font-weight: 700; line-height: 1;
+  }
+  [aria-pressed='true']::after { content: '✓'; }
+  [aria-pressed='true'] .kb-photo { outline: 3px solid var(--kb-link); outline-offset: 1px; }
+}
+
+// Le direct d'une caméra : l'image, et par-dessus ce qui se passe. Les mots restent blancs sur un voile sombre,
+// dans les deux modes : ils sont posés sur une image.
+.kb-live {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-height: 60vh;   // les boutons restent sous les yeux
+  overflow: hidden;
+  background: var(--kb-film);
+  color: var(--kb-on-film);
+
+  > video, > kiwibi-photo { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; border-radius: 0; background: none; }
+  > video { object-fit: contain; }
+  > kiwibi-photo img { object-fit: cover; }
+  &.veiled > video, &.veiled > kiwibi-photo { filter: blur(6px) brightness(.5); }
+}
+.kb-live-words {
+  z-index: 1;
+  grid-area: 1 / 1;
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: .375rem;
+  padding: 1rem;
+  text-align: center;
+
+  p { margin: 0; }
+  > .bi { font-size: 2rem; line-height: 1; }
+}
+.kb-live-chip {
+  z-index: 1;
+  position: absolute;
+  top: .625rem;
+  left: .625rem;
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  padding: .1875rem .625rem;
+  border-radius: 4px;
+  background: var(--kb-film-veil);
+  font-size: .875rem;
+
+  &.end { left: auto; right: .625rem; }
+}
+.kb-live-dot { width: .625rem; height: .625rem; border-radius: 50%; background: var(--kb-film-live); }
+.kb-live-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; > p { flex: 1 1 100%; } }
+.kb-live-off {
+  display: grid;
+  justify-items: center;
+  gap: .625rem;
+  padding-block: 2rem;
+  text-align: center;
+
+  > .bi { font-size: 2.5rem; line-height: 1; color: var(--kb-muted); }
+  p { max-width: 30rem; margin: 0; }
+}
+
+.kb-orders {
+  display: grid;
+  // Une seule colonne, à la largeur de la carte : un contenu large ne la fait pas déborder.
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  // Le titre à gauche ; à droite, ce que devient la dernière commande. La carte ne change pas de hauteur.
+  .kb-orders-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 1.75rem;
+
+    h2 { flex: none; margin-right: auto; }
+    > .bi { flex: none; }
+  }
+  .kb-orders-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  // Sur un écran large, tout est ouvert : ni résumé, ni bouton pour replier.
+  .kb-orders-state, .kb-fold { display: none; }
+
+  // Sur téléphone, une fonction se replie ; repliée, elle dit ses réglages en quelques mots.
+  @media (max-width: 767.98px) {
+    .kb-orders-head { cursor: pointer; }
+    .kb-fold { display: inline-flex; padding: .125rem .25rem; border: 0; background: none; box-shadow: none; color: var(--kb-muted); }
+    &.closed {
+      .kb-orders-body { display: none; }
+      .kb-orders-state { display: block; min-width: 0; }
+    }
+  }
+
+  details {
+    background: var(--kb-inset);
+    border-radius: 4px;
+    padding: .625rem .75rem;
+  }
+  summary { cursor: pointer; }
+  summary .small { display: block; overflow-wrap: anywhere; }
+  form { display: grid; gap: .75rem; margin-top: .75rem; }
+  > kiwibi-order > form { margin-top: 0; }
+}
+
+// Les champs d'une commande, les uns sous les autres, dans sa carte comme dans une fenêtre.
+.kb-fields { display: grid; gap: .75rem; &:empty { display: none; } }
+
+// Les stations de radio d'une carte, et celles de l'annuaire
+.kb-stations {
+  list-style: none;
+  margin: 0 0 .5rem;
+  padding: 0;
+
+  li { display: flex; align-items: center; gap: .375rem; padding: .375rem 0; border-bottom: 1px solid var(--kb-border); }
+  &.found { max-height: 20rem; overflow-y: auto; }
+}
+
+// Un réglage : son nom à gauche, sa valeur ou sa bascule à droite.
+.kb-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+
+  .form-check-input { float: none; flex: none; margin: 0; }
+  .form-select { width: auto; max-width: 60%; }
+}
+
+// Courbe d'une mesure
+.kb-chart {
+  position: relative;
+  min-height: 17.5rem;
+
+  svg { display: block; touch-action: pan-y; }
+  text { fill: var(--kb-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .end { text-anchor: end; }
+  .middle { text-anchor: middle; }
+  .grid { stroke: var(--kb-border); }
+  .cross { stroke: var(--kb-muted); }
+  .spread { fill: var(--kb-chart); opacity: .16; }
+  // Grise : ce n'est pas une mesure, seulement un repère derrière elle.
+  .usual { fill: var(--kb-muted); opacity: .2; }
+  .line { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .dot { fill: var(--kb-chart); }
+  .ring { stroke: var(--kb-inset); stroke-width: 2; }
+}
+.kb-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+  margin: .5rem 0 .25rem;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+
+  li { display: flex; align-items: center; gap: .5rem; }
+  span { width: 1.25rem; }
+  .line { border-top: 2px solid var(--kb-chart); }
+  .usual { height: .75rem; background: var(--kb-muted); opacity: .3; }
+}
+.kb-tip {
+  position: absolute;
+  top: 1.25rem;
+  margin-left: .75rem;
+  padding: .375rem .625rem;
+  font-size: .8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--kb-surface);
+  border-radius: 4px;
+  box-shadow: var(--kb-card-shadow), 0 0 0 1px var(--kb-border);
+
+  strong { font-size: 1rem; }
+  &.before { transform: translateX(-100%); }
+}
+
+.kb-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li { display: flex; gap: .75rem; padding: .75rem 1.125rem; border-bottom: 1px solid var(--kb-border); }
+  li > .bi { color: var(--kb-link); font-size: 1.125rem; line-height: 1.35; }
+  li > .alert-icon { color: var(--kb-alert); }
+  time { margin-left: auto; white-space: nowrap; }
+  // La date, et dessous ce qu'est devenu un ordre.
+  .kb-event-end { margin-left: auto; text-align: right; white-space: nowrap; display: grid; align-content: start; }
+  .kb-event-failed { color: var(--kb-alert); }
+}
+
+.kb-history .nav-tabs { padding: .5rem 1.125rem 0; }
+
+// Filtres d'un historique : empilés sur mobile, en ligne ensuite
+// Dans une carte de filtres, sous la recherche : sans le trait qui la sépare d'une liste.
+.kb-filters-card .kb-history-filter { padding-top: 0; border-bottom: 0; }
+
+.kb-history-filter {
+  display: grid;
+  gap: .75rem;
+  align-items: end;
+  padding: .875rem 1.125rem;
+  border-bottom: 1px solid var(--kb-border);
+
+  .form-label { margin-bottom: .25rem; }
+  @media (min-width: 768px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+}
+
+// Deux champs d'heure côte à côte (« De … à … »), et de quoi les vider
+.kb-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .625rem;
+
+  .form-label { margin: 0; }
+  input[type='time'] { width: 8.5rem; }
+}
+
+// Calendrier de ngx-bootstrap, aux couleurs de la charte et dans les deux modes
+.bs-datepicker { background: var(--kb-surface); box-shadow: var(--kb-card-shadow); border-radius: 6px; }
+.bs-datepicker-container { padding: .625rem; }
+.theme-kiwibi {
+  font-family: inherit;
+
+  .bs-datepicker-head { background-color: var(--kb-primary); }
+  .bs-datepicker-head button { color: var(--kb-on-primary); }
+  .bs-datepicker-body { border-color: var(--kb-border); }
+  .bs-datepicker-body table th { color: var(--kb-muted); }
+  .bs-datepicker-body table td { color: var(--kb-text); }
+  .bs-datepicker-body table td span.is-other-month,
+  .bs-datepicker-body table td span.disabled,
+  .bs-datepicker-body table td.disabled span { color: var(--kb-muted); opacity: .55; }
+  .bs-datepicker-body table td.is-highlighted:not(.disabled):not(.selected) span,
+  .bs-datepicker-body table td span.is-highlighted:not(.disabled):not(.selected) { background-color: var(--kb-tint); }
+  .bs-datepicker-body table.days td.active:not(.select-start):not(.disabled)::before,
+  .bs-datepicker-body table.days td.in-range:not(.select-start):not(.disabled)::before,
+  .bs-datepicker-body table.days span.active:not(.select-start):not(.disabled)::before,
+  .bs-datepicker-body table.days span.in-range:not(.select-start):not(.disabled)::before,
+  .bs-datepicker-body table.days td.select-start + td.select-end::before,
+  .bs-datepicker-body table.days td.select-start + td.is-highlighted::before,
+  .bs-datepicker-body table.days td.active + td.is-highlighted::before,
+  .bs-datepicker-body table.days td.active + td.select-end::before,
+  .bs-datepicker-body table.days td.in-range + td.is-highlighted::before,
+  .bs-datepicker-body table.days td.in-range + td.select-end::before { background: var(--kb-tint); }
+  .bs-datepicker-body table td span.selected,
+  .bs-datepicker-body table td.selected span,
+  .bs-datepicker-body table td span[class*='select-']::after,
+  .bs-datepicker-body table td[class*='select-'] span::after { background-color: var(--kb-primary); }
+  .bs-datepicker-body table td span.selected,
+  .bs-datepicker-body table td.selected span,
+  .bs-datepicker-body table td span[class*='select-'] { color: var(--kb-on-primary); }
+}
+
+// Fenêtres : le contenu défile, le titre et les boutons restent visibles. Bootstrap l'attend d'un contenu posé
+// directement dans la fenêtre ; ici, un composant et un formulaire l'entourent.
+.modal-content > :has(> kiwibi-dialog), kiwibi-dialog { display: contents; }
+kiwibi-dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+// Deux colonnes là où une fenêtre large tient ; l'une sous l'autre ailleurs.
+.kb-dialog-columns {
+  display: grid;
+  gap: 1rem 1.5rem;
+  > * { min-width: 0; }
+
+  @media (min-width: 992px) { grid-template-columns: 1fr 1fr; }
+}
+
+// Carte OpenStreetMap
+.kb-map {
+  height: max(22rem, calc(100dvh - 18.5rem));
+  border-radius: inherit;
+  // Les étages de Leaflet restent dans la carte, sous la barre et le menu.
+  isolation: isolate;
+  z-index: 0;
+  background: var(--kb-inset);
+  font: inherit;
+
+  &.small { height: 15rem; border: 1px solid var(--kb-border); border-radius: 4px; }
+
+  .leaflet-bar a, .leaflet-control-attribution, .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+    background: var(--kb-surface);
+    color: var(--kb-text);
+  }
+  .leaflet-bar a { border-color: var(--kb-border); }
+  .leaflet-bar a.leaflet-disabled { color: var(--kb-muted); background: var(--kb-inset); }
+  .leaflet-control-attribution a { color: var(--kb-link); }
+  .leaflet-popup-content-wrapper { border-radius: 4px; box-shadow: var(--kb-card-shadow); }
+  .leaflet-popup-content { font-size: .875rem; line-height: 1.5; }
+  .leaflet-popup a.kb-name { color: var(--kb-link); font-size: 1rem; }
+  .leaflet-popup a.leaflet-popup-close-button { color: var(--kb-muted); }
+}
+// Les images d'OpenStreetMap n'existent qu'en clair.
+[data-bs-theme='dark'] .kb-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85); }
+
+.kb-pin, .kb-cluster { border-radius: 50%; }
+// Hors ligne : un repère en plus, pour ne pas compter sur la seule couleur.
+.kb-pin.off::after, .kb-cluster.off::after {
+  content: '!';
+  position: absolute;
+  top: -.25rem;
+  right: -.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--kb-alert);
+  color: var(--kb-surface);
+  font: 700 .75rem/1.125rem var(--kb-display);
+  text-align: center;
+}
+.kb-cluster {
+  background: var(--kb-primary);
+  color: var(--kb-on-primary);
+  border: 3px solid var(--kb-surface);
+  box-shadow: var(--kb-raised);
+  font: 600 1rem var(--kb-display);
+
+  > span { display: grid; place-items: center; height: 100%; }
+}
+
+// Un QR code se lit en sombre sur clair, même en mode sombre.
+.kb-qr {
+  width: 12rem;
+  max-width: 100%;
+  border-radius: 4px;
+  background: var(--kb-qr-ground);
+  fill: var(--kb-qr);
+}
+// Le QR code d'une nouvelle carte, et ce qu'il faut en faire
+// Le code d'un écran mural, à recopier sur la tablette : grand, chiffres alignés.
+.kb-link-code { font-size: 2rem; font-weight: 600; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+// Une marche à suivre : étapes numérotées, serrées.
+.kb-install-steps {
+  margin-bottom: 1rem;
+  ol, ul { padding-left: 1.25rem; margin-bottom: 0; }
+  li + li { margin-top: .25rem; }
+}
+
+// « Relier une tablette » : le QR code et le code, puis la marche à suivre ; côte à côte sur grand écran.
+.kb-link-columns {
+  display: grid;
+  gap: 1rem 2rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 992px) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+}
+
+.kb-scan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .75rem;
+  text-align: center;
+
+  // Grand : avec le certificat du serveur, le dessin est fin.
+  .kb-qr { display: block; width: 14rem; }
+}
+.kb-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem 1rem;
+  padding: .875rem 1.125rem;
+  list-style: none;
+  font-size: 1rem;
+  background: var(--kb-inset);
+  box-shadow: var(--kb-sunken);
+  border-radius: 4px;
+}
+
+// Ce que demande un mot de passe. Coché : l'icône change aussi, pas seulement la couleur.
+.kb-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .125rem .875rem;
+  margin: .125rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  .met { color: var(--kb-text); .bi { color: var(--kb-online); } }
+}
+
+// Une personne dans une liste : sa photo en petit, puis son nom.
+.kb-person {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+
+  > :last-child { min-width: 0; }
+  .kb-face { flex: none; width: 2.25rem; height: 2.25rem; border: 0; font-size: .8125rem; box-shadow: none; }
+}
+
+// Page d'un appareil : les dernières mesures, dans l'en-tête.
+.kb-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  > div {
+    display: grid;
+    padding: .25rem .75rem;
+    border-radius: 5px;
+    background: var(--kb-inset);
+    box-shadow: 0 0 0 1px var(--kb-border);
+    line-height: 1.25;
+  }
+  strong { font-family: var(--kb-display); font-size: 1.0625rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
+
+// Page d'un appareil : ses rubriques. Elles restent sous la barre du haut quand la page défile ; sur téléphone,
+// la rangée glisse de côté plutôt que de passer sur deux lignes.
+.kb-tabs {
+  position: sticky;
+  top: 3.875rem;
+  z-index: 10;   // au-dessus des cartes qui défilent, sous les menus (1000)
+  display: flex;
+  gap: .125rem;
+  margin-bottom: -.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--kb-ground);
+  border-bottom: 1px solid var(--kb-border);
+  &::-webkit-scrollbar { display: none; }
+
+  button {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .4375rem;
+    padding: .6875rem .875rem .5625rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--kb-muted);
+    font-weight: 500;
+    white-space: nowrap;
+
+    &:hover { color: var(--kb-text); }
+    &[aria-selected='true'] { color: var(--kb-link); border-bottom-color: var(--kb-link); font-weight: 600; }
+    .bi { font-size: 1.0625rem; }
+  }
+  .count { padding: 0 .4375rem; border-radius: 99px; background: var(--kb-tint); color: var(--kb-primary); font-size: .75rem; font-weight: 600; }
+}
+// Les onglets, avec un geste qui vaut pour tous, au bout de la ligne.
+.kb-tabs-line {
+  // Trop étroit pour tout : les boutons passent au-dessus, plutôt que de couper le nom d'un onglet.
+  position: sticky; top: 3.875rem; z-index: 10; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: center; column-gap: 1rem; margin-bottom: -.25rem;
+  background: var(--kb-ground); border-bottom: 1px solid var(--kb-border);
+  .kb-tabs { position: static; flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; border: 0; }
+  > .buttons { display: flex; gap: 1rem; margin-block: .25rem .375rem; }
+}
+.kb-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
+
+// Les messages brefs : en haut sur téléphone (le bas est sous le pouce et le clavier), en bas à droite ensuite.
+.kb-toasts {
+  position: fixed;
+  inset: 4.5rem .75rem auto;
+  z-index: 1090;
+  display: grid;
+  gap: .5rem;
+  pointer-events: none;
+
+  @media (min-width: 768px) { inset: auto 1.25rem 1.25rem auto; width: 23rem; }
+}
+.kb-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: .625rem;
+  padding: .75rem .875rem;
+  border-radius: 5px;
+  border-left: 4px solid var(--kb-online);
+  background: var(--kb-surface);
+  box-shadow: 0 0 0 1px var(--kb-border), var(--kb-card-shadow);
+  pointer-events: auto;
+
+  > .bi { color: var(--kb-online); font-size: 1.125rem; line-height: 1.35; }
+  .btn-close { flex: none; font-size: .75rem; margin-top: .25rem; }
+  &.failed { border-left-color: var(--kb-alert); > .bi { color: var(--kb-alert); } }
+}
+
+// Une commande en cours : un liseré court sur le bord supérieur de la carte qui la porte. Il glisse dans son
+// propre cadre : la carte ne coupe pas ce qui dépasse, comme le choix d'une couleur.
+.kb-busy {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    border-radius: inherit;
+    background: linear-gradient(var(--kb-link), var(--kb-link)) no-repeat;
+    background-size: 40% 100%;
+    animation: kb-busy 1.1s ease-in-out infinite;
+  }
+  // Animations réduites : le liseré reste, immobile, sur toute la largeur.
+  @media (prefers-reduced-motion: reduce) {
+    &::before { background-size: 100% 100%; animation: none; opacity: .7; }
+  }
+}
+// Un liseré de 40 % : de -67 %, il est tout à gauche, hors du cadre ; à 167 %, tout à droite.
+@keyframes kb-busy {
+  from { background-position: -67% 0; }
+  to { background-position: 167% 0; }
+}
+
+// Les éléments d'une carte (les ampoules d'une passerelle) : une ligne chacun.
+// Le titre des ampoules, et à droite ce qui les concerne toutes : « Ajouter une ampoule ».
+.kb-lamps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+// Une carte par ampoule, côte à côte ; l'une sous l'autre sur téléphone.
+.kb-lamps {
+  display: grid;
+  // Trois au plus par ligne : des cartes larges, des curseurs précis.
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 18rem), calc((100% - 2.25rem) / 3)), 1fr));
+  gap: 1.125rem;
+  margin: 0 0 1.125rem;
+  padding: 0;
+  list-style: none;
+}
+.kb-lamp { padding: 1rem 1.125rem; }
+// Le menu d'une ampoule s'ouvre sous ses trois points, pas au bas de la carte.
+.kb-lamp-menu { position: relative; }
+.kb-lamp-top {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+
+  .form-switch .form-check-input { margin: 0; float: none; }
+}
+// Le rond prend la couleur que l'ampoule donne ; éteinte ou inconnue, il reste neutre.
+.kb-bulb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--kb-lamp-off);
+  color: var(--kb-muted);
+  font-size: 1.125rem;
+  box-shadow: inset 0 0 0 1px var(--kb-shadow-soft);
+
+  &.lit { color: var(--kb-on-lamp); }
+  &.lit.on-dark { color: var(--kb-on-lamp-dark); }
+}
+.kb-lamp-name { flex: 1; min-width: 0; line-height: 1.3; }
+.kb-lamp-lost {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin-right: .375rem;
+  padding: 0 .5rem;
+  border-radius: 99px;
+  background: var(--kb-alert-tint);
+  color: var(--kb-alert);
+  font-weight: 600;
+}
+.kb-lamp-wait { font-style: italic; }
+.kb-lamp.lost .kb-bulb, .kb-lamp.lost .form-switch, .kb-lamp.lost .kb-lamp-row { opacity: .55; }
+// « Injoignable » prend la place de l'état, qui garde ses lignes sans se voir : la carte ne change pas de hauteur.
+.kb-lamp-over {
+  display: grid;
+  place-items: start;
+
+  > .kb-lamp-lost:first-child, > .kb-lamp-text { grid-area: 1 / 1; }
+  > .kb-lamp-text { visibility: hidden; }
+}
+.kb-lamp-why { max-width: 17rem; white-space: normal; }
+
+// Les réglages, l'un sous l'autre, sous le nom.
+.kb-lamp-settings {
+  display: grid;
+  gap: .375rem;
+  padding-top: .75rem;
+}
+.kb-lamp-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  min-height: 2rem;
+
+  > label, > span:first-child { min-width: 5.5rem; color: var(--kb-muted); }
+  // Le curseur prend la place qui reste : une carte étroite ne déborde pas.
+  .form-range { flex: 1; width: auto; min-width: 4rem; }
+  // Blanc ou couleur : celui qui n'est pas en vigueur est grisé, et reste utilisable. Pas le choix de couleur ouvert.
+  &.idle > label, &.idle > span, &.idle .form-range, &.idle .kb-tint { opacity: .5; }
+}
+.kb-lamp-value { min-width: 3.5rem; text-align: end; font-variant-numeric: tabular-nums; }
+.kb-white {
+  &::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--kb-lamp-warm), var(--kb-lamp-cold)); }
+  &::-moz-range-track { background: linear-gradient(90deg, var(--kb-lamp-warm), var(--kb-lamp-cold)); }
+}
+
+// La couleur : un rond ; au clic, six teintes et le sélecteur du navigateur.
+.kb-tint-place { position: relative; }
+.kb-tint {
+  display: block;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--kb-surface);
+  box-shadow: 0 0 0 2px var(--kb-surface), 0 0 0 3px var(--kb-border), 0 1px 3px var(--kb-shadow);
+  cursor: pointer;
+
+  // Pas encore de couleur : un rond vide, barré.
+  &.empty { background: linear-gradient(135deg, transparent 46%, var(--kb-border) 46% 54%, transparent 54%), var(--kb-surface); }
+  &:disabled { cursor: default; opacity: .6; }
+}
+.kb-palette {
+  position: absolute;
+  top: calc(100% + .5rem);
+  right: -.375rem;
+  z-index: 1050;
+  width: 15rem;
+  padding: .75rem;
+  border-radius: 8px;
+  background: var(--kb-surface);
+  box-shadow: 0 0 0 1px var(--kb-border), 0 8px 24px var(--kb-shadow);
+
+  &.up { top: auto; bottom: calc(100% + .5rem); }
+  // Ouverte vers la droite quand le rond est à gauche de l'écran.
+  &.start { right: auto; left: -.375rem; }
+  p, label { display: block; margin: 0 0 .5rem; font-size: .8125rem; color: var(--kb-muted); }
+  input[type='color'] {
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+    padding: .25rem;
+    border: 0;
+    border-radius: 10px;
+    background: var(--kb-inset);
+    cursor: pointer;
+
+    &::-webkit-color-swatch-wrapper { padding: 0; }
+    &::-webkit-color-swatch { border: 0; border-radius: 7px; }
+    &::-moz-color-swatch { border: 0; border-radius: 7px; }
+  }
+}
+.kb-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.kb-dot {
+  display: inline-block;
+  width: .875rem;
+  height: .875rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--kb-shadow-soft);
+  vertical-align: -.125rem;
+}
+.kb-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: .5rem;
+  margin-bottom: .75rem;
+
+  button {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--kb-shadow-soft);
+    cursor: pointer;
+  }
+  [aria-pressed='true'] { box-shadow: 0 0 0 2px var(--kb-surface), 0 0 0 4px var(--kb-link); }
+}
+
+// Mon compte : une clé d'IA par service, l'une sous l'autre.
+.kb-ai-key {
+  & + &,
+  kiwibi-ai-key-list + & { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--kb-border); }
+  .kb-ai-key-field { flex: 1 1 12rem; width: auto; min-width: 0; }
+}
+
+// Premiers pas : trois étapes numérotées ; une étape faite est cochée, pas seulement colorée.
+.kb-first-steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li { display: flex; gap: .75rem; align-items: flex-start; }
+  > li + li { margin-top: .875rem; }
+  .later { color: var(--kb-muted); }
+}
+.kb-first-steps-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--kb-border);
+
+  .current & { box-shadow: inset 0 0 0 2px var(--kb-link); color: var(--kb-link); }
+  .done & { box-shadow: inset 0 0 0 2px var(--kb-online); color: var(--kb-online); }
+}
+
+// Un scénario : l'icône d'une étape, seule dans la liste, plus grande dans son bloc.
+.kb-step {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 9px;
+  font-size: 1rem;
+  color: colors.$on-kind;
+
+  @each $name, $color in colors.$steps {
+    &.#{$name} { background: $color; }
+  }
+}
+.kb-warning { color: var(--kb-alert); }
+
+// Un récit, ligne par ligne : le départ d'un scénario, ou son essai.
+.kb-trail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li { position: relative; display: flex; gap: .75rem; padding-bottom: .875rem; }
+  li:last-child { padding-bottom: 0; }
+  li:not(:last-child)::before { content: ''; position: absolute; left: calc(.625rem - 1px); top: 1.5rem; bottom: 0; width: 2px; background: var(--kb-border); }
+  li > .bi { flex: none; width: 1.25rem; font-size: 1.25rem; line-height: 1.2; text-align: center; }
+  div { min-width: 0; overflow-wrap: anywhere; }
+  strong, small { display: block; }
+  strong { font-weight: 600; }
+  small { color: var(--kb-muted); }
+}
+.kb-mark {
+  color: var(--kb-muted);
+  &.ok { color: var(--kb-online); }
+  &.no { color: var(--kb-alert); }
+}
+.kb-verdict {
+  display: flex;
+  gap: .75rem;
+  padding: .875rem;
+  border-radius: 8px;
+  background: var(--kb-warn-tint);
+
+  &.ok { background: var(--kb-tint); }
+  > .bi { font-size: 1.5rem; line-height: 1.1; }
+  strong { display: block; font-family: var(--kb-display); }
+}
+.kb-story {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  > li { border-top: 1px solid var(--kb-border); }
+  > li > button { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.5rem; padding: .75rem 1.125rem; border: 0; background: none; color: var(--kb-text); text-align: left; }
+  > li > button:hover { background: var(--kb-tint); }
+  > li > button > .bi { flex: none; font-size: 1.25rem; }
+  .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .what > * { display: block; }
+  small { color: var(--kb-muted); }
+  .detail { display: grid; gap: .875rem; padding: .25rem 1.125rem 1.125rem; }
+}
+
+// Les descriptions d'une carte, à lire avant de les accepter
+.kb-about-form {
+  display: grid;
+  gap: 1rem;
+}
+.kb-about-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.kb-about-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  input { flex: 1 1 16rem; min-width: 0; }
+}
+.kb-sentence::first-letter { text-transform: uppercase; }
+// Une liste : une icône, un nom et sa phrase, puis « … ». Toucher la ligne ouvre.
+.kb-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li { display: flex; align-items: center; gap: .875rem; min-height: 4rem; padding: .75rem 1.125rem; }
+  li + li { border-top: 1px solid var(--kb-border); }
+  .card-header + & li:first-child, p + & li:first-child { border-top: 1px solid var(--kb-border); }
+  .what { flex: 1; min-width: 0; }
+}
+
+// Ce qui s'ouvre en touchant n'importe où : le nom reste le vrai lien, étendu à toute la surface. Ce qui se touche à
+// part (« … », un interrupteur) passe au-dessus.
+.kb-openable {
+  position: relative;
+
+  &:hover { --bs-table-bg-state: var(--kb-tint); background: var(--kb-tint); }
+  a:not(.kb-open), button:not(.kb-open), label { position: relative; z-index: 1; }
+}
+.kb-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  color: var(--kb-text);
+
+  &::after { content: ''; position: absolute; inset: 0; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { outline: 3px solid var(--kb-link); outline-offset: -3px; }
+}
+.btn.kb-more {
+  --bs-btn-color: var(--kb-muted);
+  --bs-btn-hover-color: var(--kb-link);
+  --bs-btn-hover-bg: var(--kb-tint);
+  --bs-btn-active-color: var(--kb-link);
+  --bs-btn-active-bg: var(--kb-tint);
+  min-height: 2.625rem;
+  box-shadow: none;
+}
+
+// L'éditeur : des blocs reliés, et leurs réglages à côté.
+.kb-flow {
+  overflow: clip;
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem .75rem; padding: .75rem 1rem; border-bottom: 1px solid var(--kb-border); }
+  .name { flex: 1 1 12rem; min-width: 0; width: auto; font-family: var(--kb-display); font-weight: 600; }
+  .canvas { background: radial-gradient(var(--kb-border) 1.3px, transparent 1.5px) 0 0 / 22px 22px var(--kb-ground); min-width: 0; }
+  .graph { display: flex; flex-direction: column; align-items: center; max-width: 24rem; margin-inline: auto; padding: 1.5rem 1rem 2.25rem; }
+
+  // Le fil entre deux blocs, et la place d'une étape de plus.
+  .link {
+    display: grid;
+    place-items: center;
+    height: 3.5rem;
+    width: 100%;
+    background: linear-gradient(var(--kb-muted), var(--kb-muted)) center / 2px 100% no-repeat;
+  }
+  .more {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+
+    i { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; color: var(--kb-link); background: var(--kb-surface); box-shadow: inset 0 0 0 2px var(--kb-muted); }
+    &:hover i { background: var(--kb-tint); }
+  }
+
+  .block {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 4.875rem;
+    padding: .75rem;
+    text-align: left;
+    color: var(--kb-text);
+    background: var(--kb-surface);
+    border: 2px solid var(--kb-border);
+    border-radius: 12px;
+    box-shadow: var(--kb-raised);
+
+    &:hover { border-color: var(--kb-muted); }
+    &.todo { border: 2px dashed var(--kb-alert); }
+    &.todo .detail { color: var(--kb-alert); }
+    &.selected { border-color: var(--kb-primary); box-shadow: 0 0 0 4px var(--kb-tint); }
+    .kb-step { width: 2.75rem; height: 2.75rem; border-radius: 11px; font-size: 1.375rem; }
+    .what { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+    .what > * { display: block; }
+    .label { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--kb-muted); }
+  }
+  .detail { display: block; font-size: .8125rem; font-weight: 400; color: var(--kb-muted); }
+  .block + .add { margin-top: 1rem; }
+  .add {
+    width: 100%;
+    min-height: 2.875rem;
+    padding: .5rem .75rem;
+    font-weight: 500;
+    color: var(--kb-link);
+    background: var(--kb-surface);
+    border: 2px dashed var(--kb-muted);
+    border-radius: 12px;
+
+    &:hover { background: var(--kb-tint); }
+  }
+
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; .btn { text-align: left; padding-inline: .625rem; } }
+  .plain { margin: 0; padding: .75rem 1rem; border-top: 1px solid var(--kb-border); overflow-wrap: anywhere; }
+
+  // Les réglages : une feuille en bas sur un petit écran.
+  .panel {
+    align-content: start;
+    padding: 1rem;
+    background: var(--kb-surface);
+    outline: 0;
+
+    .kb-head { padding: 0; }
+  }
+  .frame:not(.wide) .panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1030;
+    max-height: 80dvh;
+    overflow-y: auto;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 24px var(--kb-shadow);
+  }
+  .frame.wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 30rem;
+
+    .panel { width: 20rem; border-left: 1px solid var(--kb-border); }
+  }
+}
+
+// Les personnes à prévenir, et ce qu'elles recevront.
+.kb-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .25rem .75rem; margin-top: .625rem; }
+.kb-received { padding: .625rem .875rem; background: var(--kb-ground); border: 1px solid var(--kb-border); border-radius: 12px; overflow-wrap: anywhere; }
+.kb-sun { display: flex; gap: .625rem; padding: .625rem .75rem; background: var(--kb-tint); border-radius: 8px; font-size: .875rem; }
+
+// « Trouver une idée » : ses étapes, les idées, puis leurs questions.
+.kb-stages {
+  display: flex;
+  gap: .5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+  color: var(--kb-muted);
+
+  li { flex: 1; padding-top: .5rem; border-top: 3px solid var(--kb-border); }
+  .done { border-color: var(--kb-primary); }
+  [aria-current] { border-color: var(--kb-primary); color: var(--kb-text); font-weight: 600; }
+}
+// Sur téléphone, sous le bouton de la rubrique : présent, sans lui disputer la première place.
+.kb-idea { flex: 1 1 100%; color: var(--kb-link); background: none; border-color: transparent; box-shadow: none; }
+@media (max-width: 575.98px) { .kb-head:has(> .kb-idea) > .btn { flex: 1 1 100%; } }
+// Ce qui vient d'être créé.
+.kb-fresh { --bs-table-bg-state: var(--kb-tint); background: var(--kb-tint); box-shadow: inset 3px 0 0 var(--kb-primary); }
+.kb-wish { margin-bottom: 1.5rem; .kb-ask { margin-bottom: .375rem; } }
+.kb-ways {
+  display: grid;
+  gap: .75rem;
+
+  @media (min-width: 768px) { grid-template-columns: repeat(2, 1fr); }
+
+  > * {
+    display: flex;
+    align-items: center;
+    gap: .875rem;
+    padding: .875rem 1rem;
+    text-align: left;
+    text-decoration: none;
+    color: var(--kb-text);
+    background: var(--kb-surface);
+    border: 1px solid var(--kb-border);
+    border-radius: 8px;
+    box-shadow: 0 1px 3px var(--kb-shadow);
+  }
+  > :hover, > :focus-visible { border-color: var(--kb-primary); }
+  > :disabled { opacity: .65; }
+  strong, small { display: block; }
+  small { color: var(--kb-muted); }
+  .kb-step { width: 2.75rem; height: 2.75rem; font-size: 1.375rem; }
+}
+.kb-others {
+  summary { cursor: pointer; padding: .5rem 0; }
+  ul { display: grid; gap: .75rem; margin: .5rem 0 0; padding: 0; list-style: none; color: var(--kb-muted); }
+  strong { color: var(--kb-text); }
+}
+.kb-recipe {
+  display: grid;
+  gap: 1rem;
+
+  .kb-sun { margin: 0 !important; }
+  .kb-alert { margin: 0; }
+  .kb-short { max-width: 9rem; }
+}
+.kb-clear { padding: .125rem 0 .125rem .75rem; border-left: 4px solid var(--kb-online); }
+
+// Un réglage donné pour une durée : jusqu'à quand, et ce qui reviendra ensuite.
+.kb-timed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: .5rem;
+  padding: .5rem .75rem;
+  border-radius: 5px;
+  background: var(--kb-tint);
+  font-size: .875rem;
+}
+.kb-timed-open { margin-top: .25rem; font-size: .875rem; }
+
+// Les favoris du tableau de bord : une petite carte chacun, côte à côte.
+.kb-favorites {
+  list-style: none;
+  margin: 0;
+  padding: 0 1rem 1rem;
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: 1fr;
+}
+// Une colonne sur téléphone, deux sur tablette, trois puis quatre selon la largeur de la carte (le menu en prend une
+// part). Dès deux colonnes, toutes les cartes prennent la hauteur de la plus haute, commandes calées en bas.
+.kb-favorites-card { container-type: inline-size; }
+@container (min-width: 34rem) { .kb-favorites { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; } }
+@container (min-width: 52rem) { .kb-favorites { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 66rem) { .kb-favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kb-favorites-hint {
+  margin: 0 1rem .75rem;
+  padding: .5rem .75rem;
+  border-radius: 5px;
+  background: var(--kb-tint);
+  color: var(--kb-link);
+  font-size: .875rem;
+}
+.kb-favorite {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--kb-border);
+  border-radius: 5px;
+  background: var(--kb-surface);
+}
+.kb-favorite-body { margin-top: auto; }
+// « Réorganiser » : des cartes réduites, avec leur poignée.
+.kb-favorites.editing {
+  grid-auto-rows: auto;
+
+  .kb-favorite { flex-direction: row; align-items: center; padding: .5rem .75rem .5rem .25rem; background: var(--kb-inset); }
+  .kb-favorite-head { flex: 1; }
+}
+.kb-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  width: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--kb-muted);
+  font-size: 1.25rem;
+  cursor: grab;
+
+  &:hover, &:focus-visible, &:active { background: var(--kb-tint); color: var(--kb-primary); }
+}
+// Pendant le glissement : la carte suit le pointeur, droite ; sa place d'arrivée est en pointillés.
+.kb-favorite.cdk-drag-preview {
+  border-color: var(--kb-primary);
+  background: var(--kb-surface);
+  box-shadow: var(--kb-card-shadow);
+  .kb-grip { cursor: grabbing; background: var(--kb-tint); color: var(--kb-primary); }
+}
+.kb-favorite.cdk-drag-placeholder {
+  border: 2px dashed var(--kb-primary);
+  background: var(--kb-tint);
+  > * { visibility: hidden; }
+}
+.kb-favorites.cdk-drop-list-dragging .kb-favorite:not(.cdk-drag-placeholder), .kb-favorite.cdk-drag-animating {
+  transition: transform 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-favorites.cdk-drop-list-dragging .kb-favorite, .kb-favorite.cdk-drag-animating { transition: none; }
+}
+.kb-favorite-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+
+  > div { min-width: 0; }
+}
+.kb-favorite-bulb {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+
+  > div { min-width: 0; }
+
+  .form-switch .form-check-input { margin: 0; float: none; }
+}
+// Un réglage, et son bouton « … » à droite. L'étoile dit qu'il est en favori.
+.kb-setting-row {
+  display: flex;
+  align-items: flex-start;
+  gap: .25rem;
+
+  kiwibi-order { flex: 1; min-width: 0; }
+  > .kb-starred { padding-top: .5rem; }
+}
+// La partie technique d'un appareil, repliée au bas de sa page.
+.kb-tech {
+  summary { display: flex; align-items: center; gap: .625rem; min-height: 3rem; padding: .5rem 1.125rem; cursor: pointer; }
+  summary::after { content: '\203A'; margin-left: auto; font-size: 1.25rem; transform: rotate(90deg); }
+  &[open] summary::after { transform: rotate(-90deg); }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .375rem 1.25rem; margin: 0; padding: .25rem 1.125rem 1rem; }
+  dt { font-weight: 400; color: var(--kb-muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+
+// L'étoile des favoris : jaune, sans cadre. Au survol, elle se vide pour dire « retirer ».
+.kb-star {
+  flex: none;
+  padding: 0 .125rem;
+  border: 0;
+  background: none;
+  color: var(--kb-star);
+  font-size: 1.25rem;
+  line-height: 1;
+
+  &:hover .bi-star-fill::before, &:focus-visible .bi-star-fill::before { content: '\f588'; }
+}
+.kb-starred { color: var(--kb-star); }
+
+// Une liste encore vide : à quoi elle sert, des exemples, et le bouton pour commencer.
+.kb-empty {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  padding: 1.75rem 1.125rem 1.625rem;
+  text-align: center;
+
+  h3 { margin: .5rem 0 .25rem; }
+  p { max-width: 30rem; margin: 0 0 .75rem; color: var(--kb-muted); }
+}
+.kb-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--kb-tint);
+  color: var(--kb-primary);
+  font-size: 1.75rem;
+}
+.kb-examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  max-width: 36rem;
+  margin-bottom: 1rem;
+
+  > * {
+    padding: .3125rem .75rem;
+    border: 1px dashed var(--kb-border);
+    border-radius: 1rem;
+    background: var(--kb-inset);
+    color: var(--kb-text);
+    font-size: .875rem;
+  }
+  > button:hover, > button:focus-visible { border-color: var(--kb-primary); color: var(--kb-primary); }
+}
+
+// Annonce de l'équipe Kiwibi, en haut des pages : bleue, orange (maintenance) ou rouge (incident).
+.kb-announcement {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .625rem 1rem;
+  background: var(--kb-info-tint);
+  border-bottom: 1px solid var(--kb-border);
+
+  > .bi { color: var(--kb-info); font-size: 1.25rem; line-height: 1.25; }
+  > .kb-announcement-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  p { margin: 0; white-space: pre-line; }
+  .btn-close { flex: none; margin-top: .125rem; }
+
+  &.maintenance { background: var(--kb-warn-tint); > .bi { color: var(--kb-warn); } }
+  &.incident { background: var(--kb-danger-tint); > .bi { color: var(--kb-danger); } }
+  &.rounded { margin-bottom: 1rem; border: 0; border-radius: 5px; box-shadow: var(--kb-raised); }
+}
+// Sur téléphone, deux lignes au plus, puis « Lire la suite ».
+@media (max-width: 767.98px) {
+  .kb-announcement p:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+// Une heure (kiwibi-time) : le sélecteur de ngx-bootstrap est un petit tableau. À côté d'un jour : kiwibi-date-time.
+.kb-time {
+  display: inline-block;
+
+  table { margin: 0; }
+  td { padding: 0; }
+  td.form-group { margin: 0 !important; }
+  input.form-control { width: 3.75rem; }
+}
+.kb-date-time {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+
+  > kiwibi-date { flex: 1; min-width: 0; }
+}
+
+// État d'une carte dans l'état du parc : « À surveiller », « Problème ».
+.kb-health {
+  display: inline-flex;
+  align-items: center;
+  padding: .125rem .5rem;
+  border-radius: 1rem;
+  font-size: .8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--kb-tint);
+  color: var(--kb-muted);
+
+  &.watch { background: var(--kb-warn-tint); color: var(--kb-warn); }
+  &.problem { background: var(--kb-alert-tint); color: var(--kb-alert); }
+}
+
+// Aide et support : le fil d'une demande, l'équipe à droite ; ce qui part avec une demande.
+.kb-help-thread { display: flex; flex-direction: column; gap: .75rem; }
+.kb-help-message {
+  max-width: 44rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--kb-border);
+  border-radius: .75rem;
+  background: var(--kb-inset);
+}
+.kb-help-support { align-self: flex-end; background: var(--kb-tint); }
+.kb-help-text { white-space: pre-wrap; }
+.kb-help-image { max-width: 100%; max-height: 18rem; border-radius: .5rem; border: 1px solid var(--kb-border); }
+.kb-help-context {
+  dt { font-weight: 600; }
+  dd { margin-bottom: .5rem; color: var(--kb-muted); }
+}
+
+// Notes internes d'un compte (administration) : l'épinglée en bandeau sous l'en-tête.
+.kb-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kb-note-form { border-bottom: 1px solid var(--kb-border); }
+.kb-notes { padding: 0 1rem; }
+.kb-note {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--kb-border);
+  &:last-child { border-bottom: 0; }
+  &.pinned { border-left: 3px solid var(--kb-warn); padding-left: .75rem; }
+  &.done .kb-note-text { color: var(--kb-muted); }
+}
+.kb-note-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .25rem; }
+.kb-note-pinned {
+  display: flex; align-items: flex-start; gap: .75rem; flex-wrap: wrap;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  background: var(--kb-warn-tint);
+  border: 1px solid var(--kb-border);
+}
+
+// Recherche globale : en haut de l'écran sur ordinateur, en plein écran sur téléphone. Au-dessus de la barre (1020),
+// sous les fenêtres de Bootstrap (1050) et les messages brefs.
+.kb-search-backdrop { position: fixed; inset: 0; z-index: 1040; background: var(--kb-shadow); }
+.kb-search {
+  position: fixed; z-index: 1045;
+  top: 4.5rem; left: 50%; transform: translateX(-50%);
+  width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 6rem);
+  display: flex; flex-direction: column;
+  background: var(--kb-surface); color: var(--kb-text);
+  border: 1px solid var(--kb-border); border-radius: .75rem; box-shadow: var(--kb-card-shadow);
+  overflow: hidden;
+  @media (max-width: 767.98px) {
+    inset: 0; transform: none; width: auto; max-height: none; border-radius: 0; border: 0;
+  }
+}
+.kb-search-field {
+  display: flex; align-items: center; gap: .5rem; padding: .75rem;
+  border-bottom: 1px solid var(--kb-border);
+  > .bi { color: var(--kb-muted); }
+  .form-control { border: 0; box-shadow: none; padding-left: 0; }
+}
+.kb-search-results { overflow-y: auto; padding: .25rem 0 .5rem; }
+.kb-search-group { padding: .5rem 1rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--kb-muted); text-transform: uppercase; }
+.kb-search-option {
+  display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; cursor: pointer;
+  > .bi { color: var(--kb-muted); }
+  &.active { background: var(--kb-tint); > .bi { color: var(--kb-primary); } }
+  &.kb-search-info { cursor: default; }
+}
+
+// Automatismes : les rubriques gardent l'espacement de la page.
+.kb-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
+
+// Écrans muraux (pages/walls) : la liste en cartes, avec un schéma de leurs widgets.
+.kb-walls-lead { max-width: 48rem; }
+.kb-walls { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.kb-wall-card { display: flex; flex-direction: column; gap: .625rem; padding: 1rem; }
+.kb-wall-card-top {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+
+  > .bi { font-size: 1.5rem; color: var(--kb-link); }
+}
+.kb-wall-card-name { flex: 1; min-width: 0; font-family: var(--kb-display); font-size: 1.0625rem; font-weight: 600; }
+.kb-wall-mini {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--kb-inset);
+  box-shadow: inset 0 0 0 1px var(--kb-border);
+
+  span { height: 14px; border-radius: 2px; background: var(--kb-tint); }
+  .kb-size-2 { grid-column: span 2; }
+  .kb-size-4 { grid-column: 1 / -1; }
+}
+
+// Un écran : réglages à gauche, composition à droite ; l'un sous l'autre sur téléphone.
+.kb-wall-editor { display: grid; gap: 1.125rem; align-items: start; }
+@media (min-width: 992px) { .kb-wall-editor { grid-template-columns: 19rem minmax(0, 1fr); } }
+.kb-wall-editor > * { min-width: 0; }
+.kb-wall-night-times { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .75rem; }
+.kb-wall-editor-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  gap: .625rem;
+  margin: 0 -1.5rem -1.25rem;
+  padding: .75rem 1.5rem;
+  background: var(--kb-surface);
+  border-top: 1px solid var(--kb-border);
+}
+
+// L'aperçu : quatre colonnes en paysage, deux en portrait (où un widget large prend toute la ligne).
+.kb-wall-preview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .625rem;
+  margin: 0;
+  padding: .75rem;
+  list-style: none;
+  border-radius: 8px;
+  background: var(--kb-inset);
+  box-shadow: inset 0 0 0 1px var(--kb-border);
+
+  &.portrait { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 26rem; margin-inline: auto; }
+  .kb-size-2 { grid-column: span 2; }
+  .kb-size-4, &.portrait .kb-size-2 { grid-column: 1 / -1; }
+}
+// Sur téléphone, l'aperçu paysage passe aussi en deux colonnes : quatre ne tiendraient pas.
+@media (max-width: 575.98px) {
+  .kb-wall-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kb-wall-preview .kb-size-2 { grid-column: 1 / -1; }
+}
+.kb-wall-widget {
+  display: flex;
+  flex-direction: column;
+  gap: .125rem;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: .375rem .5rem .625rem .25rem;
+  border-radius: 6px;
+  background: var(--kb-surface);
+  box-shadow: 0 0 0 1px var(--kb-border);
+}
+.kb-wall-widget-top {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  color: var(--kb-muted);
+  font-size: .8125rem;
+
+  .kb-grip { align-self: auto; height: 1.75rem; }
+}
+.kb-wall-widget-kind { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-wall-widget-what { padding-left: 2.25rem; font-family: var(--kb-display); font-size: 1.0625rem; line-height: 1.25; }
+.kb-wall-widget > .small { padding-left: 2.25rem; }
+.kb-wall-widget.cdk-drag-preview { box-shadow: var(--kb-card-shadow), 0 0 0 2px var(--kb-primary); }
+.kb-wall-widget.cdk-drag-placeholder {
+  background: var(--kb-tint);
+  box-shadow: none;
+  outline: 2px dashed var(--kb-primary);
+  > * { visibility: hidden; }
+}
+.kb-wall-preview.cdk-drop-list-dragging .kb-wall-widget:not(.cdk-drag-placeholder), .kb-wall-widget.cdk-drag-animating {
+  transition: transform 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-wall-preview.cdk-drop-list-dragging .kb-wall-widget, .kb-wall-widget.cdk-drag-animating { transition: none; }
+}
+.kb-wall-add {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+
+  button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    border: 2px dashed var(--kb-border);
+    border-radius: 6px;
+    background: none;
+    color: var(--kb-link);
+    font-weight: 500;
+
+    &:hover, &:focus-visible { border-color: var(--kb-primary); background: var(--kb-tint); }
+    .bi { font-size: 1.25rem; }
+  }
+}
+
+// La fenêtre « Ajouter un widget » : une carte par sorte.
+.kb-widget-kinds { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
+.kb-widget-kind {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: .5rem;
+  align-items: center;
+  padding: .625rem .75rem;
+  border: 1px solid var(--kb-border);
+  border-radius: 6px;
+  cursor: pointer;
+
+  > .bi { font-size: 1.25rem; color: var(--kb-link); }
+  small { grid-column: 1 / -1; margin-top: .25rem; color: var(--kb-muted); line-height: 1.3; }
+  &:hover { border-color: var(--kb-primary); }
+  &:has(input:focus-visible) { outline: 2px solid var(--kb-primary); outline-offset: 2px; }
+  &.active { border-color: var(--kb-primary); background: var(--kb-tint); box-shadow: inset 0 0 0 1px var(--kb-primary); }
+  &.disabled { cursor: not-allowed; opacity: .55; }
+}
+
+// « ou », entre deux façons de faire la même chose (page de connexion : mot de passe ou clé d'accès).
+.kb-or {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--kb-muted);
+  font-size: .875rem;
+
+  &::before, &::after { content: ''; flex: 1; border-top: 1px solid var(--kb-border); }
+}
+
+// Un choix par ligne, à toucher
+.kb-choices {
+  .detail { display: block; font-size: .8125rem; font-weight: 400; color: var(--kb-muted); }
+  display: grid;
+  gap: .625rem;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem;
+    text-align: left;
+    color: var(--kb-text);
+    background: var(--kb-surface);
+    border: 1px solid var(--kb-border);
+    border-radius: 12px;
+
+    &:hover:not(:disabled) { border-color: var(--kb-muted); background: var(--kb-tint); }
+    &:disabled { opacity: .55; }
+  }
+}
+
+// Deux ou trois réponses côte à côte
+.kb-segments { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; }
+
+// Une précision à lire avant de décider
+.kb-hint {
+  display: flex;
+  gap: .625rem;
+  padding: .75rem;
+  border-radius: 8px;
+  background: var(--kb-tint);
+}
+
+// Automatismes en pause : voulu, donc sans la couleur d'une alerte. Le bouton passe dessous sur un téléphone.
+.kb-pauses { display: grid; gap: .75rem; &:empty { display: none; } kiwibi-device-automations > & { margin-bottom: 1rem; } }
+.kb-alert.kb-pause {
+  flex-wrap: wrap;
+  background: var(--kb-warn-tint);
+  box-shadow: 0 0 0 1px var(--kb-warn), var(--kb-raised);
+
+  > .bi { color: var(--kb-warn); }
+
+  .kb-shrink { flex-basis: 12rem; }
+}
+
+// L'accueil. « Tout va bien », ou ce qui est à regarder.
+.kb-state-card {
+  border-left: 5px solid var(--kb-online);
+
+  .kb-state-head { display: flex; align-items: center; gap: .875rem; padding: 1rem; }
+  .kb-state-head > .bi { color: var(--kb-online); font-size: 1.75rem; line-height: 1; }
+  &.watch { border-left-color: var(--kb-warn); }
+  // Ce qui est passé, ou seulement inhabituel, ne demande rien : ni couleur, ni bord.
+  &.away, &.unusual { border-left: 1px solid var(--kb-border); }
+  &.away li { flex-wrap: nowrap; justify-content: flex-start; }
+  &.away li > .bi, &.unusual li > .bi { color: var(--kb-muted); font-size: 1.25rem; }
+  &.watch .kb-state-head > .bi { color: var(--kb-warn); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .75rem 1rem;
+    border-top: 1px solid var(--kb-border);
+  }
+  li > .kb-shrink { flex: 1 1 14rem; }
+  > .btn-link { justify-self: start; margin: 0 .25rem .25rem; }
+}
+
+// Rien à dire : pas d'espace vide à la place de la carte.
+kiwibi-watch, kiwibi-unusual, kiwibi-absence, kiwibi-favorites { &:empty { display: none; } }
+
+// Une carte par pièce : son titre s'ouvre, ses lampes se commandent.
+// Les ambiances de l'accueil : deux par ligne sur téléphone, toute la tuile se touche.
+.kb-scenes {
+  display: grid;
+  gap: .75rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  @media (min-width: 576px) { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+}
+.kb-scene { min-width: 0; overflow: hidden; }
+.kb-scene-run {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: .625rem .25rem .625rem .75rem;
+  border: 0;
+  background: none;
+  color: var(--kb-text);
+  text-align: left;
+  line-height: 1.25;
+  &:hover { background: var(--kb-tint); }
+}
+.kb-scene-back {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .5rem .875rem;
+  border: 0;
+  border-top: 1px solid var(--kb-border);
+  background: none;
+  color: var(--kb-link);
+  font-size: .875rem;
+  text-align: left;
+  &:hover { background: var(--kb-tint); }
+}
+.kb-scene-new {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3.75rem;
+  padding: .625rem .875rem;
+  border: 1px dashed var(--kb-muted);
+  border-radius: 5px;
+  background: none;
+  color: var(--kb-link);
+  text-align: left;
+  &:hover { background: var(--kb-tint); }
+  // Seule : son explication prend la largeur.
+  &:only-child { grid-column: 1 / -1; }
+}
+// Les lignes d'une ambiance : à cocher, à régler, ou leur résultat.
+.kb-scene-lines {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kb-border);
+  border-radius: 5px;
+  list-style: none;
+
+  > li + li { border-top: 1px solid var(--kb-border); }
+  // Seulement la ligne elle-même : les réglages qui s'ouvrent dessous ont leurs propres champs.
+  > li > label, .line { display: flex; align-items: center; gap: .75rem; min-height: 3.75rem; padding: .625rem .75rem; }
+  > li > label { cursor: pointer; }
+  > li > label > .form-check-input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
+}
+.kb-scene-icons { display: flex; flex-wrap: wrap; gap: .375rem; }
+.kb-scene-error { color: var(--kb-alert); }
+.kb-scene-mark {
+  font-size: 1.25rem;
+  color: var(--kb-muted);
+  &.done, &.same { color: var(--kb-online); }
+  &.failed { color: var(--kb-alert); }
+}
+
+.kb-rooms {
+  display: grid;
+  gap: .75rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+.kb-room-head {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 3.25rem;
+  padding: .625rem 1rem;
+  color: var(--kb-text);
+  text-decoration: none;
+
+  &:hover { background: var(--kb-tint); }
+  > .bi:first-child { color: var(--kb-link); font-size: 1.25rem; }
+  strong { display: block; font-size: 1.0625rem; }
+  > .bi:last-child { color: var(--kb-muted); }
+}
+.kb-room-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .75rem;
+  color: var(--kb-muted);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  b { font-weight: 600; color: var(--kb-text); }
+  .bi { margin-right: .1875rem; }
+}
+.kb-room-thing {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .5rem 1rem;
+  border-top: 1px solid var(--kb-border);
+
+  &.off .kb-bulb { opacity: .55; }
+  .kb-lamp-lost { margin-left: .375rem; }
+  .form-switch .form-check-input { float: none; margin: 0; }
+}
+.kb-room-off {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+  border: 0;
+  border-top: 1px solid var(--kb-border);
+  background: none;
+  color: var(--kb-link);
+  text-align: left;
+
+  &:hover:not(:disabled) { background: var(--kb-tint); }
+  &:disabled { color: var(--kb-muted); }
+}
+.kb-room-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  padding: .5rem 1rem;
+  border-top: 1px solid var(--kb-border);
+  color: var(--kb-muted);
+  font-size: .875rem;
+}
+.kb-arrange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin-bottom: .75rem;
+  padding: .625rem 1rem;
+  border-radius: var(--bs-border-radius);
+  background: var(--kb-tint);
+
+  > .bi { color: var(--kb-link); font-size: 1.25rem; }
+  > span { flex: 1 1 14rem; }
+}
+.kb-fold {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: .75rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--kb-text);
+  text-align: left;
+
+  > .bi { color: var(--kb-muted); font-size: 1.25rem; }
+}

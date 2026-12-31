@@ -1,0 +1,436 @@
+// La page : barre du haut, menu avec le profil, bandeau de titre. Sur mobile, le menu passe dans un volet.
+$sidebar: 15rem;
+$mini: 4.5rem;
+
+.kb-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  height: 3.875rem;
+  padding: 0 1.25rem;
+  background: var(--kb-bar);
+  color: var(--kb-on-bar);
+  box-shadow: 0 2px 6px var(--kb-shadow);
+
+  // Le logo s'inverse sur la barre.
+  --kb-logo: var(--kb-on-bar);
+  --kb-logo-cut: var(--kb-bar);
+  --kb-signal: var(--kb-bar-signal);
+
+  .btn { color: inherit; box-shadow: none; font-size: 1.25rem; padding: .25rem .5rem; }
+}
+
+
+.kb-body { display: grid; min-height: calc(100dvh - 3.875rem); }
+
+.kb-sidebar { display: none; background: var(--kb-surface); border-right: 1px solid var(--kb-border); }
+
+@media (min-width: 992px) {
+  .kb-body { grid-template-columns: $sidebar minmax(0, 1fr); transition: grid-template-columns .2s ease; }
+  .kb-body.mini { grid-template-columns: $mini minmax(0, 1fr); }
+  .kb-sidebar { display: block; }
+}
+
+.kb-profile {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .875rem 1.25rem;
+  border-bottom: 1px solid var(--kb-border);
+
+  .kb-face { width: 2.5rem; height: 2.5rem; border-width: 2px; font-size: .9375rem; box-shadow: none; }
+}
+
+.kb-face {
+  display: grid;
+  place-items: center;
+  width: 4.875rem;
+  height: 4.875rem;
+  border-radius: 50%;
+  border: 3px solid var(--kb-surface);
+  background: var(--kb-bar);
+  color: var(--kb-on-bar);
+  box-shadow: var(--kb-raised);
+  font: 600 1.75rem var(--kb-display);
+  overflow: hidden;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.kb-menu {
+  padding: .5rem 0;
+
+  a, button { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .625rem 1.25rem; color: var(--kb-text); text-decoration: none; }
+  // « Gérer », qui montre ou range les pages d'en dessous.
+  button { margin-top: .5rem; border: 0; border-top: 1px solid var(--kb-border); background: none; text-align: left; }
+  a:hover, button:hover { background: var(--kb-tint); }
+  a.active { color: var(--kb-link); font-weight: 600; background: var(--kb-inset); box-shadow: inset 3px 0 0 var(--kb-link); }
+  .sub { padding-left: 2rem; }
+  .label { display: flex; flex: 1; gap: .75rem; white-space: nowrap; overflow: hidden; }
+  .count { margin-left: auto; color: var(--kb-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .count.on { color: var(--kb-alert); font-weight: 700; }
+}
+
+.kb-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem 1.25rem;
+  padding: 1.125rem 1.5rem;
+  background: var(--kb-inset);
+  border-bottom: 1px solid var(--kb-border);
+
+  h1 { margin: 0; }
+  .breadcrumb { margin: 0; }
+
+  // Une page ouverte depuis une autre : le retour est écrit à gauche, au-dessus du titre, à toutes les largeurs.
+  .kb-crumb-back {
+    order: -1;
+    flex-basis: 100%;
+    .breadcrumb-item:not(:nth-child(2)) { display: none; }
+    .breadcrumb-item { padding-left: 0; }
+    .breadcrumb-item + .breadcrumb-item::before { content: '\2039'; padding-right: .375rem; }
+  }
+  @media (max-width: 575.98px) { nav:not(.kb-crumb-back) { display: none; } }
+}
+
+// La barre du haut reste en place : ce que l'on fait défiler jusqu'à soi ne doit pas passer dessous.
+html { scroll-padding-top: 4.75rem; }
+
+// Comme une application : rien ne dépasse sur les côtés, et la page ne se zoome pas en pinçant (Safari ignore la
+// consigne de la balise « viewport », pas celle-ci). Le zoom d'accessibilité du téléphone reste disponible.
+html, body { overflow-x: clip; overscroll-behavior-x: none; }
+html { touch-action: pan-x pan-y; }
+
+@media (max-width: 575.98px) {
+  // La barre tient sur un petit écran : ses boutons se serrent au lieu de pousser la page.
+  .kb-bar { gap: .25rem; padding: 0 .75rem; }
+}
+@media (max-width: 429.98px) {
+  // Sur un téléphone, le mot « kiwibi » rapetisse et les boutons se serrent encore : sans cela, la photo de profil
+  // sortait de l'écran (iPhone, 390 px).
+  .kb-bar { gap: .125rem; padding: 0 .5rem; }
+  .kb-bar .btn { padding-inline: .375rem; }
+  .kb-home { gap: .375rem; }
+  .kb-home kiwibi-wordmark svg { height: 1.375rem; }
+}
+@media (max-width: 374.98px) {
+  // Le plus petit écran : le logo seul.
+  .kb-home kiwibi-wordmark { display: none; }
+}
+.justify-self-start { justify-self: start; }
+.kb-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.125rem; padding: 1.25rem 1.5rem; }
+
+@media (max-width: 575.98px) {
+  .kb-band, .kb-content { padding-inline: .875rem; }
+}
+
+// Sur mobile, le menu glisse par-dessus la page.
+@media (max-width: 991.98px) {
+  .kb-sidebar.open {
+    display: block;
+    position: fixed;
+    inset: 3.875rem auto 0 0;
+    z-index: 1015;
+    width: min(17rem, 85vw);
+    overflow-y: auto;
+  }
+}
+.kb-veil { position: fixed; inset: 3.875rem 0 0; z-index: 1010; background: var(--kb-shadow); }
+
+.kb-page { min-width: 0; }
+.kb-home { display: flex; align-items: center; gap: .625rem; color: inherit; &:hover { text-decoration: none; } }
+
+// Pages d'entrée : connexion, inscription, invitation.
+.kb-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem);
+  place-content: center;
+  min-height: 100dvh;
+  padding: 1.5rem .875rem;
+
+  .card { overflow: hidden; }
+  .card-body { padding: 1.5rem; }
+}
+.kb-entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  padding: 1.25rem;
+  background: var(--kb-bar);
+  color: var(--kb-on-bar);
+  --kb-logo: var(--kb-on-bar);
+  --kb-logo-cut: var(--kb-bar);
+  --kb-signal: var(--kb-bar-signal);
+}
+
+.kb-filters { display: grid; gap: 1rem; align-items: end; }
+@media (min-width: 768px) {
+  .kb-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .kb-filters.four { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (min-width: 1200px) { .kb-filters.four { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; } }
+
+.kb-who { display: grid; min-width: 0; line-height: 1.3; }
+
+// Menu réduit à ses icônes : le nom apparaît à côté, au survol ou au clavier.
+@media (min-width: 992px) {
+  .mini .kb-profile { justify-content: center; padding: .875rem 0; }
+  .mini .kb-who { display: none; }
+
+  .mini .kb-menu {
+    a, button { position: relative; justify-content: center; padding: .875rem 0; font-size: 1.375rem; }
+
+    .label {
+      position: absolute;
+      left: 100%;
+      top: 0;
+      z-index: 1014;
+      align-items: center;
+      height: 100%;
+      padding: 0 1.25rem;
+      font-size: .9375rem;
+      background: var(--kb-surface);
+      box-shadow: var(--kb-card-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .15s;
+    }
+    a:hover .label, a:focus-visible .label, button:hover .label, button:focus-visible .label { opacity: 1; }
+  }
+}
+
+// Volet des événements, qui glisse depuis la droite.
+.kb-drawer {
+  position: fixed;
+  inset: 3.875rem 0 0 auto;
+  z-index: 1016;
+  width: min(24rem, 100%);
+  overflow-y: auto;
+  background: var(--kb-surface);
+  border-left: 1px solid var(--kb-border);
+  box-shadow: var(--kb-card-shadow);
+  transform: translateX(100%);
+  visibility: hidden;
+  // Visible jusqu'à la fin du glissement, puis hors d'atteinte du clavier.
+  transition: transform .3s ease, visibility 0s .3s;
+
+  &.open { transform: none; visibility: visible; transition: transform .3s ease; }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.125rem;
+    background: var(--kb-tint);
+    border-bottom: 1px solid var(--kb-border);
+    > .bi { font-size: 1.25rem; }
+  }
+}
+
+// Volet de l'assistant : la conversation défile, la question reste en bas.
+.kb-assistant {
+  width: min(28rem, 100%);
+  overflow: hidden;
+
+  section { display: flex; flex-direction: column; height: 100%; }
+  header { gap: .5rem; }
+  form {
+    padding: .75rem 1.125rem calc(.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--kb-border);
+    textarea { resize: none; }
+  }
+}
+// Un champ, son micro et son bouton ; ce que dit la dictée passe dessous.
+.kb-ask {
+  display: flex; flex-wrap: wrap; align-items: end; gap: .5rem;
+  > .form-control { flex: 1 1 0; width: auto; min-width: 0; }
+}
+// Sous le champ de l'administration : les noms ne doivent pas partir chez le service d'IA.
+.kb-ask-hint { order: 2; width: 100%; margin: 0; }
+.kb-dictate {
+  display: contents;
+  p { order: 1; width: 100%; &:empty { display: none; } }
+}
+.kb-talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.125rem; }
+.kb-question {
+  width: fit-content; max-width: 85%; margin: 0 0 .75rem auto; padding: .5rem .875rem; border-radius: 1rem 1rem .25rem 1rem;
+  background: var(--kb-tint); overflow-wrap: anywhere; white-space: pre-line;
+}
+.kb-answer { margin-bottom: 1.5rem; }
+.kb-answer-text { margin-bottom: .5rem; overflow-wrap: anywhere; white-space: pre-line; }
+.kb-proposal {
+  display: block; margin-bottom: .75rem; padding: .875rem 1rem; border: 1px solid var(--kb-border); border-left: 3px solid var(--kb-link);
+  border-radius: 5px; overflow-wrap: anywhere;
+}
+.kb-sources {
+  display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0 0 .5rem; padding: 0; list-style: none;
+  .bi { margin-right: .375rem; }
+}
+.kb-conversation {
+  display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid var(--kb-border);
+  > .btn:first-child {
+    flex: 1; min-width: 0; padding-inline: 0; border: 0; background: none; box-shadow: none; text-align: left;
+    strong { font-weight: 500; }
+    span { display: block; font-weight: 400; }
+    &:hover strong { color: var(--kb-link); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-drawer, .kb-drawer.open, .kb-body, .mini .kb-menu .label { transition: none; }
+}
+
+.kb-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+
+// Les mesures, et à côté les commandes.
+.kb-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; align-items: start; }
+@media (min-width: 1200px) {
+  .kb-columns { grid-template-columns: minmax(0, 1fr) var(--kb-side, 21rem); }
+  // Une longue colonne de commandes : l'historique remonte sous les mesures.
+  .kb-side { grid-row: span 2; }
+  .kb-columns:has(> .kb-side) { grid-template-rows: auto 1fr; }
+  .wide-side { --kb-side: 25rem; }
+}
+
+// Page d'un appareil : une carte par fonction, autant de front que la largeur le permet.
+.kb-functions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.125rem; align-items: start; }
+// Cartes empilées sans vide (shared/stack.ts) : l'écart du dessous est compté dans la hauteur de chaque carte.
+.kb-stack { grid-auto-flow: dense; grid-auto-rows: 1px; row-gap: 0; }
+
+.kb-profile {
+  a { color: inherit; text-decoration: none; &:hover strong { color: var(--kb-link); } }
+  button { padding: 0; border: 0; border-radius: 50%; background: none; &:hover .kb-face { border-color: var(--kb-link); } }
+}
+
+// Page du compte : des formulaires côte à côte, puis la liste des navigateurs sur toute la largeur.
+.kb-account {
+  dt { font-weight: 500; }
+  dd { color: var(--kb-muted); }
+  @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1400px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wide { grid-column: 1 / -1; }
+}
+
+// Chiffres du tableau de bord
+// Une ligne compacte : un zéro reste discret, ce qui demande de l'attention prend une couleur.
+.kb-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: .75rem;
+  // Sur téléphone, toutes les tuiles sur une ligne.
+  @media (max-width: 575.98px) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .375rem; }
+}
+.kb-stat {
+  display: grid;
+  grid-template: 'icon value' auto 'icon name' auto / auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: .75rem;
+  padding: .75rem 1rem;
+  border-radius: var(--bs-border-radius);
+  background: var(--kb-surface);
+  box-shadow: var(--kb-raised);
+  color: var(--kb-text);
+  text-decoration: none;
+
+  &:hover { background: var(--kb-tint); text-decoration: none; }
+  > .bi { grid-area: icon; color: var(--kb-muted); font-size: 1.5rem; line-height: 1; }
+  strong { grid-area: value; font: 600 1.5rem/1.1 var(--kb-display); font-variant-numeric: tabular-nums; }
+  > span { grid-area: name; color: var(--kb-muted); font-size: .8125rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  &.zero strong { color: var(--kb-muted); font-weight: 500; }
+  &.warn { background: var(--kb-warn-tint); box-shadow: inset 0 0 0 1px var(--kb-warn); }
+  &.warn > .bi, &.warn strong { color: var(--kb-warn); }
+  &.bad { background: var(--kb-alert-tint); box-shadow: inset 0 0 0 1px var(--kb-alert); }
+  &.bad > .bi, &.bad strong { color: var(--kb-alert); }
+
+  // Sur téléphone, de petites tuiles en colonne : icône, chiffre, nom.
+  @media (max-width: 575.98px) {
+    grid-template: 'icon' auto 'value' auto 'name' auto / minmax(0, 1fr);
+    justify-items: center;
+    row-gap: .125rem;
+    padding: .5rem .125rem;
+    > .bi { font-size: 1.0625rem; }
+    strong { font-size: 1.25rem; }
+    > span { font-size: .6875rem; }
+    .kb-stat-detail { display: none; }
+  }
+}
+
+// Barre du haut : la cloche des événements et son compteur, le rond du profil et son menu.
+.kb-bell { position: relative; }
+.kb-bell-count {
+  position: absolute;
+  top: 0;
+  right: -.125rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 .25rem;
+  border-radius: .5625rem;
+  background: var(--kb-badge);
+  color: var(--kb-on-badge);
+  font-size: .6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--kb-bar);
+}
+.kb-me {
+  > .btn { padding: .25rem; }
+  // Clair sur la barre, dans les deux modes : le rond se voit même sans photo.
+  > .btn .kb-face { width: 2.125rem; height: 2.125rem; border: 0; background: var(--kb-on-bar); color: var(--kb-bar); font-size: .8125rem; box-shadow: none; }
+}
+.kb-me-menu {
+  width: 16rem;
+  .dropdown-item { display: flex; align-items: center; gap: .625rem; }
+}
+.kb-flag {
+  display: inline-flex;
+  svg { border-radius: 2px; box-shadow: 0 0 0 1px var(--kb-border); }
+  .white { fill: var(--kb-flag-white); }
+  .fr-blue { fill: var(--kb-flag-fr-blue); }
+  .fr-red { fill: var(--kb-flag-fr-red); }
+  .us-blue { fill: var(--kb-flag-us-blue); }
+  .us-red { fill: var(--kb-flag-us-red); }
+}
+// Le menu s'ouvre sous le drapeau, et non au bord de la barre.
+.kb-language {
+  position: relative;
+  .dropdown-item { display: flex; align-items: center; gap: .625rem; min-width: 10rem; }
+}
+// Sur les pages d'entrée : en haut à droite de la carte.
+.kb-entry-top { position: relative; }
+.kb-entry-top kiwibi-language-picker { position: absolute; top: .5rem; right: .5rem; }
+.kb-entry-top .kb-language > .btn { color: var(--kb-on-bar); }
+.kb-me-who { display: grid; padding: .5rem 1rem .75rem; border-bottom: 1px solid var(--kb-border); margin-bottom: .25rem; }
+.kb-me-theme {
+  display: flex;
+  margin: .375rem 1rem;
+  border: 1px solid var(--kb-border);
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+
+  button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .125rem;
+    padding: .375rem 0;
+    border: 0;
+    background: var(--kb-surface);
+    color: var(--kb-text);
+    font-size: .8125rem;
+  }
+  button + button { border-left: 1px solid var(--kb-border); }
+  button:hover { background: var(--kb-tint); }
+  button.active { background: var(--kb-tint); color: var(--kb-link); font-weight: 600; }
+}

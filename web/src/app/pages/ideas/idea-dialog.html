@@ -1,0 +1,119 @@
+<kiwibi-dialog
+  [heading]="'Trouver une idée' | translate" [label]="(step() === 3 ? activate : following) | translate" [error]="error()" [busy]="busy() || !clear() || !!same()"
+  [bare]="step() === 1" [back]="true" (previous)="go(step() - 1)" (save)="forward()" (cancel)="close()"
+>
+  <ol class="kb-stages">
+    @for (name of steps; track name; let i = $index) {
+      <li [class.done]="i + 1 < step()" [attr.aria-current]="i + 1 === step() ? 'step' : null">{{ i + 1 }}. {{ name | translate }}</li>
+    }
+  </ol>
+  @if (automations.error() || ruleList.error()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "Vos appareils n'ont pas pu être lus." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="retry()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  } @else if (!ready()) {
+    <p class="text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+  } @else if (step() === 1) {
+    <h3 #title class="visually-hidden" tabindex="-1">{{ steps[0] | translate }}</h3>
+    <kiwibi-idea-list
+      [assistant]="assistant" [world]="world()" [device]="device" [commands]="commands()"
+      (pick)="choose($event)" (ask)="leave({ to: 'kiwa', question: $event })" (plan)="plan()" (compose)="leave({ to: 'compose' })"
+    />
+  } @else {
+    <h3 #title class="h5" tabindex="-1">{{ recipe().name | translate }}</h3>
+    <div class="kb-recipe">
+    @if (step() === 2) {
+      @if (recipe().watch) {
+        <div>
+          <kiwibi-pick [label]="question()" [choices]="subjects()" [(value)]="subjectKey" />
+        </div>
+      }
+      @if (recipe().fast) {
+        <div>
+          <div class="form-label" id="recipe-way">{{ 'Me prévenir quand' | translate }}</div>
+          <div class="btn-group w-100" role="group" aria-labelledby="recipe-way">
+            <button type="button" class="btn btn-plain" [class.active]="!fast()" [attr.aria-pressed]="!fast()" (click)="fast.set(false)">{{ 'Il fait trop chaud' | translate }}</button>
+            <button type="button" class="btn btn-plain" [class.active]="fast()" [attr.aria-pressed]="fast()" (click)="fast.set(true)">{{ 'Ça se réchauffe vite' | translate }}</button>
+          </div>
+        </div>
+      }
+      @if (fast()) {
+        <div>
+          <label class="form-label" for="recipe-threshold">{{ 'De combien' | translate }}{{ unit() ? ' (' + unit() + ')' : '' }}</label>
+          <input id="recipe-threshold" name="threshold" type="number" step="any" min="0" class="form-control kb-short" [ngModel]="threshold()" (ngModelChange)="threshold.set($event)" />
+        </div>
+        @if (subject(); as one) {
+          <kiwibi-recent-change [device]="one.deviceId" [metric]="one.signal!" [comparison]="recipe().comparison!" [minutes]="minutes()" [threshold]="threshold()" />
+        }
+      } @else if (recipe().comparison; as side) {
+        <div>
+          <label class="form-label" for="recipe-threshold">{{ side === 'below' ? ('Me prévenir au-dessous de' | translate) : ('Me prévenir au-dessus de' | translate) }}{{ unit() ? ' (' + unit() + ')' : '' }}</label>
+          <input id="recipe-threshold" name="threshold" type="number" step="any" class="form-control kb-short" [ngModel]="threshold()" (ngModelChange)="threshold.set($event)" />
+        </div>
+        @if (subject(); as one) {
+          <kiwibi-recent-values [device]="one.deviceId" [metric]="one.signal!" />
+        }
+      }
+      @if (recipe().makes === 'rule') {
+        <div>
+          <kiwibi-pick [label]="fast() ? ('En combien de temps' | translate) : ('Pendant plus de' | translate)" [choices]="delays()" [value]="minutes()" (valueChange)="minutes.set($event!)" />
+        </div>
+      }
+      @if (recipe().room) {
+        <kiwibi-room-fields aim="room" [choosable]="false" [turnable]="false" [lights]="lights()!" [(room)]="room" [data]="quiet" />
+      }
+      @if (recipe().lamp) {
+        <div>
+          <kiwibi-pick [label]="'Quelle lampe ou prise ?' | translate" [choices]="lamps()" [(value)]="lampKey" />
+        </div>
+      }
+      @if (recipe().makes === 'scenario') {
+        <div>
+          <kiwibi-pick [label]="'L\'éteindre ensuite ?' | translate" [choices]="offs" [value]="off()" (valueChange)="off.set($event!)" />
+          @if (off()) { <div class="form-text">{{ 'Le compte repart de zéro si cela se reproduit.' | translate }}</div> }
+        </div>
+        @if (nightAsked()) {
+          <label class="form-check form-switch">
+            <input #dark type="checkbox" role="switch" class="form-check-input" [checked]="night()" (change)="night.set(dark.checked)" />
+            <span class="form-check-label">{{ 'Seulement quand il fait nuit' | translate }}</span>
+          </label>
+        }
+      }
+      @if (sunset()) {
+        <div>
+          <kiwibi-pick [label]="'Décalage' | translate" [choices]="offsets()" [value]="offset()" (valueChange)="offset.set($event!)" />
+        </div>
+      } @else if (recipe().makes === 'schedule') {
+        <div>
+          <span class="form-label d-block" aria-hidden="true">{{ 'Heure' | translate }}</span>
+          <kiwibi-time name="time" [label]="'Heure' | translate" [ngModel]="time()" (ngModelChange)="time.set($event)" />
+        </div>
+      }
+      @if (lit(); as place) {
+        <kiwibi-sun-note [place]="place" [time]="sunset() ? { event: 'set', offset: offset() } : null" [days]="everyDay" />
+      }
+      @if (same(); as text) {
+        <div class="kb-alert" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i>{{ text }}</div>
+      }
+    } @else {
+      <div class="kb-clear" role="status">
+        <strong>{{ 'En clair' | translate }}</strong>
+        <span class="d-block text-break kb-sentence">{{ clear() }}</span>
+        @if (audience(); as place) {
+          <span class="d-block">{{ 'Kiwibi prévient les personnes qui ont accès au lieu « {{place}} ».' | translate: { place: place } }}</span>
+        }
+      </div>
+      <div class="kb-sun">
+        <i class="bi bi-folder2-open" aria-hidden="true"></i>
+        <span>{{ 'Vous le retrouverez dans : {{where}}.' | translate: { where: homes[recipe().makes].name | translate } }}</span>
+      </div>
+      @if (recipe().careful) {
+        <p class="form-text m-0">{{ "Cette surveillance dépend d'Internet et de votre appareil. Activez aussi « Un appareil ne répond plus »." | translate }}</p>
+      }
+      @if (recipe().makes === 'rule') { <kiwibi-push-offer /> }
+    }
+    </div>
+  }
+</kiwibi-dialog>

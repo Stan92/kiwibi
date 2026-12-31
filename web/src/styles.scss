@@ -1,0 +1,9 @@
+// Pour changer les couleurs : styles/_colors.scss.
+@use 'styles/bootstrap';
+// Le calendrier de ngx-bootstrap ; ses couleurs sont reprises dans styles/_components.scss.
+@use 'ngx-bootstrap/datepicker/bs-datepicker';
+@use 'styles/theme';
+@use 'styles/components';
+@use 'styles/layout';
+@use 'styles/wall';
+@use 'styles/calendar';

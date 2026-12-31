@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Le bac à sable de Kiwibi (sandbox.kiwibi.com) : des espaces d'essai de 24 heures, avec quatre cartes virtuelles. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>kiwibi-sandbox</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kiwibi.Application\Kiwibi.Application.csproj" />
+    <!-- Le moteur des cartes virtuelles et leurs profils. -->
+    <ProjectReference Include="..\..\tools\Kiwibi.Demo\Kiwibi.Demo.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Kiwibi.Application" />
+    <Using Include="Kiwibi.Application.Web" />
+    <InternalsVisibleTo Include="Kiwibi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Les textes montrés aux personnes : T("…"), traduits au départ (Kiwibi.Core/Languages). -->
+    <Using Include="Kiwibi.Core.Languages" />
+    <Using Include="Kiwibi.Core.Languages.Text" Static="true" />
+  </ItemGroup>
+
+</Project>

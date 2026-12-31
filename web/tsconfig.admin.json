@@ -1,0 +1,10 @@
+/* L'administration : une seconde application, qui reprend les morceaux communs de Kiwibi par « @kiwibi/… ». */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "paths": { "@kiwibi/*": ["./src/app/*"] }
+  },
+  "include": ["admin/src/**/*.ts"],
+  "exclude": ["admin/src/**/*.spec.ts"]
+}

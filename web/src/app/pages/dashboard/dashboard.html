@@ -1,0 +1,68 @@
+<kiwibi-band [heading]="'Accueil' | translate" />
+<div class="kb-content">
+  @if (failed()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ 'L\'accueil n\'a pas pu être lu en entier.' | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+
+  @if (!park.places()) {
+    <p class="text-secondary mb-0">
+      @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }
+    </p>
+  } @else {
+    <kiwibi-pause-band />
+    <!-- Une seule carte, hors des branches : elle survit au premier appareil créé pendant que sa fenêtre est ouverte. -->
+    @if (firstSteps(); as steps) { <kiwibi-first-steps [steps]="steps" (changed)="reload()" /> }
+    @if (!park.deviceCount() && !session.canManage()) {
+      <section class="card" [attr.aria-label]="'Pour commencer' | translate">
+        <div class="card-body">
+          <h2 class="h3">{{ 'Bienvenue' | translate }}</h2>
+          @if (park.places()!.length) {
+            <p class="mb-0">{{ 'Aucun appareil dans vos lieux pour l\'instant.' | translate }}</p>
+          } @else {
+            <p class="mb-0">{{ 'Aucun lieu ne vous est affecté pour l\'instant.' | translate }}</p>
+          }
+        </div>
+      </section>
+    } @else if (!park.deviceCount() && !firstSteps()) {
+      <p class="text-secondary mb-0">
+        @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }
+      </p>
+    } @else if (park.deviceCount()) {
+      @if (home(); as now) {
+        <!-- Une lecture en panne ne permet pas de dire que tout va bien. -->
+        @if (!failed() || now.watch.alerts.length) { <kiwibi-watch [home]="now" (changed)="reload()" /> }
+        <kiwibi-unusual [unusual]="now.unusual" (changed)="reload()" />
+        <kiwibi-absence />
+        <kiwibi-scenes />
+        <kiwibi-favorites />
+        <kiwibi-room-cards [cards]="now.rooms" />
+        <section class="card" aria-labelledby="today-title">
+          <button type="button" class="kb-fold" [attr.aria-expanded]="unfolded()" aria-controls="today" (click)="unfolded.set(!unfolded())">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span class="kb-shrink flex-grow-1">
+              <strong class="d-block" id="today-title">{{ 'Ce qui s\'est passé aujourd\'hui' | translate }}</strong>
+              <span class="small text-secondary text-break">{{ last() }}</span>
+            </span>
+            <i class="bi" [class.bi-chevron-down]="!unfolded()" [class.bi-chevron-up]="unfolded()" aria-hidden="true"></i>
+          </button>
+          @if (unfolded()) {
+            <div id="today">
+              @if (events()?.items?.length) { <kiwibi-events [events]="events()!.items" [named]="true" /> }
+              <p class="card-body mb-0">
+                <a routerLink="/problems">{{ now.problems > 1 ? ('{{count}} problèmes en 24 heures' | translate: { count: now.problems }) : now.problems ? ('1 problème en 24 heures' | translate) : ('Aucun problème en 24 heures' | translate) }}</a>
+              </p>
+            </div>
+          }
+        </section>
+      } @else {
+        <p class="text-secondary mb-0">
+          @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }
+        </p>
+      }
+    }
+  }
+</div>

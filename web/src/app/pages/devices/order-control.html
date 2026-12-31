@@ -1,0 +1,70 @@
+@let o = shown();
+@if (locked()) {
+  <div class="kb-setting"><span>{{ o.name }}</span><strong>{{ text() }}</strong></div>
+} @else if (!o.parameters.length) {
+  <button type="button" class="btn btn-plain" [disabled]="disabled()" (click)="submit()">{{ o.name }}</button>
+} @else if (immediate(); as p) {
+  @if (p.kind === 'switch') {
+    <div class="form-check form-switch kb-setting">
+      <label class="form-check-label" [for]="o.code">{{ o.name }}</label>
+      <input
+        #toggle type="checkbox" role="switch" class="form-check-input" [id]="o.code" [disabled]="disabled()"
+        [checked]="draft()[p.code] === 'on'" (change)="apply(p, toggle.checked ? 'on' : 'off')"
+      />
+    </div>
+  } @else if (p.kind === 'number') {
+    <div>
+      <div class="kb-setting">
+        <label [for]="o.code">{{ o.name }}</label><strong>{{ valueText(p, draft()[p.code]) }}</strong>
+      </div>
+      <input
+        #slider type="range" class="form-range" [id]="o.code" [min]="p.min" [max]="p.max" [disabled]="disabled()"
+        [value]="draft()[p.code]" (input)="set(p, slider.value)" (change)="apply(p, slider.value)"
+      />
+    </div>
+  } @else if (p.choices.length <= 3) {
+    <div>
+      <div class="form-label" [id]="o.code">{{ o.name }}</div>
+      <div class="btn-group w-100" role="group" [attr.aria-labelledby]="o.code">
+        @for (choice of p.choices; track choice.code) {
+          <button
+            type="button" class="btn btn-plain" [class.active]="draft()[p.code] === choice.code" [disabled]="disabled()"
+            [attr.aria-pressed]="draft()[p.code] === choice.code" (click)="apply(p, choice.code)"
+          >{{ choice.name }}</button>
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="kb-setting">
+      <label [for]="o.code">{{ o.name }}</label>
+      <select #list class="form-select" [id]="o.code" [disabled]="disabled()" (change)="apply(p, list.value)">
+        @for (choice of p.choices; track choice.code) {
+          <option [value]="choice.code" [selected]="draft()[p.code] === choice.code">{{ choice.name }}</option>
+        }
+        @if (unlisted(p)) {
+          <option [value]="draft()[p.code]" selected>{{ draft()[p.code] }}</option>
+        }
+      </select>
+    </div>
+  }
+} @else if (bare()) {
+  <ng-container [ngTemplateOutlet]="fields" />
+} @else {
+  <details [open]="!setting() && !draws()">
+    <summary>
+      {{ o.name }}
+      @if (setting()) {
+        <span class="small text-secondary">{{ text() }}</span>
+      }
+    </summary>
+    <ng-container [ngTemplateOutlet]="fields" />
+  </details>
+}
+<ng-template #fields>
+  <form (submit)="$event.preventDefault(); submit()">
+    <kiwibi-order-fields [prefix]="o.code" [order]="o" [device]="device()" [(values)]="draft" />
+    <div>
+      <button type="submit" class="btn btn-primary" [disabled]="disabled() || blank()">@if (setting()) { {{ 'Enregistrer' | translate }} } @else { {{ 'Envoyer' | translate }} }</button>
+    </div>
+  </form>
+</ng-template>

@@ -1,0 +1,11 @@
+<!-- Représente le front Angular dans la solution .NET, à côté des projets C#. -->
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+  <PropertyGroup>
+    <StartupCommand>npm start</StartupCommand>
+    <JavaScriptTestFramework>Vitest</JavaScriptTestFramework>
+    <!-- Compiler la solution ne compile pas Angular : « npm start » s'en charge pendant le
+         développement, et « dotnet publish » de la passerelle pour la version finale. -->
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist\kiwibi-web\browser</BuildOutputFolder>
+  </PropertyGroup>
+</Project>

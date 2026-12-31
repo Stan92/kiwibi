@@ -1,0 +1,58 @@
+@if (failed()) {
+  <div class="kb-alert" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <span class="flex-grow-1">{{ "La liste n'a pas pu être lue." | translate }}</span>
+    <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+  </div>
+}
+@if (loaded()) {
+  <section class="card" [attr.aria-label]="'Ranger mes appareils' | translate">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0">{{ 'Pièce de chaque appareil' | translate }}</h2>
+    </div>
+    @if (rows().length) {
+      <div class="card-body">
+        <p class="mb-1">{{ "Dans quelle pièce est chaque appareil ? Votre choix est gardé tout de suite." | translate }}</p>
+        <p class="small text-secondary mb-0" role="status">
+          @if (left() === 0) {
+            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{{ 'Tout est rangé.' | translate }}
+          } @else {
+            {{ 'Encore {{count}} sans affectation.' | translate: { count: left() } }}
+          }
+        </p>
+        @if (session.isSuper()) {
+          <a class="small" routerLink="/rooms">{{ 'Créer, renommer ou supprimer des pièces' | translate }}</a>
+        } @else if (!rooms.all()?.length) {
+          <p class="small text-secondary mb-0">{{ "Il n'y a pas encore de pièce : le super administrateur du compte les crée." | translate }}</p>
+        }
+      </div>
+      <ul class="kb-rows kb-tidy">
+        @for (row of rows(); track row.key) {
+          <li [class.sub]="row.thing.element">
+            <span class="kb-kind" [class]="row.thing.kind.color"><i class="bi" [class]="row.thing.kind.icon" aria-hidden="true"></i></span>
+            <div class="what">
+              <strong class="text-break">{{ row.thing.name }}</strong>
+              @if (row.detail) {
+                <div class="small text-secondary">{{ row.detail }}</div>
+              }
+              @if (row.objects) {
+                <kiwibi-fold [device]="row.thing.deviceId" [name]="row.thing.name" [count]="row.objects" [left]="row.left" />
+              }
+            </div>
+            <button
+              type="button" class="btn btn-plain btn-sm kb-room-pick" [id]="'room-' + row.key" [class.active]="row.placed" [class.kb-none]="!row.placed" aria-haspopup="dialog"
+              [attr.aria-label]="'Pièce de {{name}} : {{room}}' | translate: { name: row.thing.name, room: row.now }" (click)="pick(row)"
+            ><i class="bi me-1" [class]="row.icon" aria-hidden="true"></i>{{ row.now }}</button>
+          </li>
+        }
+      </ul>
+      <kiwibi-pager
+        [label]="'appareils' | translate" [current]="pages.page()" [total]="pages.total()" [size]="pages.size" (choose)="pages.choose($event)"
+      />
+    } @else {
+      <p class="card-body text-secondary mb-0">{{ "Aucun appareil pour l'instant." | translate }}</p>
+    }
+  </section>
+} @else if (!failed()) {
+  <p class="text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+}

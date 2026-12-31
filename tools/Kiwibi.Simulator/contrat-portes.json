@@ -1,0 +1,24 @@
+{
+  "contract": 1,
+  "model": "door_gateway",
+  "name": "Les portes",
+  "category": "gateway",
+  "measures": [],
+  "events": [{ "code": "door_opened", "name": "Porte ouverte", "confidential": true }],
+  "orders": [],
+  "elements": [{
+    "kind": "door", "name": "Porte", "group": "Portes", "category": "contact",
+    "states": [
+      { "code": "contact", "name": "Contact", "kind": "choice",
+        "choices": [{ "code": "open", "name": "Ouverte" }, { "code": "closed", "name": "Fermée" }] },
+      { "code": "battery", "name": "Pile", "kind": "number", "unit": "%" },
+      { "code": "battery_low", "name": "Pile à remplacer", "kind": "switch", "alert": true }
+    ],
+    "orders": [
+      { "code": "mode", "name": "Sensibilité",
+        "parameters": [{ "code": "value", "kind": "choice", "choices": [{ "code": "low", "name": "Basse" }, { "code": "high", "name": "Haute" }] }] },
+      { "code": "name", "name": "Nom", "parameters": [{ "code": "value", "kind": "text", "max": 40, "required": false, "confidential": true }] }
+    ]
+  }],
+  "texts": { "en": { "kind:door": "Door", "state:door.battery": "Battery", "state:door.contact:open": "Open", "state:door.nope": "x" } }
+}

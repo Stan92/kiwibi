@@ -1,0 +1,27 @@
+{
+  "contract": 1,
+  "model": "desk_lamp",
+  "name": "Lampe de bureau",
+  "maker": "Atelier",
+  "category": "light",
+  "measures": [{ "code": "glow", "name": "Éclat", "unit": "lm", "decimals": 0,
+                 "about": "Lumière émise par la lampe, mesurée par son capteur." }],
+  "events": [{ "code": "knocked", "name": "Lampe renversée", "alert": true, "confidential": true }],
+  "orders": [
+    { "code": "glow_level", "name": "Intensité", "group": "Lumière", "resend": true,
+      "parameters": [{ "code": "value", "kind": "number", "min": 1, "max": 100, "unit": "%" }] },
+    { "code": "mood", "name": "Ambiance", "group": "Lumière",
+      "parameters": [{ "code": "value", "kind": "choice",
+                       "choices": [{ "code": "warm", "name": "Chaude" }, { "code": "cold", "name": "Froide" }] }] },
+    { "code": "blink", "name": "Clignoter", "group": "Lumière", "warning": "La lampe va clignoter.", "parameters": [],
+      "about": "Trois éclats brefs, pour retrouver la lampe." }
+  ],
+  "language": "fr",
+  "texts": {
+    "en": { "name": "Desk lamp", "signal:glow": "Glow", "about:signal:glow": "Light given out by the lamp, measured by its sensor.",
+            "signal:knocked": "Lamp knocked over", "group:Lumière": "Light", "order:glow_level": "Brightness",
+            "parameter:glow_level:value": "Brightness", "order:mood": "Mood", "parameter:mood:value": "Mood",
+            "choice:mood:value:warm": "Warm", "choice:mood:value:cold": "Cold", "order:blink": "Blink",
+            "warning:blink": "The lamp will blink.", "about:order:blink": "Three short flashes, to find the lamp." }
+  }
+}

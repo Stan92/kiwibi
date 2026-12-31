@@ -1,0 +1,5 @@
+# Lus par Linux, dans un conteneur.
+docker/** text eol=lf
+*.sh text eol=lf
+deploy/** text eol=lf
+Dockerfile text eol=lf

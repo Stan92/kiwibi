@@ -1,0 +1,33 @@
+{
+  "name": "Démonstration",
+  "places": [
+    { "name": "Maison", "latitude": 45.7640, "longitude": 4.8357 },
+    { "name": "Bureau", "latitude": 45.7597, "longitude": 4.8422 }
+  ],
+  "cards": [
+    { "profile": "compagnon", "name": "Compagnon du salon", "place": "Maison" },
+    { "profile": "ronde", "name": "Montre", "place": "Maison" },
+    { "profile": "camera", "name": "Caméra de l'entrée", "place": "Maison" },
+    { "profile": "passerelle", "name": "Passerelle d'ampoules", "place": "Bureau" }
+  ],
+  "rules": [
+    { "name": "Un appareil de la maison ne répond plus", "place": "Maison", "kind": "offline", "minutes": 30 },
+    { "name": "Il fait trop chaud au salon", "card": "compagnon", "kind": "measure", "signal": "temperature", "comparison": "above", "threshold": 26 },
+    { "name": "Quelqu'un à l'entrée", "card": "camera", "kind": "event", "signal": "person" }
+  ],
+  "schedules": [
+    { "card": "compagnon", "type": "brightness", "data": { "value": "30" }, "days": "1234567", "time": "22:00" },
+    { "card": "compagnon", "type": "brightness", "data": { "value": "70" }, "days": "1234567", "sun": "rise", "sunOffset": 30 }
+  ],
+  "scenarios": [
+    {
+      "name": "Mouvement à l'entrée : prévenir au salon", "card": "camera", "kind": "event", "signal": "motion",
+      "steps": [ { "card": "compagnon", "type": "notify", "data": { "title": "Entrée", "text": "Mouvement devant la caméra" } }, { "message": "Mouvement à l'entrée à {heure}." } ]
+    }
+  ],
+  "favorites": [
+    { "card": "compagnon", "type": "brightness" },
+    { "card": "ronde", "type": "radio" },
+    { "card": "camera", "type": "take_photo" }
+  ]
+}

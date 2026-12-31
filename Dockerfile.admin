@@ -1,0 +1,22 @@
+# L'administration (admin.kiwibi.com) et son front, dans une image à part : la mettre à jour ne touche pas Kiwibi.
+FROM node:24-slim AS node
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+COPY --from=node /usr/local/ /usr/local/
+WORKDIR /kiwibi
+COPY web/package.json web/package-lock.json web/.npmrc web/
+RUN cd web && npm ci
+COPY . .
+RUN dotnet publish src/Kiwibi.Admin -c Release -o /published
+RUN cd web && npx ng build kiwibi-admin && cp -r dist/kiwibi-admin/browser /published/wwwroot
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /published .
+# Ses clés de chiffrement, jamais celles de Kiwibi : à garder sur un volume, sinon les sessions et liens en cours tombent.
+RUN mkdir /keys && chown $APP_UID /keys
+VOLUME /keys
+ENV Kiwibi__KeysDirectory=/keys
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Kiwibi.Admin.dll"]

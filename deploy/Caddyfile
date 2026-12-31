@@ -1,0 +1,66 @@
+# Le proxy en conteneur, pour un serveur réservé à Kiwibi (aucun nginx sur la machine) : service « proxy » de
+# compose.production.yaml, profil « proxy », éteint par défaut. Il fait ce que font nginx.conf, nginx-admin.conf et
+# nginx-sandbox.conf, et obtient puis renouvelle seul les certificats Let's Encrypt (volume « proxy-data »).
+# À copier dans /opt/kiwibi, à côté des fichiers compose. Les adresses viennent de .env (KIWIBI_PUBLIC_URL…), par le
+# service « proxy » : rien à changer ici.
+# Mosquitto n'est pas concerné : les cartes lui parlent directement, sur son port, avec son propre certificat.
+{
+	# Seulement HTTP/1.1 et HTTP/2, comme nginx : le port UDP 443 (HTTP/3) n'est pas ouvert.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Kiwibi.
+{$KIWIBI_PROXY_APP} {
+	request_body {
+		max_size 5MiB
+	}
+
+	# Les adresses internes (bac à sable, administration ; réseau des conteneurs) : jamais depuis Internet.
+	respond /internal/* 404
+
+	# La liaison en direct (WebSocket) passe aussi : Caddy suit seul le changement de protocole. Aucun journal des
+	# visites n'est écrit, donc pas non plus le jeton de connexion que contient son adresse.
+	reverse_proxy kiwibi:8080
+}
+
+# L'administration.
+{$KIWIBI_PROXY_ADMIN} {
+	request_body {
+		max_size 1MiB
+	}
+
+	# Grafana, pour les super administrateurs : l'administration dit d'abord si la personne y a droit, et qui elle est.
+	handle /grafana/* {
+		route {
+			# Toujours retiré : personne ne peut se faire passer pour un autre en l'envoyant lui-même.
+			request_header -X-WEBAUTH-USER
+			forward_auth admin:8080 {
+				uri /api/grafana/access
+				# La vérification ne prolonge pas la session de l'administration.
+				header_up X-Kiwibi-Background 1
+				copy_headers X-Kiwibi-Operator>X-WEBAUTH-USER
+
+				# Pas connecté, ou pas super administrateur : retour à l'administration.
+				@denied status 401 403
+				handle_response @denied {
+					redir * / 302
+				}
+			}
+			reverse_proxy grafana:3000
+		}
+	}
+
+	handle {
+		reverse_proxy admin:8080
+	}
+}
+
+# Le bac à sable.
+{$KIWIBI_PROXY_SANDBOX} {
+	request_body {
+		max_size 1MiB
+	}
+	reverse_proxy sandbox:8080
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Kiwibi",
+  "short_name": "Kiwibi",
+  "description": "Vos appareils, leurs mesures et leurs alertes.",
+  "lang": "fr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#3f51b5",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Favoris", "short_name": "Favoris", "description": "Le tableau de bord, avec vos favoris", "url": "/dashboard#favoris", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Appareils", "short_name": "Appareils", "url": "/devices", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Alertes", "short_name": "Alertes", "url": "/alerts", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Automatismes", "short_name": "Automatismes", "url": "/automations", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

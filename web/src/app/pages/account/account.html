@@ -1,0 +1,158 @@
+<kiwibi-band [heading]="'Mon compte' | translate" />
+<div class="kb-content">
+  <kiwibi-tab-bar [label]="'Rubriques du compte' | translate" [tabs]="tabs()" [active]="active()" (choose)="open($event)" />
+  <div class="kb-account" role="tabpanel" [id]="'panel-' + active()" [attr.aria-labelledby]="'tab-' + active()">
+  @switch (active()) {
+  @case ('security') {
+  <section class="card" aria-labelledby="profile-title">
+    <div class="card-header kb-head"><h2 class="h3 mb-0" id="profile-title">{{ 'Profil' | translate }}</h2></div>
+    <form class="card-body pt-0" [formGroup]="profile" (ngSubmit)="saveProfile()">
+      <label class="form-label" for="display-name">{{ 'Votre nom' | translate }}</label>
+      <input id="display-name" class="form-control mb-3" formControlName="displayName" maxlength="60" autocomplete="name" />
+      @if (session.isSuper()) {
+        <label class="form-label" for="account-name">{{ 'Nom du compte' | translate }}</label>
+        <input id="account-name" class="form-control mb-3" formControlName="accountName" maxlength="60" autocomplete="organization" />
+      }
+      <dl class="mb-3">
+        <!-- Dans un espace d'essai, l'adresse est inventée : elle ne dirait rien au visiteur. -->
+        @if (!session.sandbox()) {
+        <dt>{{ 'Adresse e-mail' | translate }}</dt>
+        <dd class="text-break">
+          {{ session.profile()?.email }}
+          @if (options.mail()) {
+            <button type="button" class="btn btn-link p-0 ms-2 align-baseline" (click)="changeAddress()">{{ 'Changer' | translate }}</button>
+          }
+          @if (awaited(); as address) {
+            <div class="small text-secondary" role="status">{{ 'Ouvrez le lien envoyé à {{address}} pour terminer.' | translate: { address } }}</div>
+          }
+        </dd>
+        }
+        <dt>{{ 'Rôle' | translate }}</dt>
+        <dd class="mb-0">{{ role() }}</dd>
+      </dl>
+      <kiwibi-outcome [error]="profileForm.error()" [done]="profileForm.done()" />
+      <button type="submit" class="btn btn-primary" [disabled]="profileForm.busy()">{{ 'Enregistrer' | translate }}</button>
+    </form>
+  </section>
+
+  <kiwibi-display-settings />
+
+  <!-- Le visiteur d'un espace d'essai n'a pas de mot de passe : il entre depuis le bac à sable. -->
+  @if (!session.sandbox()) {
+  <section class="card" aria-labelledby="password-title">
+    <div class="card-header kb-head"><h2 class="h3 mb-0" id="password-title">{{ 'Mot de passe' | translate }}</h2></div>
+    <form class="card-body pt-0" [formGroup]="password" (ngSubmit)="savePassword()">
+      <!-- Pour les gestionnaires de mots de passe : de quel compte il s'agit. -->
+      <input type="text" hidden autocomplete="username" [value]="session.profile()?.email ?? ''" />
+      <label class="form-label" for="current-password">{{ 'Mot de passe actuel' | translate }}</label>
+      <input id="current-password" type="password" class="form-control mb-3" formControlName="current" autocomplete="current-password" />
+      <kiwibi-new-password [form]="next" [label]="'Nouveau mot de passe' | translate" field="new-password" />
+      <p class="form-text">{{ 'Vos autres navigateurs et vos applications reliées seront déconnectés.' | translate }}</p>
+      <kiwibi-outcome [error]="passwordForm.error()" [done]="passwordForm.done()" />
+      <button type="submit" class="btn btn-primary" [disabled]="passwordForm.busy()">{{ 'Changer le mot de passe' | translate }}</button>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="two-factor-title">
+    <div class="card-header kb-head"><h2 class="h3 mb-0" id="two-factor-title">{{ 'Double authentification' | translate }}</h2></div>
+    <div class="card-body pt-0">
+      @if (twoFactor(); as state) {
+        <p>
+          <span class="kb-state" [class.off]="!state.enabled">@if (state.enabled) { {{ 'Activée' | translate }} } @else { {{ 'Désactivée' | translate }} }</span>
+        </p>
+        @if (state.enabled) {
+          <p>
+            {{ 'Un code de votre téléphone est demandé à chaque connexion.' | translate }}
+            @if (state.recoveryCodesLeft) {
+              @if (state.recoveryCodesLeft === 1) { {{ 'Il vous reste 1 code de secours.' | translate }} } @else { {{ 'Il vous reste {{count}} codes de secours.' | translate: { count: state.recoveryCodesLeft } }} }
+            }
+          </p>
+          @if (state.recoveryCodesLeft < 3) {
+            <p class="kb-alert">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              @if (state.recoveryCodesLeft) { {{ 'Il reste peu de codes de secours : créez-en de nouveaux.' | translate }} } @else { {{ "Il n'y a plus de code de secours : créez-en de nouveaux." | translate }} }
+            </p>
+          }
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-plain" (click)="renewCodes()">{{ 'Nouveaux codes de secours' | translate }}</button>
+            <button type="button" class="btn btn-danger" (click)="disable()">{{ 'Désactiver' | translate }}</button>
+          </div>
+        } @else {
+          <p>{{ "En plus du mot de passe, un code affiché par une application de votre téléphone sera demandé à chaque connexion. Quelqu'un qui connaît votre mot de passe ne pourra donc pas entrer." | translate }}</p>
+          <button type="button" class="btn btn-primary" (click)="enable()">
+            <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>{{ 'Activer' | translate }}
+          </button>
+        }
+      } @else {
+        <p class="text-secondary mb-0">@if (twoFactorFailed()) { {{ "L'état n'a pas pu être lu." | translate }} } @else { {{ 'Chargement…' | translate }} }</p>
+      }
+    </div>
+  </section>
+
+  <kiwibi-passkeys />
+
+  }
+
+  <section class="card wide" aria-labelledby="sessions-title">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0" id="sessions-title">{{ 'Navigateurs connectés' | translate }}</h2>
+      @if (sessions().length > 1) {
+        <button type="button" class="btn btn-plain" (click)="closeOthers()">{{ 'Déconnecter tous les autres' | translate }}</button>
+      }
+    </div>
+    @if (sessionsFailed()) {
+      <p class="card-body mb-0" role="alert">{{ "La liste n'a pas pu être lue." | translate }}</p>
+    }
+    <ul class="kb-events">
+      @for (s of rows(); track s.id) {
+        <li class="align-items-center">
+          <i class="bi" [class]="s.icon" aria-hidden="true"></i>
+          <div class="kb-shrink">
+            <strong>{{ s.name }}</strong>
+            @if (s.current) {
+              <span class="kb-state ms-2">{{ 'Ce navigateur' | translate }}</span>
+            }
+            <div class="small text-secondary">{{ 'Utilisé {{used}}, connecté depuis le {{since}}' | translate: { used: s.used, since: s.since } }}</div>
+          </div>
+          @if (!s.current) {
+            <button type="button" class="btn btn-plain ms-auto" [attr.aria-label]="closeLabel(s.name)" (click)="closeOne(s.id, s.name)">{{ 'Déconnecter' | translate }}</button>
+          }
+        </li>
+      }
+    </ul>
+    @if (pages.total() > pages.size) {
+      <kiwibi-pager [label]="'navigateurs' | translate" [current]="pages.page()" [total]="pages.total()" [size]="pages.size" (choose)="pages.choose($event)" />
+    }
+  </section>
+  }
+  @case ('notifications') {
+  <kiwibi-notification-choices />
+
+  <kiwibi-alert-preferences />
+
+  <kiwibi-this-device />
+
+  <kiwibi-bulletin-settings />
+  }
+  @case ('apps') {
+  <!-- Les clés engagent la facture du compte : elles sont l'affaire de son seul super administrateur. -->
+  @if (session.isSuper()) {
+    <kiwibi-ai-keys />
+  }
+
+  <!-- En anglais, le tutoiement n'a pas de sens : sans commandes à laisser partir, la carte n'aurait rien à régler. -->
+  @if (assistant.available() && (language() === 'fr' || session.canManage())) {
+    <kiwibi-assistant-tone />
+  }
+
+  <kiwibi-linked-apps />
+  }
+  @case ('data') {
+  <kiwibi-my-data />
+  }
+  @case ('assistance') {
+  <kiwibi-assistance />
+  }
+  }
+  </div>
+</div>

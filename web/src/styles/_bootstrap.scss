@@ -1,0 +1,39 @@
+// Bootstrap, réglé avec nos couleurs et notre police.
+@use 'sass:map';
+@use 'colors';
+
+@use 'bootstrap/scss/bootstrap' with (
+  $primary: map.get(colors.$light, 'primary'),
+  $success: map.get(colors.$light, 'online'),
+  $danger: map.get(colors.$light, 'danger'),
+  $warning: map.get(colors.$light, 'alert'),
+
+  $body-bg: map.get(colors.$light, 'ground'),
+  $body-color: map.get(colors.$light, 'text'),
+  $border-color: map.get(colors.$light, 'border'),
+  $link-color: map.get(colors.$light, 'link'),
+  $body-bg-dark: map.get(colors.$dark, 'ground'),
+  $body-color-dark: map.get(colors.$dark, 'text'),
+  $border-color-dark: map.get(colors.$dark, 'border'),
+  $link-color-dark: map.get(colors.$dark, 'link'),
+
+  $font-family-sans-serif: ('Red Hat Text Variable', system-ui, sans-serif),
+  $headings-font-family: ('Red Hat Display Variable', system-ui, sans-serif),
+  $headings-font-weight: 600,
+  $font-size-base: .9375rem,
+  $h1-font-size: 1.625rem,
+  $h2-font-size: 1.375rem,
+  $h3-font-size: 1.125rem,
+  $h4-font-size: 1rem,
+
+  $border-radius: 3px,
+  $border-radius-sm: 3px,
+  $border-radius-lg: 5px,
+  $btn-font-weight: 600,
+  $input-bg: var(--kb-inset),
+  $table-bg: transparent,
+  $dropdown-bg: var(--kb-surface),
+  $modal-content-bg: var(--kb-surface),
+  $link-decoration: none,
+  $link-hover-decoration: underline
+);

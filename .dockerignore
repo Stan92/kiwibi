@@ -1,0 +1,19 @@
+# Seulement ce qui sert à fabriquer l'image : ni réglages locaux, ni données.
+*
+!global.json
+!src
+!web
+# Les cartes virtuelles du compte de démonstration, et le simulateur dont elles dépendent.
+!tools/Kiwibi.Demo
+!tools/Kiwibi.Simulator
+**/demo.json
+**/bin
+**/obj
+**/appsettings.Development*.json
+web/node_modules
+web/dist
+web/.angular
+web/e2e
+web/test-results
+web/playwright-report
+**/Kiwibi.Gateway/data

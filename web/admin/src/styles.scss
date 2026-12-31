@@ -1,0 +1,38 @@
+// La charte de Kiwibi, sans rien recopier. Seule la barre change de couleur : on ne confond jamais les deux sites.
+// Le calendrier de ngx-bootstrap ; ses couleurs sont reprises dans styles/_components.scss.
+@use 'ngx-bootstrap/datepicker/bs-datepicker';
+@use '../../src/styles/bootstrap';
+@use '../../src/styles/theme';
+@use '../../src/styles/components';
+@use '../../src/styles/layout';
+
+:root,
+[data-bs-theme='dark'] {
+  --kb-bar: var(--kb-admin-bar);
+}
+
+// Le mot « Administration » à côté du logo.
+.kb-admin-mark {
+  font-family: var(--kb-display);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  opacity: .85;
+
+  // Sur téléphone, la barre n'a pas la place : sa couleur suffit à reconnaître l'administration.
+  @media (max-width: 575.98px) { display: none; }
+}
+
+// Une liste « libellé : valeur ».
+.kb-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .5rem 1.5rem;
+
+  dt { font-weight: 500; color: var(--kb-muted); }
+  dd { margin: 0; }
+}
+
+// Le rôle d'un exploitant se lit en entier.
+.kb-role-select { min-width: 12.5rem; }

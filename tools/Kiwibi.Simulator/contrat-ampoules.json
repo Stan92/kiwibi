@@ -1,0 +1,27 @@
+{
+  "contract": 1,
+  "model": "light_gateway",
+  "name": "Passerelle d'ampoules",
+  "maker": "Atelier",
+  "category": "gateway",
+  "measures": [{ "code": "signal", "name": "Signal Wi-Fi", "unit": "dBm", "decimals": 0 }],
+  "events": [{ "code": "light_lost", "name": "Ampoule injoignable", "confidential": true }],
+  "orders": [{ "code": "light_pairing", "name": "Ajouter une ampoule", "group": "Ampoules", "parameters": [],
+      "warning": "Le réseau Zigbee reste ouvert 3 minutes : une ampoule voisine pourrait aussi s'y joindre.",
+      "about": "Ouvre le réseau Zigbee de la passerelle pendant 3 minutes, pour y accueillir une ampoule." }],
+  "elements": [{
+    "kind": "light", "name": "Ampoule", "group": "Ampoules",
+    "orders": [
+      { "code": "on", "name": "Allumée", "lifetime": 90, "parameters": [{ "code": "value", "kind": "switch" }],
+        "about": "Allume ou éteint l'ampoule." },
+      { "code": "brightness", "name": "Luminosité", "lifetime": 90,
+        "parameters": [{ "code": "value", "kind": "number", "min": 1, "max": 100, "unit": "%" }] },
+      { "code": "white", "name": "Blanc", "lifetime": 90,
+        "parameters": [{ "code": "value", "kind": "number", "min": 2000, "max": 6536, "unit": "K" }] },
+      { "code": "color", "name": "Couleur", "lifetime": 90, "parameters": [{ "code": "value", "kind": "color" }] },
+      { "code": "name", "name": "Nom",
+        "parameters": [{ "code": "value", "kind": "text", "max": 40, "required": false, "confidential": true }] },
+      { "code": "remove", "name": "Retirer", "warning": "L'ampoule sera oubliée par la passerelle.", "parameters": [] }
+    ]
+  }]
+}

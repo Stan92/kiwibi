@@ -1,0 +1,92 @@
+<kiwibi-band [heading]="'Utilisateurs' | translate" />
+<div class="kb-content">
+  @if (problem(); as message) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ message }}</span>
+      <button type="button" class="btn btn-plain" (click)="users.reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  <section class="card" [attr.aria-label]="'Filtres' | translate">
+    <div class="card-body kb-filters">
+      <kiwibi-search [hint]="'Nom ou adresse e-mail' | translate" (search)="search.set($event)" />
+    </div>
+  </section>
+  <section class="card" [attr.aria-label]="'Liste des utilisateurs' | translate">
+    <div class="card-header kb-head">
+      <h2 class="h3 mb-0">{{ 'Liste des utilisateurs' | translate }}</h2>
+      @if (park.places()?.length && !session.sandbox()) {
+        <button type="button" class="btn btn-primary" (click)="edit(null)">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter' | translate }}
+        </button>
+      }
+    </div>
+    @if (park.places()?.length === 0) {
+      <p class="card-body text-secondary mb-0">{{ "Il faut au moins un lieu avant d'ajouter quelqu'un." | translate }}</p>
+    }
+    @if (rows().length) {
+      <div class="table-responsive">
+        <table class="table table-striped table-hover kb-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Nom' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Rôle' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Lieux' | translate }}</th>
+              <th scope="col" class="kb-fit"><span class="visually-hidden">{{ 'Actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.user.id) {
+              <tr [class.kb-openable]="row.user.canEdit">
+                <td>
+                  <div class="kb-person">
+                    <kiwibi-face [person]="row.user" />
+                    <div>
+                      @if (row.user.canEdit) { <button type="button" class="kb-open text-break me-2" (click)="edit(row.user)">{{ row.user.displayName }}</button> } @else { <strong class="text-break me-2">{{ row.user.displayName }}</strong> }
+                      @if (row.user.invited) {
+                        <span class="badge kb-badge">{{ 'Invitation en attente' | translate }}</span>
+                      }
+                      <div class="small text-secondary text-break">{{ row.user.email }}</div>
+                      <div class="d-md-none small">
+                        {{ roleNames[row.user.role] | translate }} ·
+                        <ng-container [ngTemplateOutlet]="places" [ngTemplateOutletContext]="{ $implicit: row }" />
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="d-none d-md-table-cell text-nowrap">{{ roleNames[row.user.role] | translate }}</td>
+                <td class="d-none d-md-table-cell">
+                  <ng-container [ngTemplateOutlet]="places" [ngTemplateOutletContext]="{ $implicit: row }" />
+                </td>
+                <td class="kb-fit">
+                  @if (row.user.canEdit) {
+                    <kiwibi-more [label]="more(row.user.displayName)" [actions]="actionsFor(row.user)" />
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <kiwibi-pager
+        [label]="'utilisateurs' | translate" [current]="list()!.number" [total]="list()!.total" [size]="list()!.size"
+        (choose)="page.set($event)"
+      />
+    } @else if (list()) {
+      <p class="card-body text-secondary mb-0">{{ 'Personne ne correspond à cette recherche.' | translate }}</p>
+    } @else if (users.isLoading()) {
+      <p class="card-body text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+    }
+  </section>
+</div>
+
+<ng-template #places let-row>
+  @if (row.user.role === 'superAdministrator') {
+    {{ 'Tous les lieux' | translate }}
+  } @else {
+    @if (row.places) { {{ row.places }} } @else { {{ 'Aucun lieu' | translate }} }
+    @if (row.user.hasOtherPlaces) {
+      <span class="text-secondary">{{ "et d'autres lieux" | translate }}</span>
+    }
+  }
+</ng-template>

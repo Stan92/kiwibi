@@ -1,0 +1,21 @@
+# La passerelle : dans la maison (Raspberry Pi 64 bits, ou tout ordinateur avec Docker), elle relie des caméras du commerce.
+# Compilée sur la machine qui fabrique l'image, quel que soit le processeur visé : bien plus rapide qu'en imitant celui du Pi.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /kiwibi
+COPY global.json .
+COPY src/Kiwibi.Core src/Kiwibi.Core
+COPY src/Kiwibi.Gateway src/Kiwibi.Gateway
+# Pour ce seul processeur : sinon la bibliothèque d'images vient pour seize systèmes (450 Mo).
+ARG TARGETARCH
+RUN dotnet publish src/Kiwibi.Gateway -c Release --os linux -a $TARGETARCH --self-contained false -o /published
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+# Il lit la vidéo des caméras.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /published .
+RUN mkdir /data && chown $APP_UID /data
+VOLUME /data
+ENV Kiwibi__DataDirectory=/data
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Kiwibi.Gateway.dll"]

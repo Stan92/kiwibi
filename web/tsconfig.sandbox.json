@@ -1,0 +1,10 @@
+/* Le bac à sable : une troisième application, qui reprend les morceaux communs de Kiwibi par « @kiwibi/… ». */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "paths": { "@kiwibi/*": ["./src/app/*"] }
+  },
+  "include": ["sandbox/src/**/*.ts"],
+  "exclude": ["sandbox/src/**/*.spec.ts"]
+}

@@ -1,0 +1,81 @@
+<kiwibi-band [heading]="'Connexions' | translate" />
+<div class="kb-content">
+  @if (problem(); as message) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ message }}</span>
+      <button type="button" class="btn btn-plain" (click)="signIns.reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  <section class="card kb-filters-card" [attr.aria-label]="'Recherche' | translate">
+    <div class="card-body">
+      <kiwibi-search [hint]="'Nom ou adresse e-mail' | translate" (search)="search.set($event)" />
+    </div>
+    <kiwibi-history-filter prefix="sign-in" [label]="'Résultat' | translate" [all]="'Toutes les connexions' | translate" [kinds]="results()" [(choice)]="choice" />
+  </section>
+  <section class="card" [attr.aria-label]="'Journal des connexions' | translate">
+    <div class="card-header kb-head"><h2 class="h3 mb-0">{{ 'Journal des connexions' | translate }}</h2></div>
+    @if (rows().length) {
+      <div class="table-responsive">
+        <table class="table table-striped table-hover kb-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Utilisateur' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Date' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Résultat' | translate }}</th>
+              <th scope="col" class="d-none d-lg-table-cell">{{ 'Adresse IP' | translate }}</th>
+              <th scope="col" class="d-none d-lg-table-cell">{{ 'Navigateur' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr>
+                <td>
+                  <div class="kb-person">
+                    <kiwibi-face [person]="row.person" />
+                    <div>
+                      <strong class="text-break">{{ row.displayName }}</strong>
+                      <div class="small text-secondary text-break">{{ row.email }}</div>
+                      <div class="d-md-none small">
+                        {{ row.when }} · <span class="kb-state" [class.off]="row.refused">{{ row.result }}</span>
+                      </div>
+                      <div class="d-lg-none small text-secondary text-break">
+                        {{ row.address ?? ('Adresse inconnue' | translate) }}{{ row.place ? ' (' + row.place + ')' : '' }} · {{ row.device.name }}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="d-none d-md-table-cell text-nowrap">{{ row.when }}</td>
+                <td class="d-none d-md-table-cell"><span class="kb-state" [class.off]="row.refused">{{ row.result }}</span></td>
+                <td class="d-none d-lg-table-cell">
+                  <span class="kb-code text-break">{{ row.address ?? '—' }}</span>
+                  @if (row.place) {
+                    <div class="small text-secondary">{{ row.place }}</div>
+                  }
+                </td>
+                <td class="d-none d-lg-table-cell">
+                  <i class="bi me-1" [class]="row.device.icon" aria-hidden="true"></i>{{ row.device.name }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (list()) {
+      <p class="card-body text-secondary mb-0">
+        @if (filtered()) { {{ 'Aucune connexion ne correspond.' | translate }} } @else { {{ 'Aucune connexion notée pour le moment.' | translate }} }
+      </p>
+    } @else if (!problem()) {
+      <p class="card-body text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+    }
+    @if (source.hasValue() && source.value().source; as origin) {
+      <p class="card-body small text-secondary mb-0 py-2">
+        {{ "Le lieu est estimé d'après l'adresse IP : il peut être loin du lieu réel." | translate }}
+        <a [href]="origin.url" target="_blank" rel="noopener noreferrer">{{ origin.text }}</a>
+      </p>
+    }
+    @if (list(); as found) {
+      <kiwibi-pager [label]="'connexions' | translate" [current]="found.number" [total]="found.total" [size]="found.size" (choose)="page.set($event)" />
+    }
+  </section>
+</div>

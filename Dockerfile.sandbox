@@ -1,0 +1,23 @@
+# Le bac à sable (sandbox.example.com) et son front, dans une image à part : le mettre à jour ne touche pas Kiwibi.
+FROM node:24-slim AS node
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+COPY --from=node /usr/local/ /usr/local/
+WORKDIR /kiwibi
+COPY web/package.json web/package-lock.json web/.npmrc web/
+RUN cd web && npm ci
+COPY . .
+# Les cartes virtuelles, leurs profils et leurs photos viennent avec (tools/Kiwibi.Demo).
+RUN dotnet publish src/Kiwibi.Sandbox -c Release -o /published
+RUN cd web && npx ng build kiwibi-sandbox && cp -r dist/kiwibi-sandbox/browser /published/wwwroot
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /published .
+# Ses clés de chiffrement (liens d'entrée, cookie du visiteur), jamais celles de Kiwibi : à garder sur un volume.
+RUN mkdir /keys && chown $APP_UID /keys
+VOLUME /keys
+ENV Kiwibi__KeysDirectory=/keys
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Kiwibi.Sandbox.dll"]

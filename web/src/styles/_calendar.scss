@@ -1,0 +1,159 @@
+@use 'colors';
+
+// L'onglet « Calendrier » des automatismes. Le mois est dessiné par FullCalendar, au thème « classic » mis à nos couleurs. Aucune couleur ici :
+// les variables de Kiwibi changent d'elles-mêmes en mode sombre, le calendrier suit.
+:root,
+[data-bs-theme='dark'] {
+  --fc-classic-button: var(--kb-surface);
+  --fc-classic-button-border: var(--kb-border);
+  --fc-classic-button-strong: var(--kb-tint);
+  --fc-classic-button-strong-border: var(--kb-border);
+  --fc-classic-button-outline: var(--kb-primary);
+  --fc-classic-button-foreground: var(--kb-text);
+
+  --fc-classic-primary: var(--kb-primary);
+  --fc-classic-primary-foreground: var(--kb-on-primary);
+
+  --fc-classic-event: var(--kb-primary);
+  --fc-classic-event-contrast: var(--kb-on-primary);
+  --fc-classic-background-event: var(--kb-online);
+  --fc-classic-background-event-opacity: 15%;
+  --fc-classic-background-event-foreground-opacity: 50%;
+  --fc-classic-highlight: var(--kb-tint);
+  --fc-classic-today: var(--kb-tint);
+  --fc-classic-now: var(--kb-alert);
+
+  --fc-classic-background: var(--kb-surface);
+  --fc-classic-faint: color-mix(in srgb, var(--kb-text) 4%, transparent);
+  --fc-classic-muted: color-mix(in srgb, var(--kb-text) 8%, transparent);
+  --fc-classic-strong: color-mix(in srgb, var(--kb-text) 14%, transparent);
+
+  --fc-classic-foreground: var(--kb-text);
+  --fc-classic-faint-foreground: var(--kb-muted);
+  --fc-classic-muted-foreground: var(--kb-muted);
+
+  --fc-classic-border: var(--kb-border);
+  --fc-classic-strong-border: var(--kb-border);
+}
+
+.kb-fc a { color: inherit; text-decoration: none; }
+
+// Une fois : la teinte de l'appareil, en fond léger. Passée ou retenue, elle s'efface.
+@each $name, $color in colors.$kinds {
+  .kb-kind-#{$name} { --kb-kind: #{$color}; }
+}
+.kb-cal-time {
+  --kb-fill: color-mix(in srgb, var(--kb-kind, var(--kb-muted)) 26%, var(--kb-surface));
+  display: block; width: 100%; padding: .4rem .5rem; text-align: left; font-size: .8125rem; line-height: 1.3;
+  color: var(--kb-text); background: var(--kb-fill); border: 1px solid transparent; border-left: 3px solid var(--kb-kind); border-radius: .4375rem;
+  overflow-wrap: anywhere;
+
+  &:hover { background: color-mix(in srgb, var(--kb-kind) 42%, var(--kb-surface)); }
+  &:focus-visible, &.chosen { outline: 2px solid var(--kb-primary); outline-offset: 1px; }
+  &.past { --kb-fill: color-mix(in srgb, var(--kb-kind) 9%, var(--kb-surface)); color: var(--kb-muted); }
+  &.tone-quiet { --kb-fill: var(--kb-surface); border: 1px dashed var(--kb-muted); color: var(--kb-muted); .kb-cal-name { text-decoration: line-through; } }
+}
+.kb-cal-hour { display: flex; align-items: center; gap: .3125rem; white-space: nowrap; letter-spacing: -.01em; font-weight: 600; font-variant-numeric: tabular-nums; .sign { margin-left: auto; } }
+.kb-cal-ok { color: var(--kb-online); }
+.kb-cal-bad { color: var(--kb-alert); }
+.kb-cal-warn { color: var(--kb-warn); }
+
+// La barre
+.kb-calendar-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+  h3 { flex: 1; margin: 0; }
+  @media (max-width: 767.98px) {
+    h3 { order: -1; flex: 1; }
+    &::after { content: ''; order: -1; flex: 1 0 100%; margin-top: -.5rem; }   // à la ligne : les flèches restent ensemble
+    .filter { order: -1; }
+    .views { flex: 1 0 100%; .btn { flex: 1; } }
+    .today { flex: 1; }
+  }
+}
+.kb-cal-title {
+  padding: .25rem .5rem; border: 0; border-radius: .375rem; background: none; color: inherit; font: inherit; text-align: left;
+  &:hover { background: var(--kb-tint); }
+  .bi { margin-left: .375rem; font-size: .75em; color: var(--kb-muted); }
+}
+
+// Les filtres, dans un cadre : tout est à la même hauteur ; un bouton enfoncé porte une coche.
+.kb-cal-filters {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; margin: 0 1.125rem 1.125rem; padding: .875rem 1rem;
+  background: var(--kb-inset); border: 1px solid var(--kb-border); border-radius: .5rem;
+
+  > div { flex: 1 1 11rem; }
+  > [role='group'] { flex: 0 1 auto; }
+  .form-label { margin-bottom: .25rem; }
+  .form-select { background-color: var(--kb-surface); }
+  .toggles { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .toggles .active { --bs-btn-active-border-color: var(--kb-primary); }
+  .clear { padding-inline: .25rem; }
+  @media (max-width: 767.98px) {
+    > div, > [role='group'] { flex: 1 0 100%; }
+    .toggles { flex-direction: column; .btn { text-align: left; } }
+  }
+}
+
+// La semaine : une colonne par jour, une bande par moment de la journée
+.kb-cal-week { display: grid; grid-template-columns: 5.25rem repeat(7, minmax(0, 1fr)); column-gap: .375rem; }
+.kb-cal-day {
+  display: grid; justify-items: center; gap: .125rem; padding: .25rem 0 .5rem; border: 0; background: none; color: var(--kb-muted); font-size: .8125rem;
+  b { display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 50%; color: var(--kb-text); font-size: 1.0625rem; font-weight: 600; }
+  &:hover b { background: var(--kb-tint); }
+  &.today { color: var(--kb-link); font-weight: 600; }
+  &.today b { background: var(--kb-tint); color: var(--kb-link); }
+  &.on b { background: var(--kb-primary); color: var(--kb-on-primary); }
+}
+.kb-cal-week .kb-cal-day.today b { background: var(--kb-primary); color: var(--kb-on-primary); }
+.kb-cal-part { padding: .625rem 0; border-top: 1px solid var(--kb-border); color: var(--kb-muted); font-size: .8125rem; font-weight: 600; .bi { display: block; font-size: 1.0625rem; } }
+.kb-cal-cell { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .375rem; min-height: 4rem; padding: .5rem 0; border-top: 1px solid var(--kb-border); &.today { background: var(--kb-inset); } }
+
+// « 10:30 PM » et un signe ne laissent pas de place à l'icône : la teinte dit encore de quel appareil il s'agit.
+@container (max-width: 7rem) {
+  .kb-cal-hour:lang(en):has(.sign) > .bi:first-child { display: none; }
+}
+
+// Les sept jours au-dessus d'une journée
+.kb-cal-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 32rem; margin-bottom: .75rem; }
+
+// La journée : un fil, avec le soleil et l'heure qu'il est
+.kb-cal-line {
+  display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); column-gap: .75rem;
+  > .at { padding-top: .5rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  > .what { position: relative; padding: 0 0 .625rem 1rem; border-left: 2px solid var(--kb-border); }
+  > .what::before { content: ''; position: absolute; left: -.4375rem; top: .8125rem; width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--kb-surface); background: var(--kb-kind, var(--kb-muted)); }
+  .kb-cal-time { display: flex; gap: .75rem; align-items: center; padding: .5rem .75rem; font-size: 1rem; border-left-width: 1px; > .bi { font-size: 1.1875rem; } }
+  &.sign { color: var(--kb-muted); font-size: .875rem; > .at { font-weight: 400; } > .what { padding-top: .5rem; } }
+  &.now { color: var(--kb-alert); font-weight: 600; > .what::before { background: var(--kb-alert); } }
+}
+.kb-cal-head { margin: .75rem 0 .5rem; font-size: 1rem; font-weight: 600; &::first-letter { text-transform: uppercase; } }
+
+// La fiche d'une fois : à côté d'elle, ou en bas de l'écran sur téléphone
+.kb-cal-body { position: relative; }
+.kb-cal-sheet {
+  position: absolute; z-index: 20; top: var(--top); left: var(--left); width: 21rem; max-width: 100%; padding: .875rem 1rem;
+  background: var(--kb-surface); border: 1px solid var(--kb-border); border-radius: .625rem; box-shadow: 0 .625rem 2rem var(--kb-shadow);
+  scroll-margin: 5rem 0 1rem;
+  &:focus { outline: 0; }
+  @media (max-width: 767.98px) {
+    position: fixed; inset: auto 0 0; z-index: 1030; width: auto; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); border-radius: .875rem .875rem 0 0;
+  }
+}
+.kb-cal-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.125rem; margin: .875rem 0 0; color: var(--kb-muted); font-size: .8125rem; }
+
+// Le mois, dessiné par FullCalendar : une ligne par fois ; sur téléphone, de petites pastilles.
+.kb-fc .kb-fc-event.kb-fc-event {
+  cursor: pointer; color: var(--kb-text); font-size: .8125rem; line-height: 1.25; border-radius: .375rem;
+  border: 1px solid transparent; border-left: 3px solid var(--kb-kind);
+  background: color-mix(in srgb, var(--kb-kind) 26%, var(--kb-surface));
+
+  &:hover { background: color-mix(in srgb, var(--kb-kind) 42%, var(--kb-surface)); }
+  &:focus-visible, &.chosen { outline: 2px solid var(--kb-primary); outline-offset: 1px; }
+  &.past { background: color-mix(in srgb, var(--kb-kind) 9%, var(--kb-surface)); .kb-fc-event-body.kb-fc-event-body { color: var(--kb-muted); } }
+  &.tone-quiet { background: var(--kb-surface); border: 1px dashed var(--kb-muted); .kb-fc-event-body.kb-fc-event-body { color: var(--kb-muted); } }
+}
+// FullCalendar écrit les fois en couleur de contraste (blanc, posée en ligne) : chez nous, le texte des cartes.
+.kb-fc .kb-fc-event-body { color: var(--kb-text); }
+.kb-fc-event-body { display: block; padding: .1rem .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; .bi { margin-right: .25rem; } }
+.kb-fc-time { font-variant-numeric: tabular-nums; font-weight: 600; margin-right: .25rem; }
+.kb-fc-small .kb-fc-event.kb-fc-event { display: inline-block; font-size: .75rem; }

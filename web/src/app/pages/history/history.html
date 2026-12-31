@@ -1,0 +1,28 @@
+<kiwibi-band [heading]="'Historique' | translate" />
+<div class="kb-content">
+  @if (problem(); as message) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ message }}</span>
+      <button type="button" class="btn btn-plain" (click)="changes.reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  <section class="card kb-filters-card" [attr.aria-label]="'Recherche' | translate">
+    <kiwibi-history-filter prefix="history" [label]="'Sujet' | translate" [all]="'Tous les réglages' | translate" [kinds]="subjects()" [(choice)]="choice" />
+  </section>
+  <section class="card" [attr.aria-label]="'Historique des réglages' | translate">
+    <div class="card-header kb-head"><h2 class="h3 mb-0">{{ 'Historique des réglages' | translate }}</h2></div>
+    @if (list()?.items?.length) {
+      <kiwibi-setting-change-table [changes]="list()!.items" />
+    } @else if (list()) {
+      <p class="card-body text-secondary mb-0">
+        @if (filtered()) { {{ 'Aucun changement ne correspond.' | translate }} } @else { {{ 'Aucun réglage changé pour le moment.' | translate }} }
+      </p>
+    } @else if (!problem()) {
+      <p class="card-body text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+    }
+    @if (list(); as found) {
+      <kiwibi-pager [label]="'changements' | translate" [current]="found.number" [total]="found.total" [size]="found.size" (choose)="page.set($event)" />
+    }
+  </section>
+</div>

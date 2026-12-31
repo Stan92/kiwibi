@@ -1,0 +1,272 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "kiwibi-web": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "kiwibi",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "styles": [
+              "@fontsource-variable/red-hat-text/wght.css",
+              "@fontsource-variable/red-hat-display/wght.css",
+              "bootstrap-icons/font/bootstrap-icons.css",
+              "leaflet/dist/leaflet.css",
+              "leaflet.markercluster/dist/MarkerCluster.css",
+              "@fullcalendar/angular/skeleton.css",
+              "@fullcalendar/angular/themes/classic/theme.css",
+              "src/styles.scss"
+            ],
+            "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": [
+              "leaflet",
+              "leaflet.markercluster"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "serviceWorker": "ngsw-config.json",
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "900kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "kiwibi-web:build:production"
+            },
+            "development": {
+              "buildTarget": "kiwibi-web:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {}
+        }
+      }
+    },
+    "kiwibi-admin": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "admin",
+      "sourceRoot": "admin/src",
+      "prefix": "kiwibi",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "admin/src/main.ts",
+            "index": "admin/src/index.html",
+            "tsConfig": "tsconfig.admin.json",
+            "outputPath": "dist/kiwibi-admin",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "admin/public"
+              }
+            ],
+            "styles": [
+              "@fontsource-variable/red-hat-text/wght.css",
+              "@fontsource-variable/red-hat-display/wght.css",
+              "bootstrap-icons/font/bootstrap-icons.css",
+              "leaflet/dist/leaflet.css",
+              "leaflet.markercluster/dist/MarkerCluster.css",
+              "admin/src/styles.scss"
+            ],
+            "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": [
+              "leaflet",
+              "leaflet.markercluster"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "900kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "kiwibi-admin:build:production"
+            },
+            "development": {
+              "buildTarget": "kiwibi-admin:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.admin.conf.json",
+            "port": 4300
+          }
+        }
+      }
+    },
+    "kiwibi-sandbox": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "sandbox",
+      "sourceRoot": "sandbox/src",
+      "prefix": "kiwibi",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "sandbox/src/main.ts",
+            "index": "sandbox/src/index.html",
+            "tsConfig": "tsconfig.sandbox.json",
+            "outputPath": "dist/kiwibi-sandbox",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "sandbox/public"
+              }
+            ],
+            "styles": [
+              "@fontsource-variable/red-hat-text/wght.css",
+              "@fontsource-variable/red-hat-display/wght.css",
+              "bootstrap-icons/font/bootstrap-icons.css",
+              "sandbox/src/styles.scss"
+            ],
+            "inlineStyleLanguage": "scss"
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "900kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "kiwibi-sandbox:build:production"
+            },
+            "development": {
+              "buildTarget": "kiwibi-sandbox:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.sandbox.conf.json",
+            "port": 4400
+          }
+        }
+      }
+    }
+  }
+}

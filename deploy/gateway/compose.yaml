@@ -1,0 +1,28 @@
+# La passerelle des caméras, dans la maison : un Raspberry Pi 64 bits, ou tout ordinateur avec Docker.
+# Aucun port n'est ouvert : elle va vers la caméra et vers Kiwibi, jamais l'inverse.
+name: kiwibi-gateway
+
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:?à définir dans .env}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      Kiwibi__Cameras__0__Address: ${CAMERA_ADDRESS:?à définir dans .env}
+      Kiwibi__Cameras__0__User: ${CAMERA_USER:-admin}
+      Kiwibi__Cameras__0__Password: ${CAMERA_PASSWORD:?à définir dans .env}
+      Kiwibi__Cameras__0__OnvifPort: ${CAMERA_ONVIF_PORT:-8000}
+      Kiwibi__Cameras__0__RtspPort: ${CAMERA_RTSP_PORT:-554}
+      Kiwibi__Cameras__0__Code: ${KIWIBI_CODE:?à définir dans .env}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      options: { max-size: 5m, max-file: "3" }
+
+volumes:
+  data:

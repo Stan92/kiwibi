@@ -1,0 +1,355 @@
+<kiwibi-band [heading]="scenario() === 'new' ? ('Nouveau scénario' | translate) : ('Scénario' | translate)" [parent]="origin()" />
+<div class="kb-content">
+  @if (resource.error() && !draft()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "Ce scénario n'a pas pu être lu." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="resource.reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  @if (absent()) {
+    <p class="mb-0">{{ "Ce scénario n'existe pas, ou n'existe plus." | translate }}</p>
+  }
+  @if (draft(); as d) {
+    <section class="card kb-flow" [attr.aria-label]="'Réglage du scénario' | translate">
+      <div class="bar">
+        <input #name class="form-control name" [attr.aria-label]="'Nom du scénario' | translate" maxlength="60" [value]="d.name" (input)="patch({ name: name.value })" />
+        <label class="form-check form-switch kb-setting">
+          <input #on type="checkbox" role="switch" class="form-check-input" [attr.aria-label]="'Scénario actif' | translate" [checked]="d.enabled" (change)="patch({ enabled: on.checked })" />
+          <span class="form-check-label" aria-hidden="true">@if (d.enabled) { {{ 'Actif' | translate }} } @else { {{ 'Suspendu' | translate }} }</span>
+        </label>
+        <button type="button" class="btn btn-plain ms-auto" data-block="try" [disabled]="todo().length > 0" (click)="open('try')">
+          <i class="bi bi-play-circle me-1" aria-hidden="true"></i>{{ 'Essayer' | translate }}
+        </button>
+        <button type="button" class="btn btn-primary" [disabled]="todo().length > 0 || busy()" (click)="save()">{{ 'Enregistrer' | translate }}</button>
+      </div>
+      @if (error(); as reason) {
+        <div class="kb-alert m-3" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>{{ reason }}</span></div>
+      }
+
+      <div #frame class="frame" [class.wide]="wide()">
+        <div class="canvas">
+          <div class="graph">
+            @for (block of blocks(); track block.key; let first = $first) {
+              @if (!first) {
+                <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: block.before }" />
+              }
+              <button
+                type="button" class="block" [attr.data-block]="block.key" [class.selected]="selected() === block.key" [class.todo]="!block.text"
+                [attr.aria-expanded]="selected() === block.key" (click)="press(block.key)"
+              >
+                <i class="bi" [class]="'kb-step ' + block.family + ' ' + block.icon" aria-hidden="true"></i>
+                <span class="what">
+                  <span class="label">{{ block.label }}</span>
+                  <strong>{{ block.text ?? ('À choisir' | translate) }}</strong>
+                  <span class="detail">{{ block.text ? block.detail : ('Appuyez pour régler' | translate) }}</span>
+                </span>
+              </button>
+            }
+            @if (atEnd() !== null) {
+              <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: atEnd() }" />
+            }
+            @if (mayReturn()) {
+              <button type="button" class="add" data-block="after" (click)="addReturn()">
+                + {{ 'Et après…' | translate }}
+                <span class="detail">@if (d.kind === 'state') { {{ "une étape quand ce n'est plus le cas" | translate }} } @else { {{ 'une étape quand la mesure est revenue' | translate }} }</span>
+              </button>
+            }
+          </div>
+          <ng-template #link let-at>
+            <div class="link">
+              @if (at !== null) {
+                <button type="button" class="more" [attr.data-block]="'add' + at" [attr.aria-label]="'Ajouter une étape ici' | translate" [title]="'Ajouter une étape ici' | translate" (click)="offer(at)">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+          </ng-template>
+        </div>
+
+        @if (selected(); as key) {
+          <section #panel class="panel kb-fields" tabindex="-1" aria-labelledby="panel-title" (keydown.escape)="shut()">
+            <div class="kb-head">
+              <h2 class="h3 mb-0" id="panel-title">
+                @switch (key) {
+                  @case ('when') { {{ 'Quand' | translate }} }
+                  @case ('only') { {{ 'Seulement si' | translate }} }
+                  @case ('back') { {{ 'Et après, quand' | translate }} }
+                  @case ('add') { {{ 'Ajouter une étape' | translate }} }
+                  @case ('try') { {{ 'Si cela arrivait maintenant' | translate }} }
+                  @default {
+                    @if (condition()) { {{ 'Seulement si' | translate }} }
+                    @else if (waited()) { {{ 'Attendre' | translate }} }
+                    @else if (message()) { {{ "Prévenir quelqu'un" | translate }} }
+                    @else if (key === 'last') { {{ 'Et après, alors' | translate }} }
+                    @else { {{ 'Alors' | translate }} }
+                  }
+                }
+              </h2>
+              <button type="button" class="btn-close" [attr.aria-label]="'Fermer les réglages' | translate" (click)="shut()"></button>
+            </div>
+
+            @if (switchable()) {
+              <div class="kb-segments" role="group" [attr.aria-label]="'Seulement si' | translate">
+                <button type="button" class="btn btn-plain" [class.active]="key === 'only'" [attr.aria-pressed]="key === 'only'" (click)="limitBy('moment')">{{ 'Un moment' | translate }}</button>
+                <button type="button" class="btn btn-plain" [class.active]="key !== 'only'" [attr.aria-pressed]="key !== 'only'" (click)="limitBy('device')">{{ 'Un appareil' | translate }}</button>
+              </div>
+            }
+            @switch (key) {
+              @case ('when') {
+                <div>
+                  <label class="form-label" for="when-device">{{ 'Appareil surveillé' | translate }}</label>
+                  <select #trigger id="when-device" class="form-select" (change)="chooseDevice(trigger.value)">
+                    <option value="" [selected]="!d.deviceId">{{ 'Choisir…' | translate }}</option>
+                    @for (one of devices(); track one.id) {
+                      <option [value]="one.id" [selected]="one.id === d.deviceId">{{ one.name }} ({{ rooms.where(one) }})</option>
+                    }
+                  </select>
+                </div>
+                @if (!d.deviceId) {
+                  <p class="form-text mb-0">{{ "Choisissez d'abord l'appareil : Kiwibi ne proposera ensuite que ce qu'il sait faire." | translate }}</p>
+                } @else {
+                  <div>
+                    <span class="form-label d-block" id="when-kind">{{ 'Que doit-il se passer ?' | translate }}</span>
+                    <div class="kinds" role="group" aria-labelledby="when-kind" [attr.aria-describedby]="impossible().length ? 'when-kind-help' : null">
+                      @for (choice of kinds(); track choice.kind) {
+                        <button type="button" class="btn btn-plain" [class.active]="d.kind === choice.kind" [attr.aria-pressed]="d.kind === choice.kind"
+                          [disabled]="!choice.possible" (click)="chooseKind(choice.kind)">
+                          <i class="bi me-1" [class]="choice.icon" aria-hidden="true"></i>{{ choice.name | translate }}
+                        </button>
+                      }
+                    </div>
+                    @if (impossible().length) {
+                      <div class="form-text" id="when-kind-help">
+                        @switch (impossible().length) {
+                          @case (2) { {{ "Cet appareil n'a encore envoyé ni mesure ni événement." | translate }} }
+                          @default {
+                            @if (impossible()[0] === 'measure') { {{ "Cet appareil n'envoie pas de mesure." | translate }} }
+                            @else { {{ "Cet appareil n'annonce aucun événement." | translate }} }
+                          }
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+                @if (d.deviceId && d.kind === 'measure') {
+                  <div>
+                    <label class="form-label" for="when-measure">{{ 'Mesure' | translate }}</label>
+                    <select #measure id="when-measure" class="form-select" (change)="patch({ signal: measure.value, threshold: null })">
+                      @for (one of measures(); track one.code) {
+                        <option [value]="one.code" [selected]="one.code === d.signal">{{ one.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-7">
+                      <label class="form-label" for="when-side">{{ 'Quand elle passe' | translate }}</label>
+                      <select #side id="when-side" class="form-select" (change)="patch({ comparison: side.value === 'below' ? 'below' : 'above' })">
+                        <option value="above" [selected]="d.comparison !== 'below'">{{ 'au-dessus de' | translate }}</option>
+                        <option value="below" [selected]="d.comparison === 'below'">{{ 'au-dessous de' | translate }}</option>
+                      </select>
+                    </div>
+                    <div class="col-5">
+                      <label class="form-label" for="when-limit">{{ 'Seuil' | translate }}{{ unit() ? ' (' + unit() + ')' : '' }}</label>
+                      <input #limit id="when-limit" type="number" step="any" class="form-control" [value]="d.threshold ?? ''" (input)="patch({ threshold: asNumber(limit.value) })" />
+                    </div>
+                  </div>
+                }
+                @if (d.deviceId && d.kind === 'event') {
+                  <div>
+                    <label class="form-label" for="when-event">{{ 'Événement' | translate }}</label>
+                    <select #event id="when-event" class="form-select" (change)="patch({ signal: event.value })">
+                      @for (one of events(); track one.code) {
+                        <option [value]="one.code" [selected]="one.code === d.signal">{{ one.name }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+                @if (d.deviceId && d.kind === 'state') {
+                  <div class="row g-2">
+                    <div class="col-7">
+                      <label class="form-label" for="when-state">{{ 'État surveillé' | translate }}</label>
+                      <select #state id="when-state" class="form-select" (change)="chooseState(state.value)">
+                        @for (one of states(); track one.code) {
+                          <option [value]="one.code" [selected]="one.code === d.signal">{{ one.name }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div class="col-5">
+                      <label class="form-label" for="when-value">{{ 'Quand il vaut' | translate }}</label>
+                      <select #value id="when-value" class="form-select" (change)="patch({ state: value.value })">
+                        @for (one of values(); track one.code) {
+                          <option [value]="one.code" [selected]="one.code === d.state">{{ one.name }}</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="form-label" for="when-element">{{ 'Surveiller' | translate }}</label>
+                    <select #element id="when-element" class="form-select" (change)="patch({ element: element.value || null })">
+                      <option value="" [selected]="!d.element">{{ "N'importe lequel" | translate }}</option>
+                      @for (one of watchable(); track one.id) {
+                        <option [value]="one.id" [selected]="one.id === d.element">{{ one.name }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+                @if (d.deviceId && d.kind !== 'event') {
+                  <div>
+                    <label class="form-label" for="when-minutes">@if (d.kind === 'online') { {{ 'Après une absence de plus de (minutes)' | translate }} } @else { {{ 'Depuis au moins (minutes)' | translate }} }</label>
+                    <input #minutes id="when-minutes" type="number" min="0" max="1440" class="form-control" [value]="d.minutes" (input)="patch({ minutes: asNumber(minutes.value) ?? 0 })" />
+                  </div>
+                }
+                <p class="form-text m-0">{{ 'Le scénario part une fois quand cela devient vrai, puis attend que cela cesse.' | translate }}</p>
+                @if (d.kind === 'state') {
+                  <p class="form-text m-0">{{ "Si c'est déjà le cas, il part peu après son enregistrement. Tant que l'appareil est hors ligne, rien ne part." | translate }}</p>
+                }
+              }
+              @case ('only') {
+                <div>
+                  <div class="form-label" id="only-days">{{ 'Jours' | translate }}</div>
+                  <div class="btn-group btn-group-sm w-100" role="group" aria-labelledby="only-days">
+                    @for (day of weekDays; track day; let i = $index) {
+                      <button
+                        type="button" class="btn btn-plain px-0" [class.active]="d.only?.days?.includes('' + (i + 1))"
+                        [attr.aria-pressed]="d.only?.days?.includes('' + (i + 1))" (click)="toggleDay('' + (i + 1))"
+                      >{{ day | translate }}</button>
+                    }
+                  </div>
+                </div>
+                <div>
+                  <div class="form-label" id="only-moment">{{ 'À quel moment ?' | translate }}</div>
+                  <div class="d-grid gap-2" role="group" aria-labelledby="only-moment">
+                    <button type="button" class="btn btn-plain text-start" [class.active]="moment() === 'day'" [attr.aria-pressed]="moment() === 'day'" (click)="chooseMoment('day')"><i class="bi bi-calendar-week me-2" aria-hidden="true"></i>{{ 'Toute la journée' | translate }}</button>
+                    <button type="button" class="btn btn-plain text-start" [class.active]="moment() === 'hours'" [attr.aria-pressed]="moment() === 'hours'" (click)="chooseMoment('hours')"><i class="bi bi-clock me-2" aria-hidden="true"></i>{{ 'Certaines heures' | translate }}</button>
+                    <button type="button" class="btn btn-plain text-start" [class.active]="moment() === 'night'" [attr.aria-pressed]="moment() === 'night'" (click)="chooseMoment('night')"><i class="bi bi-moon-stars me-2" aria-hidden="true"></i>{{ 'Quand il fait nuit' | translate }}</button>
+                  </div>
+                </div>
+                @if (moment() === 'night') {
+                  @if (placeId(); as place) {
+                    <kiwibi-sun-note [place]="place" [timeZone]="d.only!.timeZone" />
+                  }
+                  <p class="form-text m-0">{{ "La nuit commence quand la clarté du soir a disparu, une demi-heure environ après le coucher du soleil. Elle compte entière pour le jour où elle commence." | translate }}</p>
+                }
+                @if (moment() === 'hours') {
+                <div class="row g-2">
+                  <div class="col-6">
+                    <span class="form-label d-block" aria-hidden="true">{{ 'De' | translate }}</span>
+                    <kiwibi-time [label]="'De' | translate" [ngModel]="d.only?.from ?? ''" (ngModelChange)="hours({ from: $event || null })" />
+                  </div>
+                  <div class="col-6">
+                    <span class="form-label d-block" aria-hidden="true">{{ 'À' | translate }}</span>
+                    <kiwibi-time [label]="'À' | translate" [ngModel]="d.only?.to ?? ''" (ngModelChange)="hours({ to: $event || null })" />
+                  </div>
+                </div>
+                <p class="form-text m-0">{{ 'Une plage peut passer minuit : de 18:00 à 07:00, la nuit entière compte pour le jour où elle commence.' | translate }}</p>
+                }
+              }
+              @case ('back') {
+                @if (d.kind === 'state') {
+                  <p class="m-0">{{ "Rien à régler ici : la suite part quand l'état choisi dans « Quand » a cessé, si le scénario s'est déclenché." | translate }}</p>
+                } @else {
+                <div>
+                  <label class="form-label" for="back-limit">@if (d.comparison === 'below') { {{ 'La mesure remonte au-dessus de' | translate }} } @else { {{ 'La mesure redescend sous' | translate }} }{{ unit() ? ' (' + unit() + ')' : '' }}</label>
+                  <input
+                    #limit id="back-limit" type="number" step="any" class="form-control" aria-describedby="back-help" [value]="d.after?.threshold ?? ''"
+                    (input)="patch({ after: { step: d.after!.step, threshold: asNumber(limit.value) } })"
+                  />
+                </div>
+                <p class="form-text m-0" id="back-help">
+                  @if (d.comparison === 'below') {
+                    {{ "À placer plus haut que {{limit}} : sans cet écart, l'appareil s'allumerait et s'éteindrait sans arrêt. Ne part que si le scénario s'est déclenché." | translate: { limit: d.threshold ?? ('le seuil' | translate) } }}
+                  } @else {
+                    {{ "À placer plus bas que {{limit}} : sans cet écart, l'appareil s'allumerait et s'éteindrait sans arrêt. Ne part que si le scénario s'est déclenché." | translate: { limit: d.threshold ?? ('le seuil' | translate) } }}
+                  }
+                </p>
+                }
+              }
+              @case ('try') {
+                <kiwibi-scenario-trial [draft]="d" [names]="names" [place]="placeId()" />
+              }
+              @case ('add') {
+                <div class="kb-choices">
+                  <button type="button" [disabled]="full()" (click)="add('command')">
+                    <i class="bi kb-step then bi-sliders" aria-hidden="true"></i>
+                    <span><strong>{{ 'Commander un appareil' | translate }}</strong><span class="detail">{{ 'Allumer, régler, ouvrir…' | translate }}</span></span>
+                  </button>
+                  @if (scenes.all()?.length) {
+                    <button type="button" [disabled]="full()" (click)="add('scene')">
+                      <i class="bi kb-step then bi-stars" aria-hidden="true"></i>
+                      <span><strong>{{ 'Lancer une ambiance' | translate }}</strong><span class="detail">{{ "Plusieurs lampes et appareils réglés d'un seul geste." | translate }}</span></span>
+                    </button>
+                  }
+                  <button type="button" [disabled]="full() || !d.deviceId" (click)="add('message')">
+                    <i class="bi kb-step tell bi-chat-dots" aria-hidden="true"></i>
+                    <span><strong>{{ "Prévenir quelqu'un" | translate }}</strong><span class="detail">{{ 'Votre message, par téléphone ou par e-mail' | translate }}</span></span>
+                  </button>
+                  @if (mayWait()) {
+                    <button type="button" (click)="add('wait')">
+                      <i class="bi kb-step if bi-hourglass-split" aria-hidden="true"></i>
+                      <span><strong>{{ 'Attendre' | translate }}</strong><span class="detail">{{ 'Avant de faire la suite' | translate }}</span></span>
+                    </button>
+                  }
+                  @if (mayLimit()) {
+                    <button type="button" (click)="add('only')">
+                      <i class="bi kb-step if bi-funnel" aria-hidden="true"></i>
+                      <span><strong>{{ 'Seulement si…' | translate }}</strong><span class="detail">{{ 'La nuit, une fenêtre fermée, une température…' | translate }}</span></span>
+                    </button>
+                  }
+                </div>
+                @if (!d.deviceId) {
+                  <p class="form-text m-0">{{ "Pour prévenir quelqu'un, choisissez d'abord l'appareil surveillé, dans « Quand »." | translate }}</p>
+                }
+                @if (full()) {
+                  <p class="form-text m-0">{{ 'Un scénario a {{max}} commandes et messages au plus.' | translate: { max: maxSteps } }}</p>
+                }
+              }
+              @default {
+                @if (condition(); as asked) {
+                  @for (one of [key]; track one) {
+                    <kiwibi-condition-fields [condition]="asked" (conditionChange)="setCondition($event)" [devices]="checkable()" [reports]="reports()" />
+                  }
+                } @else if (waited()) {
+                  @for (one of [key]; track one) {
+                    <kiwibi-wait-fields [minutes]="step()!.wait!" (minutesChange)="setWait($event)" />
+                  }
+                } @else if (message(); as told) {
+                  <!-- Un message de plus repart de ses propres réglages. -->
+                  @for (one of [key]; track one) {
+                  <kiwibi-tell-fields [message]="told" (messageChange)="setMessage($event)" [people]="people()" [me]="me()" [measured]="d.kind === 'measure'" [heading]="d.name" [preview]="preview()" />
+                  }
+                } @else if (step(); as command) {
+                  @for (one of [key]; track one) {
+                    <kiwibi-step-fields [devices]="devices()" [lights]="lights() ?? []" [step]="command" (stepChange)="setStep($event)" />
+                  }
+                  <p class="form-text m-0">{{ "Les étapes partent ensemble, sauf après « Attendre ». Un appareil hors ligne à ce moment-là ne reçoit pas sa commande plus tard." | translate }}</p>
+                }
+              }
+            }
+
+            <div class="d-flex justify-content-between gap-2">
+              @if (removable()) {
+                <button type="button" class="btn btn-plain" (click)="remove()"><i class="bi bi-trash me-1" aria-hidden="true"></i>{{ 'Retirer' | translate }}</button>
+              }
+              @if (key !== 'add') {
+                <button type="button" class="btn btn-primary ms-auto" (click)="shut()">OK</button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <p class="plain" role="status">
+        @if (todo().length) {
+          <span class="kb-warning"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ 'À compléter : {{list}}.' | translate: { list: todo().join(', ') } }}</span>
+        } @else {
+          <strong>{{ 'En clair :' | translate }}</strong> {{ plain() }}
+        }
+      </p>
+    </section>
+
+    @if (scenario() !== 'new') {
+      <kiwibi-scenario-runs [scenario]="scenario()" [name]="savedName()" [names]="names" [online]="online" />
+    }
+  }
+</div>

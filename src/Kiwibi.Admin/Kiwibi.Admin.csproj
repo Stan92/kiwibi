@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- L'administration de Kiwibi, réservée aux exploitants du service (admin.kiwibi.com). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>kiwibi-admin</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kiwibi.Application\Kiwibi.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Kiwibi.Application" />
+    <Using Include="Kiwibi.Application.Web" />
+    <InternalsVisibleTo Include="Kiwibi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Les textes montrés aux personnes : T("…"), traduits au départ (Kiwibi.Core/Languages). -->
+    <Using Include="Kiwibi.Core.Languages" />
+    <Using Include="Kiwibi.Core.Languages.Text" Static="true" />
+  </ItemGroup>
+
+</Project>

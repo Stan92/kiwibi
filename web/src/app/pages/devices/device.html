@@ -1,0 +1,308 @@
+<kiwibi-band [heading]="device()?.name ?? ('Appareil' | translate)" [parent]="parent()" />
+<div class="kb-content">
+  @if (problem(); as message) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ message }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  @if (missing()) {
+    <p class="mb-0">{{ "Cet appareil n'existe pas, ou n'est pas dans un de vos lieux." | translate }}</p>
+  } @else if (device(); as d) {
+    <section class="card" [attr.aria-label]="'Appareil' | translate" [class.kb-busy]="upkeepBusy()">
+      <div class="card-body kb-summary">
+        <span class="kb-kind large" [class]="kind().color" [title]="type() ?? category()">
+          <i class="bi" [class]="kind().icon" aria-hidden="true"></i>
+        </span>
+        <div class="kb-shrink flex-grow-1">
+          <div>
+            <span class="kb-state" [class.off]="!d.online">{{ state() }}</span>
+            <span class="text-secondary"> · {{ seen() }}</span>
+            @if (health(); as h) {
+              <a class="kb-health ms-2" [class]="h.state" routerLink="/fleet">{{ h.name }}</a>
+            }
+          </div>
+          <div><i class="bi bi-geo-alt text-secondary" aria-hidden="true"></i> {{ place() }}</div>
+          <div class="small text-secondary">
+            @if (contract() && unread() && session.canManage()) {
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="open('about')">{{ 'descriptions à lire' | translate }}</button>
+            }
+          </div>
+        </div>
+        <!-- Les dernières mesures : visibles quel que soit l'onglet. -->
+        @if (tiles().length) {
+          <div class="kb-values" [attr.aria-label]="'Dernières mesures' | translate">
+            @for (tile of tiles().slice(0, 3); track tile.metric) {
+              <div><span class="small text-secondary">{{ tile.name }}</span><strong>{{ tile.text }}</strong></div>
+            }
+          </div>
+        }
+        <div class="d-flex align-items-center gap-2">
+          @if (upkeepBusy()) {
+            <span class="visually-hidden" role="status">{{ 'Commande en cours' | translate }}</span>
+          }
+          @if (session.canManage()) {
+            <button type="button" class="btn btn-plain" (click)="ideas.find(d.id)"><i class="bi bi-lightning-charge me-2" aria-hidden="true"></i>{{ 'Automatiser' | translate }}</button>
+          }
+          <kiwibi-more [label]="'Autres actions' | translate" [actions]="menu(d)" />
+        </div>
+      </div>
+    </section>
+
+    <kiwibi-offline-help [device]="d" (link)="run(actions.renewKey(d))" />
+
+    <!-- Tout le reste de la page tient dans des onglets : plus besoin de faire défiler pour commander l'appareil. -->
+    @if (liveKnown()) {
+    <kiwibi-tab-bar [label]="'Rubriques de l\'appareil' | translate" [tabs]="tabs()" [active]="active()" (choose)="open($any($event))" />
+
+    <ng-template #control let-order="order" let-bare="bare">
+      <div class="kb-setting-row">
+        <kiwibi-order
+          [order]="order" [device]="d.id" [state]="d.state" [locked]="!session.canManage()" [disabled]="sending() || !d.online" [bare]="bare"
+          [rejected]="rejected(order.code)" [send]="send"
+        />
+        @if (session.member() && canPrepare(order) && favorites.has(d.id, order.code)) {
+          <i class="bi bi-star-fill kb-starred" role="img" [title]="'Dans vos favoris' | translate" [attr.aria-label]="'Dans vos favoris' | translate"></i>
+        }
+        <kiwibi-more [label]="text.more(order.name)" [actions]="gestures(d, order, timed)" />
+      </div>
+      <kiwibi-timed
+        #timed [quiet]="true" [orders]="canTime(order) ? [order] : []" [current]="settingsOf(order, d.state)" [ends]="endsOf(order.code)" [locked]="!session.canManage()"
+        [disabled]="sending() || !d.online" [send]="send" [sendFor]="sendFor" (changed)="reloadEnds()"
+      />
+      @if (about(order.code + ':'); as text) {
+        <div class="form-text mt-1">{{ text }}</div>
+      }
+    </ng-template>
+    <div class="kb-panel" role="tabpanel" [id]="'panel-' + active()" [attr.aria-labelledby]="'tab-' + active()">
+      @switch (active()) {
+        @case ('live') {
+          <kiwibi-live [device]="d" [state]="live()!" [photo]="photoOrder()" [send]="send" (changed)="reloadLive()" />
+        }
+        @case ('orders') {
+          @if (!d.online && session.canManage()) {
+            <p class="kb-well mb-0" role="status">
+              <i class="bi bi-plug me-2" aria-hidden="true"></i>
+              @if (d.linked) {
+                {{ 'Cet appareil est hors ligne : il ne peut rien recevoir. Les commandes reviendront avec lui.' | translate }}
+              } @else {
+                {{ "Aucune carte n'est reliée à cet appareil. Pour en relier une, ouvrez « Autres actions », en haut de la page, puis « Relier une carte »." | translate }}
+              }
+            </p>
+          }
+          <!-- Les objets derrière la carte (ses ampoules) : une carte chacun, côte à côte. -->
+          @for (kind of kinds(); track kind.kind) {
+            <kiwibi-elements
+              [kind]="kind" [elements]="elementsOf(kind)" [locked]="!session.canManage()" [disabled]="sending() || !d.online"
+              [outcomes]="elementOutcomes()" [actions]="actionsOf(kind)" [send]="send" [sendAll]="sendAll" [ends]="ends()" [sendFor]="sendFor" [deviceId]="d.id"
+              (endsChanged)="reloadEnds()"
+            />
+          }
+          <div class="kb-functions" [kiwibiStack]="orderGroups()">
+            @for (group of orderGroups(); track group.name) {
+              @let order = concerns(group) ? current() : null;
+              @let busy = concerns(group) && (sending() || (!!order && !finished(order)));
+              <!-- Une commande en cours : un liseré animé court sur le bord supérieur de sa carte. -->
+              <section class="card" [attr.aria-label]="group.name" [class.kb-busy]="busy">
+                <div class="card-body kb-orders" [class.closed]="!unfolded(group)">
+                  <!-- Sur téléphone, une fonction se replie ; son état se lit sans l'ouvrir. -->
+                  <div class="kb-orders-head" (click)="fold(group)">
+                    <h2 class="h3 mb-0">{{ group.name }}</h2>
+                    <span class="kb-orders-state small text-secondary text-truncate">{{ settings(group) }}</span>
+                    @if (busy) {
+                      <span class="visually-hidden" role="status">{{ 'Commande en cours' | translate }}</span>
+                    } @else if (order?.status === 'done') {
+                      <i class="bi bi-check-lg text-secondary" role="img" [attr.aria-label]="'Fait' | translate"></i>
+                    }
+                    <button
+                      type="button" class="btn btn-plain btn-icon kb-fold" [attr.aria-expanded]="unfolded(group)"
+                      [attr.aria-label]="unfolded(group) ? text.fold(group.name) : text.unfold(group.name)" (click)="$event.stopPropagation(); fold(group)"
+                    ><i class="bi" [class]="unfolded(group) ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i></button>
+                  </div>
+                  <div class="kb-orders-body">
+                    @if (group.forms && group.orders.length > 1) {
+                      <tabset>
+                        @for (order of group.orders; track order.code) {
+                          <tab [heading]="order.name">
+                            <ng-container [ngTemplateOutlet]="control" [ngTemplateOutletContext]="{ order, bare: true }" />
+                          </tab>
+                        }
+                      </tabset>
+                    } @else {
+                      @for (order of group.orders; track order.code) {
+                        <ng-container [ngTemplateOutlet]="control" [ngTemplateOutletContext]="{ order, bare: group.forms }" />
+                      }
+                    }
+                  </div>
+                </div>
+              </section>
+            }
+          </div>
+        }
+        @case ('measures') {
+          <!-- Une carte sans mesure (passerelle…) n'a ici que son état : pas de carte « Mesures » vide au-dessus. -->
+          @if (metric() || !healthKnown()) {
+          <section class="card" [attr.aria-label]="'Mesures' | translate">
+            <div class="card-header kb-head flex-wrap">
+              <h2 class="h3 mb-0">{{ 'Mesures' | translate }}</h2>
+              @if (metric()) {
+                <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'Durée' | translate">
+                  @for (range of ranges; track range.hours) {
+                    <button
+                      type="button" class="btn btn-plain" [class.active]="hours() === range.hours"
+                      [attr.aria-pressed]="hours() === range.hours" (click)="hours.set(range.hours)"
+                    >{{ range.name | translate }}</button>
+                  }
+                </div>
+              }
+            </div>
+            <div class="card-body pt-0">
+              @if (metric(); as chosen) {
+                <div class="kb-metrics" role="group" [attr.aria-label]="'Grandeur' | translate">
+                  @for (tile of tiles(); track tile.metric) {
+                    <button
+                      type="button" class="btn btn-plain" [class.active]="tile.metric === chosen"
+                      [attr.aria-pressed]="tile.metric === chosen" (click)="show(tile.metric)"
+                    >
+                      <span class="small text-secondary">{{ tile.name }}</span>
+                      <strong>{{ tile.text }}</strong>
+                      <span class="small text-secondary">{{ tile.at }}</span>
+                    </button>
+                  }
+                </div>
+                @if (measuresFailed()) {
+                  <p class="kb-alert" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ "L'historique n'a pas pu être lu." | translate }}
+                  </p>
+                }
+                @if (about(chosen); as text) {
+                  <p class="small text-secondary mb-2">{{ text }}</p>
+                }
+                <kiwibi-chart
+                  [metric]="chosen" [device]="d.id" [name]="metricLabel()" [points]="series().points" [loading]="series().loading"
+                  [from]="series().from" [to]="series().to" [usual]="usual()"
+                />
+              } @else {
+                <p class="text-secondary mb-0">{{ "Aucune mesure reçue pour l'instant." | translate }}</p>
+              }
+            </div>
+          </section>
+          }
+          <kiwibi-device-health [fleet]="fleet()" />
+        }
+        @case ('journal') {
+          <section class="card kb-history" [attr.aria-label]="'Historique' | translate">
+            <tabset>
+              <tab [heading]="'Événements' | translate">
+                <kiwibi-history-filter
+                  prefix="events" [label]="'Type d\'événement' | translate" [all]="'Tous les événements' | translate" [kinds]="eventKinds()" [(choice)]="eventChoice"
+                />
+                @if (events(); as page) {
+                  @if (page.total) {
+                    <kiwibi-events [events]="page.items" [elements]="elements()" />
+                    <kiwibi-pager [label]="'événements' | translate" [current]="page.number" [total]="page.total" [size]="page.size" (choose)="eventPage.set($event)" />
+                  } @else {
+                    <p class="card-body text-secondary mb-0">@if (filtered(eventChoice())) { {{ 'Aucun événement ne correspond à ces filtres.' | translate }} } @else { {{ "Aucun événement pour l'instant." | translate }} }</p>
+                  }
+                }
+              </tab>
+              <tab [heading]="'Commandes envoyées' | translate">
+                <kiwibi-history-filter
+                  prefix="commands" [label]="'Type de commande' | translate" [all]="'Toutes les commandes' | translate" [kinds]="commandKinds()" [(choice)]="commandChoice"
+                />
+                @if (commands(); as page) {
+                  @if (page.total) {
+                    <div class="table-responsive">
+                      <table class="table table-striped kb-table">
+                        <thead><tr><th scope="col">{{ 'Commande' | translate }}</th><th scope="col">{{ 'Par' | translate }}</th><th scope="col">{{ 'Résultat' | translate }}</th><th scope="col">{{ 'Date' | translate }}</th></tr></thead>
+                        <tbody>
+                          @for (c of page.items; track c.id) {
+                            <tr>
+                              <td>
+                                @let given = describeOrder(c);
+                                {{ given.name }}
+                                @if (given.detail || given.color) {
+                                  <div class="small text-secondary text-break">
+                                    {{ given.detail }}
+                                    @if (given.color) {
+                                      <kiwibi-swatch [color]="given.color" />
+                                    }
+                                  </div>
+                                }
+                              </td>
+                              <td [attr.data-label]="'Par' | translate">
+                                @if (c.author; as author) {
+                                  <div class="kb-person"><kiwibi-face [person]="author" /><span class="text-break">{{ author.displayName }}</span></div>
+                                } @else {
+                                  {{ 'Personne retirée' | translate }}
+                                }
+                                @if (c.ending) {
+                                  <div class="small text-secondary"><i class="bi bi-hourglass-bottom me-1" aria-hidden="true"></i>{{ 'Fin de la durée' | translate }}</div>
+                                } @else if (c.scheduled) {
+                                  <div class="small text-secondary"><i class="bi bi-clock me-1" aria-hidden="true"></i>{{ 'Programmée' | translate }}</div>
+                                }
+                                @if (c.minutes) {
+                                  <div class="small text-secondary"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ 'Pour {{duration}}' | translate: { duration: durationText(c.minutes) } }}</div>
+                                }
+                              </td>
+                              <td [attr.data-label]="'Résultat' | translate">
+                                {{ statusNames[c.status] | translate }}
+                                @if (c.error) {
+                                  <div class="small text-secondary text-break">{{ c.error }}</div>
+                                }
+                              </td>
+                              <td class="text-secondary">{{ dateTime(c.createdAt) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <kiwibi-pager [label]="'commandes' | translate" [current]="page.number" [total]="page.total" [size]="page.size" (choose)="commandPage.set($event)" />
+                  } @else {
+                    <p class="card-body text-secondary mb-0">@if (filtered(commandChoice())) { {{ 'Aucune commande ne correspond à ces filtres.' | translate }} } @else { {{ "Aucune commande pour l'instant." | translate }} }</p>
+                  }
+                }
+              </tab>
+              @if (session.canManage()) {
+                <tab [heading]="'Réglages' | translate">
+                  <kiwibi-device-settings [device]="d.id" />
+                </tab>
+              }
+            </tabset>
+          </section>
+        }
+        @case ('alerts') {
+          <section class="card" [attr.aria-label]="'Alertes' | translate">
+            <kiwibi-device-rules [device]="d" />
+          </section>
+        }
+        @case ('about') {
+          <kiwibi-device-about [device]="d" (saved)="aboutSaved()" />
+        }
+      }
+      <!-- Toujours là : son nombre est sur l'onglet, et une commande se programme aussi depuis « Commandes ». -->
+      <kiwibi-device-automations [hidden]="active() !== 'automations'" [device]="d" (total)="automationTotal.set($event)" />
+      <!-- Toujours là, même cachée : c'est elle qui sait s'il y a des photos, donc s'il faut leur onglet. -->
+      <kiwibi-photos [hidden]="active() !== 'photos'" [device]="d.id" (total)="photoTotal.set($event)" />
+    </div>
+    }
+
+    <!-- Utile pour demander de l'aide, pas pour allumer une lampe. -->
+    <details class="card kb-tech">
+      <summary><i class="bi bi-info-circle" aria-hidden="true"></i>{{ 'Informations techniques' | translate }}</summary>
+      <dl>
+        <dt>{{ 'Identifiant' | translate }}</dt><dd class="kb-code">{{ d.id }}</dd>
+        @if (type(); as model) { <dt>{{ 'Modèle' | translate }}</dt><dd>{{ model }}</dd> }
+        @if (contract(); as described) {
+          <dt>{{ 'Description' | translate }}</dt>
+          <dd>{{ 'Ses mesures et ses commandes sont annoncées par la carte elle-même, pas vérifiées par Kiwibi.' | translate }}{{ described.maker ? ' (' + described.maker + ')' : '' }}</dd>
+        }
+        @if (d.version) { <dt>{{ 'Programme de la carte' | translate }}</dt><dd>{{ d.version }}</dd> }
+        @if (d.sdk) { <dt>SDK</dt><dd>{{ d.sdk }}</dd> }
+      </dl>
+    </details>
+  } @else if (!problem()) {
+    <p class="text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
+  }
+</div>

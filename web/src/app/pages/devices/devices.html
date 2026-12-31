@@ -1,0 +1,206 @@
+<kiwibi-band [heading]="'Appareils' | translate" />
+<div class="kb-content">
+  @if (tabbed()) {
+    <div class="kb-tabs-line">
+      <kiwibi-tab-bar [label]="'Rubriques des appareils' | translate" [tabs]="tabs()" [active]="active()" (choose)="open($event)" />
+    </div>
+  }
+  @if (active() === 'rooms') {
+    <div role="tabpanel" class="kb-panel" id="panel-rooms" aria-labelledby="tab-rooms"><kiwibi-tidy /></div>
+  } @else {
+  <div class="kb-panel" id="panel-list" [attr.role]="tabbed() ? 'tabpanel' : null" [attr.aria-labelledby]="tabbed() ? 'tab-list' : null">
+  <section class="card" [attr.aria-label]="'Filtres' | translate">
+    <div class="card-body kb-filters" [class.four]="arranged()">
+      <kiwibi-search [hint]="'Nom ou identifiant' | translate" (search)="search.set($event)" />
+      <div>
+        <label class="form-label" for="place">{{ 'Lieu' | translate }}</label>
+        <select id="place" class="form-select" (change)="choosePlace($any($event.target).value)">
+          <option value="" [selected]="!placeId()">{{ 'Tous les lieux' | translate }}</option>
+          @for (p of park.places(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === placeId()">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+      @if (arranged()) {
+        <div>
+          <label class="form-label" for="room">{{ 'Pièce' | translate }}</label>
+          <select id="room" class="form-select" (change)="chooseRoom($any($event.target).value)">
+            <option value="" [selected]="!room()">{{ 'Toutes les pièces' | translate }}</option>
+            @for (r of roomChoices(); track r.id) {
+              <option [value]="r.id" [selected]="r.id === room()">{{ r.name }}</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="btn-group" role="group" [attr.aria-label]="'État' | translate">
+        @for (s of states(); track s.value) {
+          <button
+            type="button" class="btn btn-plain" [class.active]="state() === s.value"
+            [attr.aria-pressed]="state() === s.value" (click)="state.set(s.value)"
+          >
+            {{ s.name }} <span class="text-secondary">{{ s.count }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (failed()) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ "La liste n'a pas pu être lue." | translate }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+
+  <section class="card" [attr.aria-label]="'Liste des appareils' | translate">
+    <div class="card-header kb-head flex-wrap">
+      <h2 class="h3 mb-0 text-nowrap">{{ 'Liste des appareils' | translate }}</h2>
+      <div class="d-flex flex-wrap gap-2">
+        @if (session.canManage() && session.member() && park.places()?.length) {
+          <button type="button" class="btn btn-primary" (click)="run(actions.edit(null))">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (rows().length) {
+      <div class="table-responsive">
+        <table class="table table-striped table-hover kb-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Appareil' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Lieu' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'Dernières mesures' | translate }}</th>
+              <th scope="col" class="d-none d-md-table-cell">{{ 'État' | translate }}</th>
+              @if (session.canManage()) {
+                <th scope="col" class="kb-fit"><span class="visually-hidden">{{ 'Actions' | translate }}</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of groups(); track group.key) {
+            @if (group.name) {
+              <tr class="kb-group">
+                <th scope="colgroup" [attr.colspan]="session.canManage() ? 5 : 4"><i class="bi me-2" [class]="group.icon" aria-hidden="true"></i>{{ group.name }}</th>
+              </tr>
+            }
+            @for (row of group.rows; track row.key) {
+              @if (row.bulb; as bulb) {
+                <!-- Un objet qui n'est pas dans la même pièce que sa carte. -->
+                <tr class="kb-openable">
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      <span class="kb-kind switch"><i class="bi" [class]="bulb.icon" aria-hidden="true"></i></span>
+                      <div class="kb-shrink">
+                        <a class="kb-name kb-open text-break" [routerLink]="['/devices', row.device.id]" [queryParams]="{ tab: 'orders' }">{{ bulb.name }}</a>
+                        <div class="small text-secondary"><i class="bi bi-diagram-2 me-1" aria-hidden="true"></i>{{ 'Relié à {{name}}' | translate: { name: row.device.name } }}</div>
+                        <div class="d-md-none small"><span class="kb-state" [class.off]="bulb.off">{{ bulb.text }}</span></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="d-none d-md-table-cell">{{ row.place }}</td>
+                  <td class="d-none d-md-table-cell"></td>
+                  <td class="d-none d-md-table-cell"><span class="kb-state" [class.off]="bulb.off">{{ bulb.text }}</span></td>
+                  @if (session.canManage()) { <td class="d-none d-md-table-cell"></td> }
+                </tr>
+              } @else {
+              <tr class="kb-openable">
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="kb-kind" [class]="row.kind.color" [title]="row.type ?? row.category">
+                      <i class="bi" [class]="row.kind.icon" aria-hidden="true"></i>
+                    </span>
+                    <div class="kb-shrink">
+                      <a class="kb-name kb-open text-break me-2" [routerLink]="['/devices', row.device.id]">{{ row.device.name }}</a>
+                      @if (row.type) {
+                        <span class="badge kb-badge">{{ row.type }}</span>
+                      }
+                      @if (row.count) {
+                        <kiwibi-fold [device]="row.device.id" [name]="row.device.name" [count]="row.count" />
+                      }
+                      <!-- Sur mobile, toute la ligne tient dans cette case. -->
+                      <div class="d-md-none">
+                        <div class="small text-secondary">{{ row.place }}</div>
+                        @for (m of row.measures; track m.metric) {
+                          <span class="me-3 text-nowrap" [title]="m.name">{{ m.text }}</span>
+                        }
+                        <div class="small">
+                          <span class="kb-state" [class.off]="!row.device.online">{{ row.state }}</span>
+                          <span class="text-secondary"> · {{ row.seen }}</span>
+                          @if (row.cause) {
+                            <div class="text-secondary">{{ row.cause }}</div>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="d-none d-md-table-cell">{{ row.place }}</td>
+                <td class="d-none d-md-table-cell">
+                  @for (m of row.measures; track m.metric) {
+                    <div class="text-nowrap"><span class="text-secondary">{{ m.name }}</span> {{ m.text }}</div>
+                  } @empty {
+                    <span class="text-secondary">{{ 'Aucune' | translate }}</span>
+                  }
+                </td>
+                <td class="d-none d-md-table-cell">
+                  <span class="kb-state" [class.off]="!row.device.online">{{ row.state }}</span>
+                  <div class="small text-secondary text-nowrap">{{ row.seen }}</div>
+                  @if (row.cause) {
+                    <div class="small text-secondary">{{ row.cause }}</div>
+                  }
+                </td>
+                @if (session.canManage()) {
+                  <td class="kb-fit">
+                    <kiwibi-more [label]="more(row.device.name)" [actions]="actionsFor(row.device)" />
+                  </td>
+                }
+              </tr>
+              @for (one of row.objects; track one.id) {
+                <tr class="kb-openable kb-sub">
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      <span class="kb-kind switch"><i class="bi" [class]="one.icon" aria-hidden="true"></i></span>
+                      <div class="kb-shrink">
+                        <a class="kb-open text-break" [routerLink]="['/devices', row.device.id]" [queryParams]="{ tab: 'orders' }">{{ one.name }}</a>
+                        <div class="d-md-none small"><span class="kb-state" [class.off]="one.off">{{ one.text }}</span></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="d-none d-md-table-cell">{{ row.place }}</td>
+                  <td class="d-none d-md-table-cell"></td>
+                  <td class="d-none d-md-table-cell"><span class="kb-state" [class.off]="one.off">{{ one.text }}</span></td>
+                  @if (session.canManage()) { <td class="d-none d-md-table-cell"></td> }
+                </tr>
+              }
+              }
+            }
+            }
+          </tbody>
+        </table>
+      </div>
+      <kiwibi-pager
+        [label]="'appareils' | translate" [current]="list()!.page.number" [total]="list()!.page.total" [size]="list()!.page.size"
+        (choose)="page.set($event)"
+      />
+    } @else {
+      <p class="card-body text-secondary mb-0">
+        @if (!list() || !park.places()) {
+          @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }
+        } @else if (park.deviceCount()) {
+          {{ 'Aucun appareil ne correspond à ces filtres.' | translate }}
+        } @else if (park.places()!.length) {
+          {{ "Aucun appareil pour l'instant." | translate }}
+        } @else if (session.isSuper()) {
+          {{ "Créez d'abord un lieu, dans le menu « Lieux ». Vous pourrez ensuite y ajouter des appareils." | translate }}
+        } @else {
+          {{ "Aucun lieu ne vous est affecté pour l'instant." | translate }}
+        }
+      </p>
+    }
+  </section>
+  </div>
+  }
+</div>

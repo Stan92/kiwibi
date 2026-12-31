@@ -1,0 +1,55 @@
+@let asks = assistant().available() && !!world().devices.length;
+@if (asks) {
+  <div class="kb-wish">
+    <label class="form-label" for="wish">{{ 'Dites ce que vous voulez' | translate }}</label>
+    <div class="kb-ask">
+      <!-- La fenêtre est déjà un formulaire : la touche Entrée s'adresse à Kiwa, pas à elle. -->
+      <input
+        #field id="wish" class="form-control" autocomplete="off" enterkeyhint="send" [attr.maxlength]="maxQuestion"
+        [placeholder]="'Allume l’entrée quand il fait nuit' | translate" aria-describedby="wish-help"
+        (keydown.enter)="$event.preventDefault(); dictate.cancel(); send(field)" />
+      <kiwibi-dictate #dictate [field]="field" [disabled]="assistant().busy()" />
+      <button type="button" class="btn btn-primary" [attr.aria-label]="'Demander à Kiwa' | translate" [title]="'Demander à Kiwa' | translate" [disabled]="assistant().busy()" (click)="dictate.cancel(); send(field)">
+        <i class="bi bi-stars" aria-hidden="true"></i>
+      </button>
+    </div>
+    <p class="small text-secondary mb-0" id="wish-help">{{ "Kiwa le prépare, vous vérifiez avant de l'activer." | translate }}</p>
+  </div>
+}
+@if (!world().devices.length) {
+  <p class="mb-0">{{ "Il faut au moins un appareil avant de créer un automatisme." | translate }}</p>
+} @else {
+  <p class="form-label" id="ideas-title">{{ (device() ? forDevice : asks ? choose : ready) | translate }}</p>
+  <div class="kb-ways" role="group" aria-labelledby="ideas-title">
+    @for (recipe of ideas(); track recipe.code) {
+      <button type="button" (click)="pick.emit(recipe)">
+        <i class="bi kb-step" [class]="recipe.icon + ' ' + recipe.family" aria-hidden="true"></i>
+        <strong>{{ recipe.name | translate }}</strong>
+      </button>
+    }
+    @if (device()) {
+      @if (commands()) {
+        <button type="button" (click)="plan.emit()">
+          <i class="bi bi-clock kb-step if" aria-hidden="true"></i>
+          <span><strong>{{ 'Le commander à une heure' | translate }}</strong><small>{{ 'Chaque jour, une fois, ou avec le soleil' | translate }}</small></span>
+        </button>
+      }
+      @if (session.member()) {
+        <button type="button" (click)="compose.emit()">
+          <i class="bi bi-plus-lg kb-step if" aria-hidden="true"></i>
+          <span><strong>{{ 'Autre chose…' | translate }}</strong><small>{{ 'Composer moi-même la suite' | translate }}</small></span>
+        </button>
+      }
+    }
+  </div>
+  @if (others().length) {
+    <details class="kb-others">
+      <summary>{{ "Avec d'autres appareils" | translate }}</summary>
+      <ul>
+        @for (recipe of others(); track recipe.code) {
+          <li><strong>{{ recipe.name | translate }}</strong><br />{{ recipe.needs | translate }}</li>
+        }
+      </ul>
+    </details>
+  }
+}
