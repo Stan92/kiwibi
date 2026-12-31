@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,13 +7,16 @@ using Kiwibi.Application;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Infrastructure.Messaging;
 using Kiwibi.Application.Mails;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Users;
 using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Messages;
 using Kiwibi.Simulator;
+using MQTTnet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -180,6 +184,46 @@ public partial class AlertTests(CloudFixture cloud)
         await RunAsync(DateTimeOffset.UtcNow + AlertWatcher.EventHold + TimeSpan.FromMinutes(1));
         Assert.NotNull(Assert.Single(await AlertsAsync(user)).ClosedAt);
         Assert.Equal(0, await OpenAsync(user));
+    }
+
+    [Fact]
+    public async Task Redemarrer_Kiwibi_n_annonce_pas_le_retour_des_cartes_restees_reliees()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await PlaceAsync(user);
+        var access = await DeviceAsync(user, place);
+        await using var device = cloud.Connectable(access);
+        await device.ConnectAsync();
+        await CloudFixture.UntilAsync(() => OnlineAsync(user, access.DeviceId), "le passage en ligne");
+        await RuleAsync(user, new("De retour", place, null, AlertKind.Online, null, null, null, 0));
+
+        // L'état que Mosquitto garde, et qu'il redonne à Kiwibi quand celui-ci redémarre.
+        var (settings, topics) = (cloud.Services.GetRequiredService<MqttSettings>(), cloud.Services.GetRequiredService<Topics>());
+        var address = topics.Status(access.DeviceId);
+        var kept = new TaskCompletionSource<byte[]>();
+        using var reader = new MqttClientFactory().CreateMqttClient();
+        reader.ApplicationMessageReceivedAsync += args => { kept.TrySetResult(args.ApplicationMessage.Payload.ToArray()); return Task.CompletedTask; };
+        await reader.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer(settings.Host, settings.Port).WithCredentials(settings.Username, settings.Password).Build());
+        await reader.SubscribeAsync(address);
+        var payload = await kept.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // Comme au démarrage : tout le monde est tenu pour hors ligne, puis chacun redit son état.
+        async Task<int> RestartAsync(bool retained, TimeSpan silent)
+        {
+            await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => d.Id == access.DeviceId)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Online, false).SetProperty(d => d.LastSeenAt, DateTimeOffset.UtcNow - silent)));
+            await cloud.Services.GetRequiredService<MessageStore>().StoreAsync(
+                [new Incoming(topics.Parse(address)!, address, payload, retained, DateTimeOffset.UtcNow)], (_, _, _) => Task.FromResult(true), CancellationToken.None);
+            Assert.True(await OnlineAsync(user, access.DeviceId));
+            await RunAsync(DateTimeOffset.UtcNow);
+            return (await AlertsAsync(user)).Count;
+        }
+
+        Assert.Equal(0, await RestartAsync(retained: true, TimeSpan.FromHours(1)));
+        // Mosquitto a redémarré aussi : la carte se relie de nouveau.
+        Assert.Equal(0, await RestartAsync(retained: false, TimeSpan.FromMinutes(1)));
+        // Muette depuis longtemps : elle était vraiment partie.
+        Assert.Equal(1, await RestartAsync(retained: false, TimeSpan.FromHours(1)));
     }
 
     [Fact]
