@@ -1,4 +1,7 @@
 {
+  "00:00": "12 AM",
+  "12:00": "12 PM",
+  "24:00": "12 AM",
   "Le même état": "The same state",
   "N'importe lequel": "Any of them",
   "Si c'est déjà le cas, il part peu après son enregistrement. Tant que l'appareil est hors ligne, rien ne part.": "If it is already the case, it starts shortly after you save it. While the device is offline, nothing is sent.",

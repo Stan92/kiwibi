@@ -23,7 +23,7 @@ test('le congélateur se réchauffe : une réponse, et la règle est active', as
     // Son nom le dit : elle est déjà choisie.
     await expect(answer(dialog, 'Quel appareil ?')).toHaveText('Sonde du congélateur (Cuisine)');
     await expect(page.getByLabel('Me prévenir au-dessus de (°C)')).toHaveValue('-15');
-    await expect(page.getByText(/Ces 7 derniers jours : .*°C/)).toBeVisible();
+    await expect(page.getByText(/Ces 7 derniers jours\s: .*°C/)).toBeVisible();
     await shot(page, 'recette-reglages');
     await dialog.getByRole('button', { name: 'Suivant' }).click();
     await expect(dialog.getByRole('heading', { name: 'Le congélateur se réchauffe' })).toBeFocused();
@@ -66,7 +66,7 @@ test('allumer quand la porte s’ouvre la nuit, puis tout éteindre le soir', as
     await expect(page.getByRole('button', { name: 'Suivant' })).toBeDisabled();
     await dialog.getByRole('group', { name: 'Quelle porte ou fenêtre ?' }).getByRole('button').first().click();
     await dialog.getByRole('group', { name: 'Quelle lampe ou prise ?' }).getByRole('button').first().click();
-    await expect(page.getByText(/La prochaine nuit : de/)).toBeVisible();
+    await expect(page.getByText(/La prochaine nuit\s: de/)).toBeVisible();
     // Revenir à la liste et reprendre une autre idée ne garde rien de la première.
     await dialog.getByRole('button', { name: 'Retour' }).click();
     await dialog.getByRole('button', { name: 'Une fenêtre est restée ouverte' }).click();
@@ -91,7 +91,7 @@ test('allumer quand la porte s’ouvre la nuit, puis tout éteindre le soir', as
 
     await openIdea(page, 'Tout éteindre le soir');
     await dialog.getByRole('button', { name: 'Suivant' }).click();
-    await expect(page.getByText(/Éteindre les lumières : Maison\. Tous les jours à 23:00/)).toBeVisible();
+    await expect(page.getByText(/Éteindre les lumières\s: Maison\. Tous les jours à 23:00/)).toBeVisible();
     await shot(page, 'recette-soir');
     await page.getByRole('button', { name: 'Activer' }).click();
     // Rangé dans un autre onglet : il s'ouvre.
@@ -105,7 +105,7 @@ test('allumer quand la porte s’ouvre la nuit, puis tout éteindre le soir', as
     await openIdea(page, 'Allumer au coucher du soleil', '/alerts');
     await dialog.getByRole('group', { name: 'Quelle lampe ou prise ?' }).getByRole('button').first().click();
     await page.getByLabel('Décalage').selectOption({ label: '15 minutes avant' });
-    await expect(page.getByText(/Prochaines fois :/)).toBeVisible();
+    await expect(page.getByText(/Prochaines fois\s:/)).toBeVisible();
     await shot(page, 'recette-soleil');
     await dialog.getByRole('button', { name: 'Suivant' }).click();
     await page.getByRole('button', { name: 'Activer' }).click();

@@ -15,7 +15,7 @@ test('demander son bulletin, puis y renoncer', async ({ page }) => {
   await setTime(card.getByRole('group', { name: 'Heure du bulletin' }), '18:30');
   await card.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(card.getByRole('status')).toContainText('Choix enregistré.');
-  await expect(card).toContainText(/Prochain : dimanche .* à 18:30/);
+  await expect(card).toContainText(/Prochain\s: dimanche .* à 18:30/);
 
   await page.reload();
   await expect(rhythm).toHaveValue('weekly');

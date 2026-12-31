@@ -71,15 +71,15 @@ test('depuis un appareil : une idée déjà remplie, une condition sur une porte
     await expect(flow.getByText('À compléter : l\'étape « Seulement si ».')).toBeVisible();
     await only.getByLabel('Quel appareil ?').selectOption({ label: 'Portes (Maison)' });
     // La valeur du moment aide à choisir.
-    await expect(only.getByText(/^En ce moment : (Ouverte|Fermée)\.$/)).toBeVisible();
-    const now = (await only.getByText(/^En ce moment : /).textContent())!.includes('Ouverte') ? 'Ouverte' : 'Fermée';
+    await expect(only.getByText(/^En ce moment\s: (Ouverte|Fermée)\.$/)).toBeVisible();
+    const now = (await only.getByText(/^En ce moment\s: /).textContent())!.includes('Ouverte') ? 'Ouverte' : 'Fermée';
     await only.getByRole('button', { name: now === 'Ouverte' ? 'Fermée' : 'Ouverte' }).click();
     await shot(page, 'condition-appareil');
     await only.getByRole('button', { name: 'OK' }).click();
     await flow.getByLabel('Nom du scénario').fill('Lampe si la porte le permet');
     // Le panneau met un instant à se fermer, et il a lui aussi un texte annoncé.
     await expect(only).toBeHidden();
-    await expect(flow.getByRole('status')).toContainText(/seulement si .* : (Ouverte|Fermée), alors Lampe/);
+    await expect(flow.getByRole('status')).toContainText(/seulement si .*\s: (Ouverte|Fermée), alors Lampe/);
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await shot(page, 'condition-frise');
     await flow.getByRole('button', { name: 'Enregistrer' }).click();

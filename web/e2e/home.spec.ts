@@ -75,7 +75,7 @@ test("l'accueil dit ce qui est à regarder, et commande les lampes pièce par pi
 
     // Rangée, l'ampoule passe dans sa pièce ; le titre ouvre les appareils de la pièce.
     await page.goto('/devices/rooms');
-    await page.getByRole('button', { name: /^Pièce de Salon :/ }).click();
+    await page.getByRole('button', { name: /^Pièce de Salon\s:/ }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Nom de la pièce').fill('Chambre');
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();

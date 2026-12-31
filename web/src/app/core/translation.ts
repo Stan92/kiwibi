@@ -28,11 +28,21 @@ class JsonLoader implements TranslateLoader {
   }
 }
 
+/** En français, un guillemet ou un « ? » ne passe jamais seul à la ligne : son espace devient insécable. */
+export const unbroken = (text: string): string => text.replace(/« /g, '«\u00a0').replace(/ (?=[»:;?!](?:\W|$))/g, '\u00a0');
+
 /** Sans traduction (le français) : la clé elle-même, avec ses paramètres. */
 class KeyAsText implements MissingTranslationHandler {
   private readonly parser = inject(TranslateParser);
   handle({ key, interpolateParams }: MissingTranslationHandlerParams): string {
     return this.parser.interpolate(key, interpolateParams as InterpolationParameters) ?? key;
+  }
+}
+
+/** Le même à l'écran, avec ses espaces insécables ; les essais Vitest comparent des textes simples. */
+class KeyOnScreen extends KeyAsText {
+  override handle(params: MissingTranslationHandlerParams): string {
+    return super.handle({ ...params, key: unbroken(params.key) });
   }
 }
 
@@ -42,7 +52,7 @@ let service: TranslateService | undefined;
 /** Pour app.config.ts : la page attend les textes de sa langue avant de s'afficher. */
 export function provideTranslation() {
   return [
-    provideTranslateService({ loader: provideTranslateLoader(JsonLoader), missingTranslationHandler: provideMissingTranslationHandler(KeyAsText) }),
+    provideTranslateService({ loader: provideTranslateLoader(JsonLoader), missingTranslationHandler: provideMissingTranslationHandler(KeyOnScreen) }),
     provideAppInitializer(() => {
       service = inject(TranslateService);
       const translate = service;

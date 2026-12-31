@@ -43,7 +43,7 @@
           #slider type="range" min="0" [max]="last()" step="1" [value]="minute()" [attr.aria-label]="'Heure' | translate" [attr.aria-valuetext]="hour()"
           (input)="slide(slider)" (change)="settle()"
         />
-        <div class="ends" aria-hidden="true"><span>00:00</span><span>12:00</span><span>24:00</span></div>
+        <div class="ends" aria-hidden="true"><span>{{ '00:00' | translate }}</span><span>{{ '12:00' | translate }}</span><span>{{ '24:00' | translate }}</span></div>
       </div>
     </section>
 
