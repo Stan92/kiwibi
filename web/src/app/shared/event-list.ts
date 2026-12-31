@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Catalog } from '../core/catalog';
 import { DeviceElement } from '../core/elements';
 import { describe } from '../core/events';
@@ -11,7 +12,7 @@ import { Swatch } from './swatch';
 /** Des événements, du plus récent au plus ancien. */
 @Component({
   selector: 'kiwibi-events',
-  imports: [RouterLink, Swatch],
+  imports: [RouterLink, Swatch, TranslatePipe],
   template: `
     <ul class="kb-events">
       @for (row of rows(); track row.event.id) {
@@ -35,7 +36,9 @@ import { Swatch } from './swatch';
             }
           </div>
           <div class="kb-event-end small text-secondary">
-            <time [attr.datetime]="row.event.at">{{ row.at }}</time>
+            <a routerLink="/moments" [queryParams]="{ device: row.event.deviceId, at: row.event.at }" [attr.aria-label]="'Revoir ce moment, {{time}}' | translate: { time: row.at }">
+              <time [attr.datetime]="row.event.at">{{ row.at }}</time>
+            </a>
             @if (row.status) {
               <span [class.kb-event-failed]="row.alert">{{ row.status }}</span>
             }

@@ -32,8 +32,11 @@ import { Trail, markIcons } from './trail';
                 @if (opened() === row.key) {
                   <div class="detail">
                     <kiwibi-trail [items]="row.story.items" />
-                    @if (row.offline || row.question) {
+                    @if (place() || row.offline || row.question) {
                       <div class="d-flex flex-wrap gap-2">
+                        @if (place(); as site) {
+                          <a class="btn btn-plain" routerLink="/moments" [queryParams]="{ place: site, at: row.at }"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>{{ 'Revoir ce moment' | translate }}</a>
+                        }
                         @if (row.offline; as device) {
                           <a class="btn btn-plain" [routerLink]="['/devices', device]"><i class="bi bi-wifi-off me-1" aria-hidden="true"></i>{{ 'Pourquoi hors ligne ?' | translate }}</a>
                         }
@@ -60,6 +63,8 @@ export class ScenarioRuns {
   /** Son nom enregistré, pour la question à Kiwa. */
   readonly name = input.required<string>();
   readonly names = input.required<Names>();
+  /** Son lieu, pour revoir un départ. */
+  readonly place = input<string | null>(null);
   /** Un appareil est-il en ligne en ce moment ? */
   readonly online = input.required<(device: string) => boolean | undefined>();
 
@@ -71,7 +76,7 @@ export class ScenarioRuns {
   protected readonly rows = computed(() => (this.page()?.items ?? []).map((run) => {
     const story = runStory(run, this.names());
     return {
-      key: `${run.at} ${run.back}`, story, icon: run.result === 'held' ? 'bi-slash-circle' : run.result === 'stopped' ? 'bi-stop-circle' : run.result === 'sent' ? 'bi-send' : markIcons[story.mark],
+      key: `${run.at} ${run.back}`, at: run.at, story, icon: run.result === 'held' ? 'bi-slash-circle' : run.result === 'stopped' ? 'bi-stop-circle' : run.result === 'sent' ? 'bi-send' : markIcons[story.mark],
       offline: story.missed && this.online()(story.missed) === false ? story.missed : null,
       question: this.assistant.available() ? this.questionOn(run, story) : null,
     };

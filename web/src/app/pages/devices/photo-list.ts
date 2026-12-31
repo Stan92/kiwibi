@@ -74,7 +74,7 @@ export class PhotoList {
   protected readonly photos = latest(this.list, this.device);
   protected readonly rows = computed(() =>
     this.photos()!.items.map(({ id, signal, data, at }) => ({
-      id, name: this.catalog.of(this.device()).name(signal ?? ''), detail: [dateTime(at), reportOf(data)].filter(Boolean).join(' · '),
+      id, at, name: this.catalog.of(this.device()).name(signal ?? ''), detail: [dateTime(at), reportOf(data)].filter(Boolean).join(' · '),
       // Seule une détection de personne peut être démentie ; null : rien à en dire.
       refuted: signal === personSignal ? refuted(data) : null,
     })),
@@ -85,8 +85,8 @@ export class PhotoList {
     refreshOnChange(() => this.list.reload());
   }
 
-  protected async open({ id, name, detail, refuted }: { id: string; name: string; detail: string; refuted: boolean | null }): Promise<void> {
-    const shown = await this.dialogs.open(PhotoDialog, { photo: id, name, detail, refuted });
+  protected async open({ id, at, name, detail, refuted }: { id: string; at: string; name: string; detail: string; refuted: boolean | null }): Promise<void> {
+    const shown = await this.dialogs.open(PhotoDialog, { photo: id, name, detail, refuted, at, device: this.device() });
     if (shown.removal) await this.remove(t('Supprimer une photo'), t('« {{name}} », {{detail}}.', { name, detail }), [id]);
     else if (shown.done) this.list.reload();
   }
