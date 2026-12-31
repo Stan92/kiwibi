@@ -40,19 +40,41 @@ public interface IMailTransport
     /// <exception cref="MailRefusedException">Le message est refusé.</exception>
     /// <exception cref="ServiceUnavailableException">Le serveur ne répond pas, ou pas pour le moment.</exception>
     Task SendAsync(MimeMessage message, CancellationToken stop);
+
+    /// <summary>Le serveur accepte-t-il la connexion et le mot de passe ? Rien n'est envoyé.</summary>
+    Task<bool> AnswersAsync(CancellationToken stop);
 }
 
 /// <summary>Une connexion par message : il en part peu, et le client SMTP ne se partage pas entre deux envois.</summary>
 public sealed class SmtpTransport(SmtpSettings settings) : IMailTransport
 {
+    private async Task OpenAsync(SmtpClient client, CancellationToken stop)
+    {
+        await client.ConnectAsync(settings.Serveur, settings.Port,
+            settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, stop);
+        if (settings.Utilisateur.Length > 0) await client.AuthenticateAsync(settings.Utilisateur, settings.MotDePasse, stop);
+    }
+
+    public async Task<bool> AnswersAsync(CancellationToken stop)
+    {
+        using var client = new SmtpClient();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            await OpenAsync(client, limit.Token);
+            await client.DisconnectAsync(true, limit.Token);
+            return true;
+        }
+        catch (Exception) when (!stop.IsCancellationRequested) { return false; }
+    }
+
     public async Task SendAsync(MimeMessage message, CancellationToken stop)
     {
         using var client = new SmtpClient();
         try
         {
-            await client.ConnectAsync(settings.Serveur, settings.Port,
-                settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, stop);
-            if (settings.Utilisateur.Length > 0) await client.AuthenticateAsync(settings.Utilisateur, settings.MotDePasse, stop);
+            await OpenAsync(client, stop);
             await client.SendAsync(message, stop);
             await client.DisconnectAsync(true, stop);
         }
@@ -71,8 +93,9 @@ public sealed class SmtpTransport(SmtpSettings settings) : IMailTransport
 }
 
 /// <summary>Envoie les e-mails. Une seule file, vidée en arrière-plan, pour ceux que personne n'attend.</summary>
+/// <param name="book">Compte les envois, pour la page « État du service » de l'administration.</param>
 /// <param name="sandboxDomain">Le domaine des adresses du bac à sable (Kiwibi:Sandbox:MailDomain), où rien ne part.</param>
-public sealed class SmtpMailer(SmtpSettings settings, Uri site, string? sandboxDomain, IMailTransport transport, ILogger<SmtpMailer> logger) : BackgroundService, IMailer
+public sealed class SmtpMailer(SmtpSettings settings, Uri site, string? sandboxDomain, IMailTransport transport, ILogger<SmtpMailer> logger, MailBook? book = null) : BackgroundService, IMailer
 {
     private readonly Uri _logo = settings.LogoUrl.Length > 0 ? new Uri(settings.LogoUrl) : new Uri(site, "mail-brand.png");
     private readonly ResiliencePipeline _resilience = Resilience.Control();
@@ -104,11 +127,13 @@ public sealed class SmtpMailer(SmtpSettings settings, Uri site, string? sandboxD
         try
         {
             await _resilience.ExecuteAsync(async token => await transport.SendAsync(Message(mail), token), stop);
+            if (book is not null) await book.NoteAsync(MailOutcome.Sent, stop);
             return true;
         }
         catch (Exception e) when (e is MailRefusedException or ServiceUnavailableException or BrokenCircuitException or TimeoutRejectedException)
         {
             logger.LogError("E-mail non envoyé : {Reason}", e.Message);
+            if (book is not null) await book.NoteAsync(e is MailRefusedException ? MailOutcome.Refused : MailOutcome.Failed, stop);
             return false;
         }
     }

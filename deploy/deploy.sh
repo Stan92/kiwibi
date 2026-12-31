@@ -54,7 +54,7 @@ if [ -n "${token:-}" ]; then
 fi
 
 # La nouvelle version peut modifier la base : on garde celle d'avant.
-if [ -n "$(docker compose ps --status running -q postgres 2>/dev/null)" ]; then ./backup.sh; fi
+if [ -n "$(docker compose ps --status running -q postgres 2>/dev/null)" ]; then ./backup.sh --recent 15; fi
 
 use "$version"
 if up; then

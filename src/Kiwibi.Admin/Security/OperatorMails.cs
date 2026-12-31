@@ -1,4 +1,5 @@
 using Kiwibi.Admin.Domain;
+using Kiwibi.Core.Service;
 using Kiwibi.Application.Mails;
 
 namespace Kiwibi.Admin.Security;
@@ -61,6 +62,46 @@ public sealed class OperatorMails(IMailer mailer, Uri site)
             [T($"Bonjour {person.DisplayName},"), .. notes.Select(n => T($"{n.Account} : {n.Text}"))],
             T("Cochez « Fait » dans l'onglet « Notes » du compte une fois la chose faite."),
             new MailButton(T("Ouvrir l'administration"), new Uri(site, "dashboard").AbsoluteUri)), Limited: false, person.Language));
+
+    /// <summary>Un point de « État du service » demande une action, dure encore, ou est réglé.</summary>
+    public Task<bool> ServiceAsync(Operator person, HealthMail kind, HealthSubject subject, CancellationToken stop)
+    {
+        var (name, what, advice) = Words(subject);
+        return mailer.SendAsync(new Mail(person.Email!, person.DisplayName, kind switch
+            {
+                HealthMail.Over => T($"C'est réglé : {name}"),
+                HealthMail.Reminder => T($"Toujours à régler : {name}"),
+                _ => T($"À regarder : {name}"),
+            }, new MailContent(
+            kind == HealthMail.Over ? T("C'est réglé") : T("Le serveur de Kiwibi demande votre attention"),
+            kind == HealthMail.Over
+                ? [T($"Bonjour {person.DisplayName},"), T($"Ce point va de nouveau bien : {name}.")]
+                : [T($"Bonjour {person.DisplayName},"), what, advice],
+            kind == HealthMail.Over ? T("Il n'y a rien à faire.") : T("Un seul rappel par jour tant que cela dure, et un dernier e-mail quand c'est réglé."),
+            new MailButton(T("Ouvrir « État du service »"), new Uri(site, "service").AbsoluteUri)), Limited: false, person.Language), stop);
+    }
+
+    private static (Text Name, Text What, Text Advice) Words(HealthSubject subject) => subject switch
+    {
+        HealthSubject.Backups => (T("les sauvegardes"), T("La dernière sauvegarde a échoué, ou date de plus de 26 heures."),
+            T("Les données récentes ne sont plus à l'abri. Lancez « backup.sh » sur le serveur pour en voir la raison.")),
+        HealthSubject.Disk => (T("la place sur le disque"), T("Le disque du serveur se remplit."),
+            T("Plein, il arrêterait la base et les sauvegardes. Libérez de la place sans attendre.")),
+        HealthSubject.Mails => (T("l'envoi des e-mails"), T("Les e-mails de Kiwibi ne partent plus."),
+            T("Alertes, invitations et mots de passe oubliés n'arrivent pas à vos clients. Vérifiez le compte du serveur d'envoi.")),
+        HealthSubject.Certificates => (T("les certificats"), T("Un certificat se termine bientôt, ou ne se lit plus."),
+            T("Une fois terminé, les navigateurs ou les cartes refuseraient de se connecter. Vérifiez son renouvellement.")),
+        _ => (T("les services du serveur"), T("Un service dont Kiwibi a besoin ne répond plus."),
+            T("La page « État du service » dit lequel. Regardez son journal sur le serveur.")),
+    };
+
+    /// <summary>L'e-mail d'essai demandé depuis « État du service ».</summary>
+    public Task<bool> TryAsync(Operator person, CancellationToken stop) =>
+        mailer.SendAsync(new Mail(person.Email!, person.DisplayName, T("E-mail d'essai de Kiwibi"), new MailContent(
+            T("Les e-mails partent bien"),
+            [T($"Bonjour {person.DisplayName},"), T("Vous avez demandé cet essai depuis « État du service ».")],
+            T("Il n'y a rien à faire."),
+            new MailButton(T("Ouvrir « État du service »"), new Uri(site, "service").AbsoluteUri)), Language: person.Language), stop);
 
     /// <summary>Quelqu'un a créé son compte avec l'invitation de ce collaborateur.</summary>
     public void CustomerJoined(Operator person, string email, string account, Guid accountId) =>

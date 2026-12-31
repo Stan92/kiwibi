@@ -66,10 +66,29 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : I
     public DbSet<HelpAssignment> HelpAssignments => Set<HelpAssignment>();
     public DbSet<AccountNote> Notes => Set<AccountNote>();
 
+    // « État du service » : ce que Kiwibi et « backup.sh » comptent par jour, et ce que l'administration en retient.
+    public IQueryable<MailDay> MailDays => Set<MailDay>().AsNoTracking();
+    public IQueryable<BackupDay> BackupDays => Set<BackupDay>().AsNoTracking();
+    public DbSet<ServiceIncident> ServiceIncidents => Set<ServiceIncident>();
+    public DbSet<ServiceSeen> ServicesSeen => Set<ServiceSeen>();
+    public DbSet<DiskDay> DiskDays => Set<DiskDay>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.HasDefaultSchema(Schema);
+
+        builder.Entity<MailDay>(e => { ServiceDays.Map(e); e.ToTable("MailDays", "public", t => t.ExcludeFromMigrations()); });
+        builder.Entity<BackupDay>(e => { ServiceDays.Map(e); e.ToTable("BackupDays", "public", t => t.ExcludeFromMigrations()); });
+        builder.Entity<ServiceIncident>(e =>
+        {
+            e.ToTable("ServiceIncidents");
+            e.Property(i => i.Subject).HasConversion<string>().HasMaxLength(20);
+            // Un seul souci ouvert par sujet.
+            e.HasIndex(i => i.Subject).IsUnique().HasFilter("\"EndedAt\" IS NULL");
+        });
+        builder.Entity<ServiceSeen>(e => { e.ToTable("ServicesSeen"); e.HasKey(s => s.Name); e.Property(s => s.Name).HasMaxLength(200); });
+        builder.Entity<DiskDay>(e => { e.ToTable("DiskDays"); e.HasKey(d => d.Day); });
 
         builder.Entity<Operator>(e =>
         {

@@ -138,6 +138,9 @@ import { SearchPanel } from '@kiwibi/shared/search/search-panel';
             <i class="bi bi-patch-question" aria-hidden="true"></i><span class="label">{{ 'Questions sans réponse' | translate }}</span>
           </a>
           @if (session.isSuper()) {
+            <a routerLink="/service" routerLinkActive="active" ariaCurrentWhenActive="page">
+              <i class="bi bi-hdd-rack" aria-hidden="true"></i><span class="label">{{ 'État du service' | translate }}</span>
+            </a>
             <a routerLink="/operators" routerLinkActive="active" ariaCurrentWhenActive="page">
               <i class="bi bi-person-badge" aria-hidden="true"></i><span class="label">{{ 'Collaborateurs' | translate }}</span>
             </a>

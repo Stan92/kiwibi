@@ -93,6 +93,19 @@ namespace Kiwibi.Admin.Persistence.Migrations
                     b.ToTable("AssistantSettings", "admin");
                 });
 
+            modelBuilder.Entity("Kiwibi.Admin.Domain.DiskDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Free")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("DiskDays", "admin");
+                });
+
             modelBuilder.Entity("Kiwibi.Admin.Domain.HelpAssignment", b =>
                 {
                     b.Property<Guid>("ThreadId")
@@ -477,6 +490,49 @@ namespace Kiwibi.Admin.Persistence.Migrations
                     b.HasIndex("OperatorId");
 
                     b.ToTable("OperatorSessions", "admin");
+                });
+
+            modelBuilder.Entity("Kiwibi.Admin.Domain.ServiceIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Since")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("ToldAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Subject")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("ServiceIncidents", "admin");
+                });
+
+            modelBuilder.Entity("Kiwibi.Admin.Domain.ServiceSeen", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("ServicesSeen", "admin");
                 });
 
             modelBuilder.Entity("Kiwibi.Admin.Domain.SupportAccount", b =>
@@ -990,6 +1046,31 @@ namespace Kiwibi.Admin.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.BackupDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("TotalBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("BackupDays", "public", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.CatalogName", b =>
                 {
                     b.Property<string>("Key")
@@ -1042,6 +1123,37 @@ namespace Kiwibi.Admin.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("FleetLimits", "public", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.MailDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FailingSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Refused")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Sent")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("MailDays", "public", t =>
                         {
                             t.ExcludeFromMigrations();
                         });

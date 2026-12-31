@@ -48,6 +48,7 @@ public class Program
         builder.Services.AddHostedService<UseCases.CustomerInvitationListener>();
         builder.Services.AddSingleton<UseCases.NoteReminders>();
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.NoteReminders>());
+        builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.ServiceWatcher>());
         builder.Services.AddKiwibiProtection(builder.Configuration);
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -72,6 +73,7 @@ public class Program
         api.MapGroup("/invitations").MapCustomerInvitations();
         api.MapGroup("/grafana").AddEndpointFilter<SuperAdministratorFilter>().MapGrafana();
         api.MapFleet();
+        api.MapGroup("/service").AddEndpointFilter<SuperAdministratorFilter>().MapService();
         api.MapWelcome();
         api.MapSandboxLimits();
         var ai = api.MapGroup("/ai");
@@ -139,6 +141,10 @@ public class Program
         services.AddScoped<OperatorPseudonyms>();
         services.AddScoped<AdminReadings>();
         services.AddKiwaOutputs();
+        // « État du service » : ce que l'administration vérifie elle-même.
+        services.AddSingleton<UseCases.IServiceProbes, UseCases.ServiceProbes>();
+        services.AddSingleton<UseCases.ServiceWatcher>();
+        services.AddSingleton<Kiwibi.Application.Infrastructure.Mailing.MailBook>();
         // Un seul serveur d'administration : le fil des conversations reste dans sa mémoire.
         services.AddDistributedMemoryCache();
         services.AddScoped<ConversationThreads>();

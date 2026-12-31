@@ -50,7 +50,8 @@ export class AdminLive {
 }
 
 const BACKGROUND = new HttpContextToken(() => false);
-const background = new HttpContext().set(BACKGROUND, true);
+/** Une relecture faite seule : elle ne compte pas comme activité. */
+export const background = new HttpContext().set(BACKGROUND, true);
 
 /**
  * La demande d'une ressource (aucune tant que « request » rend undefined), refaite d'elle-même quand Kiwibi annonce un changement, au plus toutes les 2 s. Avec

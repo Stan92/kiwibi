@@ -31,7 +31,7 @@ public sealed partial class AdminReadings(
     IQueryHandler<ListOrders, Page<OrderRow>> orders,
     IQueryHandler<ListAnnouncements, Page<AnnouncementRow>> announcements,
     IQueryHandler<ListNeeds, Page<NeedRow>> needs,
-    IQueryHandler<GetFleetHealth, FleetHealthView> fleet)
+    IQueryHandler<GetFleetHealth, FleetHealthView> fleet, ServiceWatcher service)
 {
     private const int MaxNotes = 2;
     private int _notes;
@@ -50,7 +50,7 @@ public sealed partial class AdminReadings(
         Tool(ListInvitationsAsync, "list_sign_up_invitations"),
         Tool(ListJournalAsync, "list_journal"), Tool(ListCatalogAsync, "list_catalog"), Tool(ListAnnouncementsAsync, "list_announcements"),
         Tool(ListNeedsAsync, "list_needs"), Tool(CountDevicesAsync, "count_devices"), Tool(CountAccountsAsync, "count_accounts"),
-        Tool(CountAiCallsAsync, "count_ai_calls"), Tool(GetFleetHealthAsync, "get_fleet_health"), .. current.Role == OperatorRole.SuperAdministrator ? [Tool(ListOperatorsAsync, "list_operators")] : Array.Empty<AIFunction>(),
+        Tool(CountAiCallsAsync, "count_ai_calls"), Tool(GetFleetHealthAsync, "get_fleet_health"), .. current.Role == OperatorRole.SuperAdministrator ? [Tool(ListOperatorsAsync, "list_operators"), Tool(GetServiceHealthAsync, "get_service_health")] : Array.Empty<AIFunction>(),
         Tool(NoteUnansweredAsync, "note_unanswered"),
     ];
 
@@ -68,6 +68,9 @@ public sealed partial class AdminReadings(
 
     [Description("L'état du parc par modèle, version de l'application et SDK, tous comptes confondus : cartes, comptes, en ligne maintenant, coupures par carte et par jour sur 7 jours, plantages sur 7 jours (« crashes », toutes cartes de la ligne ensemble, SDK 0.9.0 et suivants). « cutsMore » : cette version se coupe au moins deux fois plus que « previous », la précédente du même modèle et du même SDK, avec au moins 5 cartes de chaque côté. « thresholds » : les seuils que voient les clients.")]
     private async Task<object> GetFleetHealthAsync(CancellationToken stop = default) => await fleet.HandleAsync(new GetFleetHealth(), stop);
+
+    [Description("L'état du serveur de Kiwibi (page « État du service ») : sauvegardes, disque, e-mails, certificats, services, et ce qui s'est passé. Niveaux : good, unknown (rien ne permet de le dire), warning, problem. « at » : quand cela a été vérifié. Tailles en octets.")]
+    private async Task<object> GetServiceHealthAsync(CancellationToken stop = default) => await service.LatestAsync(stop);
 
     [Description("Les chiffres du parc : comptes, suspendus, créés ce mois-ci, appareils, en ligne, appels des clients à l'IA ce mois-ci, comptes « à accompagner » (« toWelcome » : sans carte jamais connectée après le délai de l'e-mail d'aide).")]
     private async Task<object> GetFiguresAsync(CancellationToken stop = default) => await figures.HandleAsync(new GetFigures(), stop);

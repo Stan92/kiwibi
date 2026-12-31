@@ -59,12 +59,37 @@ public sealed class AdminFixture : WebApplicationFactory<Kiwibi.Admin.Program>, 
             services.AddSingleton(Mailer);
             services.AddSingleton<Kiwibi.Application.Ai.IAiKeyChecker>(AiKeys);
             services.AddSingleton<Kiwibi.Application.Ai.IAiClients>(Brain);
+            // « État du service » ne se vérifie pas seul : les essais l'appellent, à l'heure qu'ils veulent.
+            services.AddSingleton<IServiceProbes>(Machine);
+            services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, ServiceWatcher> && d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)));
         });
     }
 
     /// <summary>À la place des services d'IA, comme pour Kiwibi.</summary>
     public CloudFixture.KeyDesk AiKeys { get; } = new();
     public Brain Brain { get; } = new();
+
+    public FakeServer Machine { get; } = new();
+
+    /// <summary>Un serveur imaginaire, que les essais mettent en panne.</summary>
+    public sealed class FakeServer : IServiceProbes
+    {
+        public HashSet<string> Down { get; } = [];
+        public long Free { get; set; } = 700;
+        public IReadOnlyList<ServiceTarget> Targets { get; } = [new("mosquitto", "", true), new("video", "", false)];
+        public IReadOnlyList<(string Name, string Host, int Port)> Certificates { get; } = [("app.kiwibi.example", "app.kiwibi.example", 443)];
+        public Task<bool> AnswersAsync(ServiceTarget target, CancellationToken stop) => Task.FromResult(!Down.Contains(target.Name));
+        public Task<DateTimeOffset?> CertificateEndAsync(string host, int port, CancellationToken stop) => Task.FromResult<DateTimeOffset?>(DateTimeOffset.UtcNow.AddYears(1));
+        public Task<bool?> MailServerAnswersAsync(CancellationToken stop) => Task.FromResult<bool?>(true);
+        public MachineState Machine(DateTimeOffset now) => new(Free, 1000, 4, 16, now.AddDays(-30));
+    }
+
+    /// <summary>Ce que feraient « backup.sh » ou Kiwibi : une écriture avec le propriétaire de la base.</summary>
+    public async Task OwnerAsync(FormattableString sql)
+    {
+        await using var scope = _kiwibi!.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Database.ExecuteSqlInterpolatedAsync(sql);
+    }
 
     public IMailer Mailer { get; } = CreateMailer();
 

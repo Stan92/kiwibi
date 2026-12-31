@@ -293,6 +293,7 @@ public static class ServiceRegistration
     /// <summary>Sans serveur d'envoi réglé, rien n'est enregistré : les cas d'usage savent s'en passer.</summary>
     private static void AddMails(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<MailBook>();
         if (services.AddMailer(configuration) is { } site)
             services.AddSingleton(provider => new AccountMails(provider.GetRequiredService<IMailer>(), site, provider.GetRequiredService<Kiwibi.Application.Notifications.UnsubscribeTokens>()));
     }
