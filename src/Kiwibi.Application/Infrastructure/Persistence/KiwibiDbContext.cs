@@ -89,6 +89,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<SignIn> SignIns => Set<SignIn>();
     public DbSet<Webhook> Webhooks => Set<Webhook>();
     public DbSet<WallScreen> WallScreens => Set<WallScreen>();
+    public DbSet<Pass> Passes => Set<Pass>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<WebhookAttempt> WebhookAttempts => Set<WebhookAttempt>();
     public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
@@ -300,6 +301,22 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             // Son utilisateur à lui : le supprimer emporte l'écran. ManagedBy n'est pas une clé : l'écran survit au
             // départ de cette personne, il ne voit simplement plus rien jusqu'à ce qu'un administrateur le reprenne.
             e.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Pass>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(p => p.AccountId == AccountId);
+            e.Property(p => p.Name).HasMaxLength(Kiwibi.Core.Passes.PassRules.MaxName);
+            e.Property(p => p.TimeZone).HasMaxLength(64);
+            e.Property(p => p.Things).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, WidgetJson),
+                text => JsonSerializer.Deserialize<List<Kiwibi.Core.Walls.WallWidget>>(text, WidgetJson)!,
+                new ValueComparer<List<Kiwibi.Core.Walls.WallWidget>>((a, b) => a!.SequenceEqual(b!), v => v.Count, v => v.ToList()));
+            e.Property(p => p.LinkHash).HasMaxLength(64);
+            e.HasIndex(p => p.LinkHash).IsUnique().HasFilter("\"LinkHash\" IS NOT NULL");
+            e.HasIndex(p => p.UserId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Webhook>(e =>

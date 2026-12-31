@@ -149,6 +149,11 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
                 && entry.Property(nameof(SupportGrant.ClosedAt)).OriginalValue is null && g.ClosedAt is not null:
                 action = ChangeAction.Deleted;
                 break;
+            case Pass p when entry.State == EntityState.Modified:
+                // Un lien refait n'est pas un réglage ; retiré, l'accès est supprimé pour qui lit l'historique.
+                if (entry.Property(nameof(Pass.EndedAt)).OriginalValue is not null || p.EndedAt is null) return null;
+                action = ChangeAction.Deleted;
+                break;
         }
         if (await IdentifyAsync(entry.Entity, names, stop) is not { } target) return null;
         // Un appareil changé de lieu se voit des administrateurs de l'ancien comme du nouveau.
@@ -180,6 +185,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             s.DeviceId is { } card ? await names.PlacesOfAsync(card, stop) : [s.PlaceId!.Value]),
         Webhook w => new(w.AccountId, ChangeSubject.Webhook, w.Id.ToString(), w.Name, w.PlaceIds),
         WallScreen w => new(w.AccountId, ChangeSubject.Wall, w.Id.ToString(), w.Name, w.PlaceIds),
+        Pass p => new(p.AccountId, ChangeSubject.Pass, p.Id.ToString(), p.Name, [p.PlaceId]),
         AiKey k => new(k.AccountId, ChangeSubject.AiKey, k.Provider.ToString(), ProviderName(k.Provider), []),
         SupportGrant g => new(g.AccountId, ChangeSubject.Assistance, g.Id.ToString(), g.Reason ?? "", []),
         _ => null,

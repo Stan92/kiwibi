@@ -100,6 +100,7 @@ api.MapAssistance();
 api.MapTrash();
 api.MapWebhooks();
 api.MapWalls();
+api.MapPasses();
 api.MapFleet();
 api.MapHelp();
 api.MapSearch();

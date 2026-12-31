@@ -34,6 +34,24 @@ internal static class WallButtons
             && (kind.States is not null || kind.Orders.Any(o => own.FindOrder(Elements.OrderCode(kind.Kind, o.Code)) is { } order && WallRules.Fits(order)));
     }
 
+    /// <summary>
+    /// Donne l'ordre d'un bouton choisi, pour un écran mural ou un invité de passage : seulement un bouton de la liste, et
+    /// seulement son ordre (ou un ordre de son ampoule). Le reste (appareil en ligne, valeurs) est vérifié comme partout.
+    /// </summary>
+    public static async Task<Result<DeviceCommandView>> PressAsync(
+        KiwibiDbContext db, CatalogCache catalogs, SendDeviceCommandHandler send, List<WallWidget> widgets, int index,
+        string? type, Dictionary<string, string>? data, CancellationToken stop)
+    {
+        if (index < 0 || index >= widgets.Count || widgets[index] is not { Kind: WidgetKind.Button } button) return Error.NotFound;
+        if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == button.DeviceId, stop) is not { } device) return Error.NotFound;
+        var own = (await catalogs.GetAsync(Language.Current, stop)).For(device.Contract);
+        var aimed = button.Element is null
+            ? type == button.Type
+            : Elements.Split(type) is var (kind, _) && kind == button.Type && data?.GetValueOrDefault(Elements.DataKey) == button.Element;
+        if (!aimed || own.FindOrder(type) is not { } order || !WallRules.Fits(order)) return Error.Forbidden;
+        return await send.HandleAsync(new SendDeviceCommand(device.Id, type, data), stop);
+    }
+
     /// <summary>Les boutons de l'écran dont l'appareil est encore visible depuis lui.</summary>
     public static async Task<List<WallButtonView>> ViewsAsync(KiwibiDbContext db, WallScreen wall, CancellationToken stop)
     {
@@ -96,17 +114,6 @@ public sealed class PressWallButtonHandler(
     {
         if (current.Wall is not { Commands: true } session) return Error.Forbidden;
         var wall = await db.WallScreens.AsNoTracking().SingleAsync(w => w.Id == session.Id, stop);
-        if (command.Index < 0 || command.Index >= wall.Widgets.Count || wall.Widgets[command.Index] is not { Kind: WidgetKind.Button } button)
-            return Error.NotFound;
-        if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == button.DeviceId, stop) is not { } device) return Error.NotFound;
-
-        var own = (await catalogs.GetAsync(Language.Current, stop)).For(device.Contract);
-        var aimed = button.Element is null
-            ? command.Type == button.Type
-            : Elements.Split(command.Type) is var (kind, _) && kind == button.Type
-              && command.Data?.GetValueOrDefault(Elements.DataKey) == button.Element;
-        if (!aimed || own.FindOrder(command.Type) is not { } order || !WallRules.Fits(order)) return Error.Forbidden;
-        // Le rôle a été vérifié pour l'écran ; le bouton, ici. Le reste (appareil en ligne, valeurs) est vérifié comme partout.
-        return await send.HandleAsync(new SendDeviceCommand(device.Id, command.Type, command.Data), stop);
+        return await WallButtons.PressAsync(db, catalogs, send, wall.Widgets, command.Index, command.Type, command.Data, stop);
     }
 }

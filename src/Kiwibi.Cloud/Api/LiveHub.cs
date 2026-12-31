@@ -23,6 +23,12 @@ public sealed class LiveHub(KiwibiDbContext db, CurrentAccount current, TimeProv
             Context.Abort();
             return;
         }
+        // Le groupe d'un lieu dit quand un détecteur s'active : pas pour un invité, dont la page se relit seule.
+        if (current.Pass is not null)
+        {
+            Context.Abort();
+            return;
+        }
         // Si ses lieux changent, la liaison suit à son prochain renouvellement, dans les dix minutes. D'ici là, elle
         // ne reçoit que des identifiants : les données, elles, sont relues avec les droits du moment.
         // Une assistance voit tout le compte, même un lieu ajouté pendant qu'elle est ouverte.

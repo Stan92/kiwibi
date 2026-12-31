@@ -180,6 +180,9 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         var walls = await db.WallScreens.Select(w => w.UserId).ToListAsync(stop);
         await Erase(db.WallScreens);
         await db.Users.Where(u => walls.Contains(u.Id)).ExecuteDeleteAsync(stop);
+        var passes = await db.Passes.Select(p => p.UserId).ToListAsync(stop);
+        await Erase(db.Passes);
+        await db.Users.Where(u => passes.Contains(u.Id)).ExecuteDeleteAsync(stop);
         await Erase(db.SettingChanges);
         await Erase(db.PlaceAccess);
         await Erase(db.Rooms);

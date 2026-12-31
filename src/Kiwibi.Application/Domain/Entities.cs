@@ -1567,3 +1567,40 @@ public sealed class WallScreen : IAccountOwned
     public DateTimeOffset? LinkedAt { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
 }
+
+/// <summary>
+/// Un accès de passage : quelques boutons, ambiances et mesures d'un lieu, confiés quelques jours à quelqu'un sans compte.
+/// Comme un écran mural, il a son propre utilisateur, membre d'aucun compte et sans mot de passe. Il ne se modifie pas : on
+/// en donne un autre.
+/// </summary>
+public sealed class Pass : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AccountId { get; set; }
+    /// <summary>Pour qui : « Voisine ».</summary>
+    public required string Name { get; set; }
+    /// <summary>Son utilisateur à lui, auteur des commandes envoyées. Le supprimer emporte l'accès.</summary>
+    public Guid UserId { get; set; }
+    /// <summary>Qui l'a donné : l'accès s'arrête si cette personne ne gère plus le lieu.</summary>
+    public Guid GivenBy { get; set; }
+    public Guid PlaceId { get; set; }
+    /// <summary>Ce qui est confié, dans l'ordre de la page ; le rang est ce que le téléphone renvoie.</summary>
+    public List<Kiwibi.Core.Walls.WallWidget> Things { get; set; } = [];
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    /// <summary>Seulement entre ces deux heures, à l'heure de <see cref="TimeZone"/> ; toutes deux nulles : à toute heure.</summary>
+    public TimeOnly? HourFrom { get; set; }
+    public TimeOnly? HourTo { get; set; }
+    public string TimeZone { get; set; } = AlertPreference.DefaultZone;
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>L'empreinte du lien en attente ; il ne sert qu'une fois.</summary>
+    public string? LinkHash { get; set; }
+    public DateTimeOffset? LinkedAt { get; set; }
+    public DateTimeOffset? LastSeenAt { get; set; }
+    /// <summary>Retiré avant sa fin.</summary>
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public Kiwibi.Core.Passes.PassPhase PhaseAt(DateTimeOffset now) => Kiwibi.Core.Passes.PassRules.PhaseOf(now, StartsAt, EndsAt, EndedAt,
+        HourFrom is { } from && HourTo is { } to
+            ? new(from, to, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc) : null);
+}
