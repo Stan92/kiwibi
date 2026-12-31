@@ -24,6 +24,13 @@ export interface ScenarioStep {
   scene?: string | null;
   /** Changer le mode de la maison d'un lieu. */
   mode?: ModeTarget | null;
+  /** Une question : ce qui la suit ne part que si la réponse est Oui. */
+  ask?: ScenarioQuestion | null;
+}
+
+export interface ScenarioQuestion extends ScenarioMessage {
+  /** Le temps laissé pour répondre. */
+  minutes: number;
 }
 
 export interface ScenarioMessage {
@@ -106,6 +113,8 @@ export interface ScenarioRunStep {
   /** Pour un message : les personnes pour qui il a été préparé. */
   told?: string[] | null;
   mode?: ModeTarget | null;
+  /** Pour une question (« told » : à qui) : la réponse, et de qui. Sans réponse, « yes » est null. */
+  ask?: { minutes: number; yes?: boolean | null; by?: string | null } | null;
   /** Pour une attente : ses minutes, combien de fois elle est repartie de zéro, et le retard de la suite. */
   wait?: number | null;
   again?: number;
@@ -134,6 +143,8 @@ export interface WaitingRun {
   name: string;
   nextAt: string;
   next: ScenarioStep[];
+  /** Il attend une réponse, jusqu'à « nextAt » au plus. */
+  asking: boolean;
 }
 
 export interface Scenario extends ScenarioDraft {
@@ -216,6 +227,10 @@ export const modeText = (mode: HouseMode, house: string): string => t('Passer «
 
 export const emptyStep = (): ScenarioStep => ({ deviceId: '', type: '', data: {} });
 export const isWait = (step: ScenarioStep): boolean => step.wait !== null && step.wait !== undefined;
+/** Une étape qui retient ce qui la suit. */
+export const holds = (step: ScenarioStep): boolean => isWait(step) || !!step.ask;
+export const askMinutes = [5, 15, 60];
+export const askIcon = 'bi-question-circle';
 export const emptyCondition = (): ScenarioCondition =>
   ({ deviceId: '', kind: 'measure', signal: null, state: null, element: null, comparison: null, threshold: null });
 export const emptyScenario = (): ScenarioDraft => ({
@@ -268,6 +283,7 @@ export function orderIcon(order: Order | undefined): string {
 /** L'icône d'une étape et sa couleur. */
 export function stepIcon(step: ScenarioStep, names: Names): { family: 'then' | 'tell' | 'if'; icon: string } {
   if (isWait(step)) return { family: 'if', icon: 'bi-hourglass-split' };
+  if (step.ask) return { family: 'tell', icon: askIcon };
   if (step.room) return { family: 'then', icon: lightsIcon(step.data) };
   if (step.type === sceneOrder) return { family: 'then', icon: sceneIcon };
   if (step.mode) return { family: 'then', icon: modeOf(step.mode.mode).icon };
@@ -342,6 +358,11 @@ export function lineText(step: ScenarioStep | null, draft: ScenarioDraft, names:
   if (!step) return null;
   if (isWait(step)) {
     return Number.isInteger(step.wait) && step.wait! >= 1 && step.wait! <= maxWait ? t('attendre {{delay}}', { delay: delayText(step.wait!) }) : null;
+  }
+  if (step.ask) {
+    const [who, text] = [peopleText(step.ask, whereOf(draft), names), step.ask.text.trim()];
+    if (!who || !text || (draft.kind !== 'measure' && saysValue(text))) return null;
+    return who === t('moi') ? t('me demander : « {{text}} »', { text }) : t('demander à {{who}} : « {{text}} »', { who, text });
   }
   if (step.message) {
     const [who, text] = [peopleText(step.message, whereOf(draft), names), step.message.text.trim()];
@@ -419,6 +440,7 @@ export function missing(draft: ScenarioDraft, names: Names): string[] {
   if (draft.conditions?.some((c) => !limitText(c, names))) list.push(t('l\'étape « Seulement si »'));
   if (!draft.steps.length || draft.steps.some((step) => !lineText(step, draft, names))) list.push(t('une étape'));
   else if (isWait(draft.steps.at(-1)!)) list.push(t("la suite, après l'attente"));
+  else if (draft.steps.at(-1)!.ask) list.push(t('la suite, si la réponse est Oui'));
   if (draft.steps.reduce((sum, step) => sum + (step.wait ?? 0), 0) > maxWait) list.push(t('des attentes plus courtes, 24 heures au plus en tout'));
   if (draft.after && (!returnText(draft, names) || !lineText(draft.after.step, draft, names))) list.push(t('l\'étape « Et après »'));
   return list;
@@ -451,15 +473,16 @@ export function sentence(draft: ScenarioDraft, names: Names): string {
 /** « Lampe, activé ; puis, 5 minutes plus tard : Lampe, désactivé » */
 export function chainText(steps: ScenarioStep[], on: (step: ScenarioStep) => string): string {
   const parts: string[] = [];
-  let delay = 0;
+  let [delay, asked] = [0, false];
   for (const step of steps) {
     if (isWait(step)) {
       delay += step.wait!;
       continue;
     }
     const later = { delay: delayText(delay), command: on(step) };
-    parts.push(!delay ? later.command : parts.length ? t('puis, {{delay}} plus tard : {{command}}', later) : t('{{delay}} plus tard : {{command}}', later));
-    delay = 0;
+    if (asked) parts.push(delay ? t('si Oui, {{delay}} plus tard : {{command}}', later) : t('si Oui : {{command}}', later));
+    else parts.push(!delay ? later.command : parts.length ? t('puis, {{delay}} plus tard : {{command}}', later) : t('{{delay}} plus tard : {{command}}', later));
+    [delay, asked] = [0, !!step.ask];
   }
   return parts.join(t(' ; '));
 }
@@ -485,4 +508,4 @@ export function roleIn(one: Scenario, device: string): 'when' | 'if' | 'then' | 
   return commandIn(one, device) ? 'then' : null;
 }
 
-const commandIn = (one: Scenario, device: string) => [...one.steps, one.after?.step].find((s) => s && !s.message && s.deviceId === device);
+const commandIn = (one: Scenario, device: string) => [...one.steps, one.after?.step].find((s) => s && !s.message && !s.ask && s.deviceId === device);

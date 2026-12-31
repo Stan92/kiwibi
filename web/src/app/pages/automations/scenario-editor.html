@@ -81,6 +81,7 @@
                   @default {
                     @if (condition()) { {{ 'Seulement si' | translate }} }
                     @else if (waited()) { {{ 'Attendre' | translate }} }
+                    @else if (step()?.ask) { {{ "Demander d'abord" | translate }} }
                     @else if (message()) { {{ "Prévenir quelqu'un" | translate }} }
                     @else if (step()?.mode) { {{ 'Changer le mode de la maison' | translate }} }
                     @else if (key === 'last') { {{ 'Et après, alors' | translate }} }
@@ -305,6 +306,12 @@
                     <i class="bi kb-step tell bi-chat-dots" aria-hidden="true"></i>
                     <span><strong>{{ "Prévenir quelqu'un" | translate }}</strong><span class="detail">{{ 'Votre message, par téléphone ou par e-mail' | translate }}</span></span>
                   </button>
+                  @if (mayAsk()) {
+                    <button type="button" [disabled]="full() || !placeId()" (click)="add('ask')">
+                      <i class="bi kb-step tell bi-question-circle" aria-hidden="true"></i>
+                      <span><strong>{{ "Demander d'abord" | translate }}</strong><span class="detail">{{ 'La suite ne part que si vous répondez Oui' | translate }}</span></span>
+                    </button>
+                  }
                   @if (modes.used().length) {
                     <button type="button" [disabled]="full()" (click)="add('mode')">
                       <i class="bi kb-step then bi-house-heart" aria-hidden="true"></i>
@@ -339,6 +346,10 @@
                 } @else if (waited()) {
                   @for (one of [key]; track one) {
                     <kiwibi-wait-fields [minutes]="step()!.wait!" (minutesChange)="setWait($event)" />
+                  }
+                } @else if (step()?.ask; as asked) {
+                  @for (one of [key]; track one) {
+                    <kiwibi-ask-fields [question]="asked" (questionChange)="setAsk($event)" [people]="people()" [me]="me()" [measured]="d.kind === 'measure'" [preview]="preview()" />
                   }
                 } @else if (message(); as told) {
                   <!-- Un message de plus repart de ses propres réglages. -->

@@ -143,6 +143,10 @@ public sealed class ExportDataHandler(
         }), stop);
         await RowsAsync(zip, "departs-des-scenarios.json", db.ScenarioRuns.Where(r => db.Scenarios.Any(s => s.Id == r.ScenarioId)).OrderBy(r => r.At)
             .Select(r => new { r.ScenarioId, r.At, r.Back, r.Result, r.Steps, r.NextAt, r.Why, r.Count, r.LastAt }), stop);
+        await RowsAsync(zip, "questions.json", db.Questions.OrderBy(q => q.At).Select(q => new
+        {
+            q.ScenarioId, q.At, q.ExpiresAt, q.Texts, q.Yes, q.AnsweredAt, By = db.Users.Where(u => u.Id == q.By).Select(u => u.DisplayName).FirstOrDefault(),
+        }), stop);
         await RowsAsync(zip, "regles-alertes.json", db.AlertRules.OrderBy(r => r.CreatedAt).Select(r => new
         {
             r.Id, r.Name, r.PlaceId, r.RoomId, r.DeviceId, r.Kind, r.Signal, r.State, r.Element, r.Comparison, r.Threshold, r.Minutes, r.Urgent, r.Enabled, r.CreatedAt, r.Silence, r.AwayUntil, r.Modes,

@@ -143,7 +143,11 @@ public sealed partial class ReadingTools
                 at = Local(r.At), r.Result, wasAfter = r.Back ? true : (bool?)null,
                 heldBy = Held(r.Why, seen), times = r.Count > 1 ? r.Count : (int?)null, until = r.Count > 1 ? Local(r.LastAt) : null, waitingUntil = Local(r.NextAt),
                 waits = r.Steps.Where(s => s.Wait is not null).Select(s => new { minutes = s.Wait, restarted = s.Again > 0 ? s.Again : (int?)null, lateMinutes = s.Late }),
-                messages = r.Steps.Where(s => s.Told is not null).Select(s => new { peopleTold = s.Told!.Length, failed = s.Error is null ? (bool?)null : true }),
+                messages = r.Steps.Where(s => s.Told is not null && s.Ask is null).Select(s => new { peopleTold = s.Told!.Length, failed = s.Error is null ? (bool?)null : true }),
+                questions = r.Steps.Where(s => s.Ask is not null).Select(s => new
+                {
+                    peopleAsked = s.Told?.Length ?? 0, minutesToAnswer = s.Ask!.Minutes, answer = s.Ask.Yes switch { true => "oui", false => "non", null => "aucune réponse" },
+                }),
                 rooms = r.Steps.Where(s => s.Room is not null && s.DeviceId is null).Select(s => new
                 {
                     lightsOf = rooms.GetValueOrDefault(s.Room!), s.Data, alreadyDone = s.Already?.Length, failed = s.Error is null ? (bool?)null : true,
@@ -287,6 +291,8 @@ public sealed partial class ReadingTools
             return new { command = RoomLights.Read(step.Type, step.Data) == true ? "Allumer les lumières" : "Éteindre les lumières", lightsOf = rooms.GetValueOrDefault(room) ?? "une pièce supprimée" };
         // Le texte reste ici : une personne l'a écrit pour d'autres personnes.
         if (step.Wait is { } minutes) return new { waitMinutes = minutes };
+        if (step.Ask is { } ask)
+            return new { question = "demande d'abord : la suite ne part que si la réponse est Oui", people = ask.People?.Length.ToString() ?? "toutes celles qui voient le lieu", minutesToAnswer = ask.Minutes };
         if (step.Message is { } message) return new { message = "prévient des personnes", people = message.People?.Length.ToString() ?? "toutes celles qui voient le lieu" };
         if (step.DeviceId is null || !seen.TryGetValue(step.DeviceId, out var target))
             return new { device = DeviceName(step.DeviceId, seen), command = step.Type };

@@ -110,6 +110,7 @@ export interface ScenarioTrial {
 }
 
 const telling = (who: string | null): string => (who === t('moi') ? t('Me prévenir') : capital(t('prévenir {{who}}', { who })));
+const asking = (who: string | null): string => (who === t('moi') ? t('Me demander') : t('Demander à {{who}}', { who }));
 
 /** L'essai, raconté : la réponse d'abord, puis chaque étape. */
 export function trialStory(trial: ScenarioTrial, draft: ScenarioDraft, names: Names): { leaves: boolean; title: string; reason: string; items: TrailItem[] } {
@@ -117,6 +118,12 @@ export function trialStory(trial: ScenarioTrial, draft: ScenarioDraft, names: Na
     const [found, title] = [trial.steps[i], capital(lineText(step, draft, names) ?? t('étape à revoir'))];
     const mark = trial.leaves ? 'ok' : 'idle';
     if (isWait(step)) return { mark: trial.leaves ? 'wait' : 'idle', title };
+    if (step.ask) {
+      const who = asking(peopleText(step.ask, whereOf(draft), names));
+      return found?.people?.length
+        ? { mark: trial.leaves ? 'wait' : 'idle', title: who, detail: t('Question pour {{people}} : « {{text}} ». La suite ne partirait que si la réponse est Oui', { people: list(found.people), text: found.text ?? step.ask.text }) }
+        : { mark: 'no', title: who, detail: t('Personne ne pourrait la recevoir en ce moment : heures calmes, ou messages non souhaités') };
+    }
     if (step.message) {
       const told = telling(peopleText(step.message, whereOf(draft), names));
       return found?.people?.length
@@ -177,15 +184,35 @@ function commandText(step: ScenarioRunStep, names: Names): { device: string; tit
 
 const reason = (error: string): string => error.replace(/\.$/, '');
 
+/** Le départ s'est arrêté, ou attend, à sa question : elle. */
+const pending = (run: ScenarioRun): ScenarioRunStep | null => (run.steps.at(-1)?.ask && (run.result === 'waiting' || run.result === 'stopped') ? run.steps.at(-1)! : null);
+
+/** « Camille a répondu Oui ». */
+function answerText({ ask }: ScenarioRunStep, names: Names): string {
+  if (typeof ask!.yes !== 'boolean') return t("personne n'a répondu à temps");
+  const name = names.person?.(ask!.by ?? '', '') ?? t('une personne partie');
+  if (name === t('moi')) return ask!.yes ? t('vous avez répondu Oui') : t('vous avez répondu Non');
+  return ask!.yes ? t('{{name}} a répondu Oui', { name }) : t('{{name}} a répondu Non', { name });
+}
+
+/** Pourquoi il s'est arrêté à sa question. */
+function unaskedText(step: ScenarioRunStep, why: ScenarioGate | null | undefined, names: Names): string {
+  if (step.error) return lower(reason(step.error));
+  const answer = answerText(step, names);
+  return why ? t('{{answer}}, mais {{reason}}', { answer, reason: heldText(why, names) }) : answer;
+}
+
 /** « message préparé pour Camille et Léo » : Kiwibi ne sait pas s'il a été lu. Null si le départ n'avait pas que des messages. */
 function told(run: ScenarioRun, names: Names): string | null {
-  const steps = run.steps.filter((step) => !step.wait);
+  const steps = run.steps.filter((step) => !step.wait && !step.ask);
   if (!steps.length || steps.some((step) => !step.told)) return null;
   return t('message préparé pour {{people}}', { people: people([...new Set(steps.flatMap((step) => step.told!))], names) });
 }
 
 /** Ce qu'il en a été d'un départ : « fait », « en attente de la réponse », ou la première raison d'un échec. */
 export function runText(run: ScenarioRun, names: Names): string {
+  const question = pending(run);
+  if (question) return run.result === 'waiting' ? t('une réponse est attendue avant {{time}}', { time: at(run.nextAt!) }) : unaskedText(question, run.why, names);
   switch (run.result) {
     case 'done': return told(run, names) ?? t('fait');
     case 'sent': return t('envoyé, sans réponse pour l’instant');
@@ -234,7 +261,7 @@ export function runStory(run: ScenarioRun, names: Names): RunStory {
   }
   const titles = {
     done: told(run, names) ? capital(what) : t("Tout s'est bien passé"), sent: t('Envoyé, sans réponse pour l’instant'),
-    waiting: t('En cours : la suite à {{time}}', { time: at(run.nextAt ?? run.at) }), stopped: t("Arrêté pendant l'attente"), failed: capital(what),
+    waiting: pending(run) ? capital(what) : t('En cours : la suite à {{time}}', { time: at(run.nextAt ?? run.at) }), stopped: pending(run) ? capital(what) : t("Arrêté pendant l'attente"), failed: capital(what),
   };
   const failed = run.steps.find((step) => step.error && !step.told);
   return {
@@ -294,6 +321,13 @@ function itemOf(step: ScenarioRunStep, last: boolean, run: ScenarioRun, names: N
       ].filter(Boolean).join('. '),
     };
   }
+  if (step.ask) {
+    const [stuck, title] = [pending(run) === step, step.told?.length ? asking(people(step.told, names)) : t("Demander d'abord")];
+    if (stuck && run.result === 'waiting') return { mark: 'wait', title, detail: t('Réponse attendue avant {{time}}', { time: at(run.nextAt!) }) };
+    return stuck
+      ? { mark: step.error || run.why ? 'no' : 'idle', title, detail: `${capital(unaskedText(step, run.why, names))}. ${t("La suite n'est pas partie")}` }
+      : { mark: 'ok', title, detail: capital(answerText(step, names)) };
+  }
   if (step.told) {
     return step.error ? { mark: 'no', title: t("Prévenir quelqu'un"), detail: reason(step.error) }
       : { mark: 'ok', title: telling(people(step.told, names)), detail: t('Message préparé') };
@@ -304,9 +338,10 @@ function itemOf(step: ScenarioRunStep, last: boolean, run: ScenarioRun, names: N
 }
 
 /** « Dans 3 minutes : Lampe, désactivé ». */
-export function waitingText({ next, nextAt, scenarioId }: WaitingRun, scenarios: (ScenarioDraft & { id: string })[], names: Names, now: number): string {
+export function waitingText({ next, nextAt, scenarioId, asking }: WaitingRun, scenarios: (ScenarioDraft & { id: string })[], names: Names, now: number): string {
   const draft = scenarios.find((one) => one.id === scenarioId);
   const what = chainText(next, (step) => (draft && lineText(step, draft, names)) ?? t('étape à revoir'));
+  if (asking) return t('Attend une réponse avant {{time}}. Si Oui : {{command}}', { time: at(nextAt), command: what });
   const minutes = Math.ceil((Date.parse(nextAt) - now) / 60_000);
   return minutes < 1 ? t('Dans un instant : {{command}}', { command: what }) : t('Dans {{delay}} : {{command}}', { delay: delayText(minutes), command: what });
 }

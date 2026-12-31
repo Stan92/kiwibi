@@ -90,6 +90,7 @@ api.MapFavorites();
 api.MapScenarios();
 api.MapScenes();
 api.MapModes();
+api.MapQuestions();
 api.MapMaps();
 api.MapRadio();
 api.MapUsers();

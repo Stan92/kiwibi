@@ -51,6 +51,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<PlaceMode> PlaceModes => Set<PlaceMode>();
     public DbSet<ModeChange> ModeChanges => Set<ModeChange>();
     public DbSet<ScenarioRun> ScenarioRuns => Set<ScenarioRun>();
+    public DbSet<Question> Questions => Set<Question>();
     public DbSet<ScheduleRun> ScheduleRuns => Set<ScheduleRun>();
     public DbSet<SettingChange> SettingChanges => Set<SettingChange>();
     public DbSet<ConnectionRefusal> ConnectionRefusals => Set<ConnectionRefusal>();
@@ -638,6 +639,19 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasIndex(r => new { r.ScenarioId, r.At });
             // Ceux dont on attend encore une réponse, ou la suite : relus à chaque passage.
             e.HasIndex(r => r.AccountId).HasFilter("\"Result\" IN ('Sent', 'Waiting')");
+        });
+
+        builder.Entity<Question>(e =>
+        {
+            Owned(e);
+            e.HasKey(q => new { q.Id, q.At });
+            e.HasQueryFilter(q => q.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == q.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            JsonOf(e.Property(q => q.Texts));
+            e.HasOne<Place>().WithMany().HasForeignKey(q => q.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Scenario>().WithMany().HasForeignKey(q => q.ScenarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(q => new { q.AccountId, q.ExpiresAt });
+            e.HasIndex(q => q.RunId);
         });
 
         builder.Entity<ScheduleRun>(e =>

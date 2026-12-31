@@ -21,13 +21,14 @@ import { AbsenceCard } from './absence-card';
 import { FavoriteList } from './favorite-list';
 import { FirstStepsCard } from './first-steps';
 import { ModeList } from './mode-list';
+import { QuestionList } from './question-list';
 import { RoomCards } from './room-cards';
 import { UnusualCard } from './unusual-card';
 import { WatchCard } from './watch-card';
 
 /** L'accueil : ce qui demande de l'attention, ses favoris, ses pièces, et ce qui s'est passé aujourd'hui. */
 @Component({
-  imports: [AbsenceCard, Band, EventList, FavoriteList, FirstStepsCard, ModeList, PauseBand, RoomCards, RouterLink, SceneList, TranslatePipe, UnusualCard, WatchCard],
+  imports: [AbsenceCard, Band, EventList, FavoriteList, FirstStepsCard, ModeList, PauseBand, QuestionList, RoomCards, RouterLink, SceneList, TranslatePipe, UnusualCard, WatchCard],
   templateUrl: './dashboard.html',
 })
 export class Dashboard {

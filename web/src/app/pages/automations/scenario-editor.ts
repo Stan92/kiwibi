@@ -14,8 +14,8 @@ import { Park } from '../../core/park';
 import { Rooms, lightsOf } from '../../core/rooms';
 import { refreshOnChange, reloader } from '../../core/refresh';
 import {
-  Automations, Names, ScenarioCondition, ScenarioDevice, ScenarioDraft, ScenarioHours, ScenarioMessage, ScenarioStep, conditionText, draftOf, durationText,
-  elementName, emptyCondition, emptyScenario, emptyStep, hoursText, isWait, kindChoices, kindIcon, limitText, lineText, maxConditions, maxSteps, maxWaits, messagePreview, missing,
+  Automations, Names, ScenarioCondition, ScenarioDevice, ScenarioDraft, ScenarioHours, ScenarioMessage, ScenarioQuestion, ScenarioStep, askIcon, conditionText, draftOf, durationText,
+  elementName, emptyCondition, emptyScenario, emptyStep, holds, hoursText, isWait, kindChoices, kindIcon, limitText, lineText, maxConditions, maxSteps, maxWaits, messagePreview, missing,
   modesText, namesOf, peopleText, returnText, sceneOrder, sentence, stepIcon, stepText, whereOf,
 } from '../../core/scenarios';
 import { ModeTarget, Modes } from '../../core/modes';
@@ -30,6 +30,7 @@ import { Dialogs } from '../../shared/dialogs';
 import { TimeField } from '../../shared/time-field';
 import { SunNote } from '../../shared/sun-note';
 import { ModeChips } from '../../shared/mode-chips';
+import { AskFields } from './ask-fields';
 import { ConditionFields } from './condition-fields';
 import { ModeFields } from './mode-fields';
 import { ScenarioRuns } from './scenario-runs';
@@ -63,7 +64,7 @@ const wideFrom = 860;
 
 /** Un scénario, en blocs reliés. Un appui sur un bloc ouvre ses réglages. */
 @Component({
-  imports: [Band, ConditionFields, FormsModule, ModeChips, ModeFields, NgTemplateOutlet, ScenarioRuns, ScenarioTrialPanel, StepFields, SunNote, TellFields, TimeField, TranslatePipe, WaitFields],
+  imports: [AskFields, Band, ConditionFields, FormsModule, ModeChips, ModeFields, NgTemplateOutlet, ScenarioRuns, ScenarioTrialPanel, StepFields, SunNote, TellFields, TimeField, TranslatePipe, WaitFields],
   templateUrl: './scenario-editor.html',
 })
 export class ScenarioEditor {
@@ -181,9 +182,9 @@ export class ScenarioEditor {
       detail: this.where(one.deviceId), before: first,
     }));
     (steps.length ? steps : [null]).forEach((step, i) =>
-      blocks.push({ ...this.block(`then${i}`, !i ? t('Alors') : isWait(steps[i - 1]) ? t('Puis') : t('Et aussi'), step), before: !step ? null : i ? (free ? i : null) : first }));
-    const open = steps.length > 0 && isWait(steps.at(-1)!);
-    if (open) blocks.push({ key: 'next', family: 'then', label: t('Et ensuite ?'), icon: 'bi-plus-lg', text: null, detail: '', before: null });
+      blocks.push({ ...this.block(`then${i}`, !i ? t('Alors') : steps[i - 1].ask ? t('Si la réponse est Oui') : isWait(steps[i - 1]) ? t('Puis') : t('Et aussi'), step), before: !step ? null : i ? (free ? i : null) : first }));
+    const open = steps.length > 0 && holds(steps.at(-1)!);
+    if (open) blocks.push({ key: 'next', family: 'then', label: steps.at(-1)!.ask ? t('Si la réponse est Oui') : t('Et ensuite ?'), icon: 'bi-plus-lg', text: null, detail: '', before: null });
     if (after) {
       const lasting = draft.kind === 'state';
       blocks.push(
@@ -199,7 +200,7 @@ export class ScenarioEditor {
   /** À la fin : une étape de plus, puis « Et après ». */
   protected readonly atEnd = computed(() => {
     const draft = this.draft();
-    return draft && !draft.after && draft.steps.length && !isWait(draft.steps.at(-1)!) && (this.mayAct() || this.mayPause()) ? draft.steps.length : null;
+    return draft && !draft.after && draft.steps.length && !holds(draft.steps.at(-1)!) && (this.mayAct() || this.mayPause()) ? draft.steps.length : null;
   });
   protected readonly mayReturn = computed(() => {
     const draft = this.draft();
@@ -272,6 +273,13 @@ export class ScenarioEditor {
         detail: t('Repart de zéro si cela se reproduit'),
       };
     }
+    if (step.ask) {
+      const who = peopleText(step.ask, whereOf(draft), this.names);
+      return {
+        key, family: 'tell', label: t("Demander d'abord"), icon: askIcon, text: lineText(step, draft, this.names) && t('« {{text}} »', { text: step.ask.text.trim() }),
+        detail: [who && capital(who), t('Sans réponse en {{delay}} : rien', { delay: delayText(step.ask.minutes) })].filter(Boolean).join(' · '),
+      };
+    }
     if (step.message) {
       return {
         key, family: 'tell', label: t('Prévenir'), icon: 'bi-chat-dots', text: lineText(step, draft, this.names) && t('« {{text}} »', { text: step.message.text.trim() }),
@@ -300,6 +308,8 @@ export class ScenarioEditor {
   private readonly at = signal<number | 'last'>(0);
   protected readonly full = computed(() => this.at() !== 'last' && !this.mayAct());
   protected readonly mayWait = computed(() => this.at() !== 'last' && this.mayPause());
+  /** Une question au plus par scénario. */
+  protected readonly mayAsk = computed(() => this.at() !== 'last' && !this.draft()?.steps.some((s) => s.ask));
   protected readonly mayCheck = computed(() => (this.draft()?.conditions?.length ?? 0) < maxConditions);
   /** Le lieu du déclencheur se sert des modes, et le mode n'y joue pas déjà un rôle. */
   private readonly mayMode = computed(() => this.draft()?.kind !== 'mode' && !this.draft()?.modes?.length && this.modes.uses(this.placeId()));
@@ -331,10 +341,10 @@ export class ScenarioEditor {
     else this.open(key);
   }
 
-  protected add(what: 'command' | 'scene' | 'message' | 'mode' | 'wait' | 'only'): void {
+  protected add(what: 'command' | 'scene' | 'message' | 'mode' | 'wait' | 'ask' | 'only'): void {
     const [draft, at] = [this.draft()!, this.at()];
     if (what === 'only') return this.limit(!draft.only ? 'moment' : this.mayCheck() ? 'device' : 'mode');
-    const step: ScenarioStep = what === 'command' ? emptyStep() : what === 'scene' ? { ...emptyStep(), type: sceneOrder } : what === 'mode' ? { ...emptyStep(), mode: { placeId: this.house(), mode: 'away' } } : what === 'wait' ? { ...emptyStep(), wait: 5 } : { ...emptyStep(), message: { people: this.me() ? [this.me()!] : null, text: '' } };
+    const step: ScenarioStep = what === 'command' ? emptyStep() : what === 'scene' ? { ...emptyStep(), type: sceneOrder } : what === 'mode' ? { ...emptyStep(), mode: { placeId: this.house(), mode: 'away' } } : what === 'wait' ? { ...emptyStep(), wait: 5 } : what === 'ask' ? { ...emptyStep(), ask: { people: null, text: '', minutes: 15 } } : { ...emptyStep(), message: { people: this.me() ? [this.me()!] : null, text: '' } };
     if (at === 'last') this.patch({ after: { ...draft.after!, step } });
     else this.patch({ steps: [...draft.steps.slice(0, at), step, ...draft.steps.slice(at)] });
     this.open(at === 'last' ? 'last' : `then${at}`);
@@ -493,7 +503,7 @@ export class ScenarioEditor {
 
   /** Son message, s'il s'agit d'un message, et ce qui en sera reçu. */
   protected readonly message = computed(() => this.step()?.message ?? null);
-  protected readonly preview = computed(() => messagePreview(this.message()?.text.trim() ?? '', this.draft()!, this.names));
+  protected readonly preview = computed(() => messagePreview((this.message() ?? this.step()?.ask)?.text.trim() ?? '', this.draft()!, this.names));
 
   protected readonly waited = computed(() => !!this.step() && isWait(this.step()!));
   protected setWait(minutes: number): void {
@@ -502,6 +512,10 @@ export class ScenarioEditor {
 
   protected setMessage(message: ScenarioMessage): void {
     this.setStep({ ...emptyStep(), message });
+  }
+
+  protected setAsk(ask: ScenarioQuestion): void {
+    this.setStep({ ...emptyStep(), ask });
   }
 
   protected setStep(step: ScenarioStep): void {

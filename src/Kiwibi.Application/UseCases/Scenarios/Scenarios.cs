@@ -42,7 +42,8 @@ public sealed record ScenarioRunView(
 }
 
 /// <summary>Un départ qui attend de faire la suite, et ce qu'il fera alors.</summary>
-public sealed record WaitingRunView(Guid Id, Guid ScenarioId, string Name, DateTimeOffset NextAt, ScenarioStep[] Next);
+/// <param name="Asking">Il attend une réponse, jusqu'à <paramref name="NextAt"/> au plus.</param>
+public sealed record WaitingRunView(Guid Id, Guid ScenarioId, string Name, DateTimeOffset NextAt, ScenarioStep[] Next, bool Asking);
 
 /// <param name="Engaged">Parti, il attend d'envoyer sa commande de retour.</param>
 /// <param name="Suspended">Pourquoi Kiwibi l'a suspendu de lui-même. Null : c'est une personne, ou il est actif.</param>
@@ -99,7 +100,7 @@ public sealed class GetAutomationsHandler(KiwibiDbContext db, CurrentAccount cur
                     .OrderBy(r => r.NextAt).ToListAsync(stop))
                 .Where(r => rows.Find(x => x.Scenario.Id == r.ScenarioId) is not { } row || Shown(row.Scenario))
                 .Select(r => new WaitingRunView(r.Id, r.ScenarioId, rows.Find(x => x.Scenario.Id == r.ScenarioId)?.Scenario.Name ?? "", r.NextAt!.Value,
-                    [.. r.Rest!.Steps.TakeWhile(x => x.Wait is null)]))]);
+                    [.. r.Rest!.Steps.TakeWhile(x => !x.Holds)], r.Steps[^1].Ask is not null))]);
     }
 
     /// <summary>Seulement celles qui partagent un lieu avec la personne qui regarde.</summary>
@@ -189,6 +190,8 @@ public sealed class ScenarioCheck(KiwibiDbContext db, AlertRuleCheck rules, Cata
     public const int MaxSteps = 8;
     public const int MaxConditions = 3;
     public const int MaxWaits = 3;
+    /// <summary>Le temps laissé pour répondre à une question.</summary>
+    public static readonly int[] AskMinutes = [5, 15, 60];
     /// <summary>Un jour, toutes attentes comprises : au-delà, c'est une commande programmée.</summary>
     public const int MaxWaitMinutes = 24 * 60;
 
@@ -243,6 +246,9 @@ public sealed class ScenarioCheck(KiwibiDbContext db, AlertRuleCheck rules, Cata
         if (waits.Any(x => x.Wait is < 1 or > MaxWaitMinutes) || waits.Sum(x => x.Wait!.Value) > MaxWaitMinutes)
             return Error.Invalid(T("Une attente dure au moins une minute, et toutes ensemble 24 heures au plus."));
         if (asked[^1]?.Wait is not null) return Error.Invalid(T("Après une attente, il faut une étape : que faire ensuite ?"));
+        // Une seule : deux questions de suite, c'est déjà un formulaire.
+        if (asked.Count(x => x?.Ask is not null) > 1) return Error.Invalid(T("Un scénario pose une question au plus."));
+        if (asked[^1]?.Ask is not null) return Error.Invalid(T("Après une question, il faut une étape : que faire si la réponse est Oui ?"));
         var steps = new List<ScenarioStep>();
         foreach (var step in asked)
         {
@@ -267,6 +273,7 @@ public sealed class ScenarioCheck(KiwibiDbContext db, AlertRuleCheck rules, Cata
                 return Error.Invalid(above ? T("Le seuil de « Et après » doit être plus bas que le premier.") : T("Le seuil de « Et après » doit être plus haut que le premier."));
             var read = await ReadAsync(after.Step, T("Et après"), command, device, site, stop);
             if (read.Value is null) return read.Error!;
+            if (read.Value.Ask is not null) return Error.Invalid(T("« Et après » ne pose pas de question."));
             back = read.Value;
         }
         return new CheckedScenario(name, device, site, window, conditions, [.. steps], back, modes);
@@ -297,15 +304,19 @@ public sealed class ScenarioCheck(KiwibiDbContext db, AlertRuleCheck rules, Cata
 
     private async Task<Result<ScenarioStep>> ReadAsync(ScenarioStep? step, Text which, SaveScenario command, Device? trigger, Place site, CancellationToken stop)
     {
-        if (step?.Message is { } message)
+        if (step?.Ask is not null || step?.Message is not null)
         {
-            var (text, wrong) = MessageText.Read(message.Text, command.Kind == AlertKind.Measure);
+            var (chosen, words) = step.Ask is { } ask ? (ask.People, ask.Text) : (step.Message!.People, step.Message.Text);
+            if (step.Ask is { } question && !AskMinutes.Contains(question.Minutes))
+                return Error.Invalid(T($"{which} : laissez 5 minutes, 15 minutes ou 1 heure pour répondre."));
+            var (text, wrong) = MessageText.Read(words, command.Kind == AlertKind.Measure);
             if (text is null) return Error.Invalid(T($"{which} : {wrong!}"));
-            var people = message.People?.Distinct().ToArray();
+            var people = chosen?.Distinct().ToArray();
             if (people is { Length: 0 }) return Error.Invalid(T($"{which} : choisissez au moins une personne."));
             if (people is not null && people.Except(await db.PlaceReadersAsync(site.AccountId, site.Id, stop)).Any())
                 return Error.Invalid(T($"{which} : une des personnes choisies n'a pas accès au lieu « {site.Name} »."));
-            return new ScenarioStep(null, null, null, new ScenarioMessage(people, text));
+            return step.Ask is { Minutes: var minutes } ? new ScenarioStep(null, null, null, Ask: new(people, text, minutes))
+                : new ScenarioStep(null, null, null, new ScenarioMessage(people, text));
         }
         if (step?.Scene is { } scene)
         {
@@ -405,6 +416,10 @@ public sealed class StopScenarioRunHandler(KiwibiDbContext db, IAccountNotifier 
         if (await db.ScenarioRuns.Where(r => r.Id == command.Id && r.Result == ScenarioResult.Waiting).ExecuteUpdateAsync(u => u
                 .SetProperty(r => r.Result, ScenarioResult.Stopped).SetProperty(r => r.NextAt, (DateTimeOffset?)null), stop) == 0)
             return new Error(ErrorKind.Conflict, T("L'attente est déjà terminée."));
+        var run = await db.ScenarioRuns.SingleAsync(r => r.Id == command.Id, stop);
+        if (run.Steps[^1].Ask is not null) run.Steps = [.. run.Steps[..^1], run.Steps[^1] with { Error = "Arrêté avant la réponse." }];
+        await db.SaveChangesAsync(stop);
+        await db.ReleaseAsync(run, stop);
         await notifier.NotifyAsync(scenario.AccountId, scenario.Place, "scenario", scenario.DeviceId ?? "");
         return new Done();
     }

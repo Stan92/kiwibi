@@ -394,6 +394,7 @@ public static class ServiceRegistration
                      ("public.Events", "Kiwibi:EventRetentionMonths"),
                      ("public.AiMessages", "Kiwibi:Ai:ConversationRetentionMonths"), ("public.AiCalls", "Kiwibi:Ai:CallRetentionMonths"),
                      ("public.ScenarioRuns", "Kiwibi:ScenarioRunRetentionMonths"),
+                     ("public.Questions", "Kiwibi:ScenarioRunRetentionMonths"),
                      ("public.ScheduleRuns", "Kiwibi:ScheduleRunRetentionMonths"),
                      ("public.ModeChanges", "Kiwibi:ModeChangeRetentionMonths"),
                      ("public.ElementChanges", "Kiwibi:ElementChangeRetentionMonths"),

@@ -130,6 +130,8 @@ public sealed class ScenarioRunner(
             var before = new TriggerState(s.Since, s.Fired, s.Engaged, s.DepartedAt);
             var (after, departure) = Trigger.Next(before, reading, TimeSpan.FromMinutes(s.Minutes), s.ReturnStep is not null, now, waiting is not null);
             if (waiting is not null && departure == Departure.Held) departure = Departure.None;
+            // Une question à la fois : revenir ne la repose pas, et ne prolonge rien.
+            if (waiting?.Steps[^1].Ask is not null && departure == Departure.Forward) departure = Departure.None;
             var cursor = s.IsMomentary() && events.Count > 0 ? events[^1].Id
                 : s.Kind == AlertKind.Mode && _moves.TryGetValue(s.Site.Id, out var last) && last.Id.CompareTo(s.EventCursor) > 0 ? last.Id : s.EventCursor;
             // Une situation qui dure n'est notée qu'une fois par raison ; chaque événement compte.
@@ -196,9 +198,74 @@ public sealed class ScenarioRunner(
             if (await db.ScenarioRuns.Where(r => r.Id == run.Id && r.At == run.At && r.Result == ScenarioResult.Waiting && r.NextAt == run.NextAt)
                     .ExecuteUpdateAsync(u => u.SetProperty(r => r.LastAt, now), stop) == 0) return;
             db.ScenarioRuns.Attach(run);
+            if (run.Steps[^1].Ask is not null)
+            {
+                await AnsweredAsync(s, run);
+                return;
+            }
             var late = now - run.NextAt!.Value;
             if (late > OnTime) run.Steps = [.. run.Steps[..^1], run.Steps[^1] with { Late = (int)late.TotalMinutes }];
             await AdvanceAsync(s, run, run.Rest!, resumed: true);
+        }
+
+        /// <summary>La réponse est là, ou le délai est passé. Seul un Oui fait la suite, si rien ne s'y oppose à ce moment-là.</summary>
+        private async Task AnsweredAsync(Scenario s, ScenarioRun run)
+        {
+            var asked = run.Steps[^1];
+            var question = await db.Questions.AsNoTracking().SingleOrDefaultAsync(q => q.Id == asked.Ask!.Id, stop);
+            run.Steps = [.. run.Steps[..^1], asked with { Ask = asked.Ask! with { Yes = question?.Yes, By = question?.By } }];
+            var changed = !s.Enabled || s.DeletedAt is not null || s.Revision != run.Rest!.Revision;
+            if (question?.Yes != true || changed)
+            {
+                await StopAsync(s, run, null, question?.Yes == true ? "Le scénario a été modifié ou suspendu avant la réponse." : null);
+                return;
+            }
+            var situation = await Situation.ReadAsync(db, [s], now, stop);
+            if (situation.Moment(s).Concat(situation.Conditions(s)).FirstOrDefault(g => !g.Met) is { } refusal) await StopAsync(s, run, refusal, null);
+            else await AdvanceAsync(s, run, run.Rest!, resumed: true);
+        }
+
+        /// <summary>S'arrête à sa question : ce qui la suivait ne sera pas fait.</summary>
+        private async Task StopAsync(Scenario s, ScenarioRun run, ScenarioGate? why, string? error)
+        {
+            (run.Result, run.NextAt, run.Rest, run.Why) = (ScenarioResult.Stopped, null, null, why);
+            if (error is not null) run.Steps = [.. run.Steps[..^1], run.Steps[^1] with { Error = error }];
+            await db.SaveChangesAsync(stop);
+            await db.ReleaseAsync(run, stop);
+            await ChangedAsync(s);
+        }
+
+        /// <summary>Pose la question à qui peut répondre maintenant. À personne : le départ s'arrête là.</summary>
+        private async Task AskAsync(Scenario s, ScenarioRun run, ScenarioQuestion ask, double? measured)
+        {
+            if (await db.Questions.AnyAsync(q => q.ScenarioId == s.Id && q.Yes == null && q.ExpiresAt > now
+                    && db.ScenarioRuns.Any(r => r.Id == q.RunId && r.Result == ScenarioResult.Waiting), stop))
+            {
+                await StopAsync(s, run, null, "Une question de ce scénario attend déjà une réponse.");
+                return;
+            }
+            var value = measured is { } number ? (await catalogs.GetAsync(stop)).QuantityOf(s, number) : (Quantity?)null;
+            var question = new Question
+            {
+                At = now, PlaceId = s.Site.Id, ScenarioId = s.Id, RunId = run.Id, ExpiresAt = now.AddMinutes(ask.Minutes), Texts = [],
+            };
+            foreach (var person in await db.PlaceReadersAsync(account, s.Site.Id, stop))
+            {
+                if (ask.People?.Contains(person) == false || !await db.CanAskAsync(person, now, stop)) continue;
+                var hour = new LocalHour((await LocalTimes.ForUserAsync(db, person, run.At, stop)).At);
+                var limit = new LocalHour((await LocalTimes.ForUserAsync(db, person, question.ExpiresAt, stop)).At);
+                var text = MessageText.Fill(ask.Text!, s.Device?.Name ?? s.Site.Name, hour, value);
+                await db.AddNoticeAsync(person, text, [T($"{s.Site.Name} : répondez avant {limit}.")], Questions.Page(question.Id), now, stop);
+                question.Texts[person] = text.In(await db.Users.Where(u => u.Id == person).Select(u => u.Language).SingleAsync(stop));
+            }
+            if (question.Texts.Count == 0)
+            {
+                await StopAsync(s, run, null, "Personne ne pouvait recevoir la question : heures calmes, ou messages non souhaités.");
+                return;
+            }
+            db.Questions.Add(question);
+            run.Steps = [.. run.Steps[..^1], run.Steps[^1] with { Told = [.. question.Texts.Keys], Ask = new(question.Id, ask.Minutes) }];
+            await db.SaveChangesAsync(stop);
         }
 
         /// <summary>Le déclencheur est revenu pendant l'attente : elle repart de zéro, sans rien renvoyer.</summary>
@@ -215,21 +282,26 @@ public sealed class ScenarioRunner(
         /// <summary>Fait les étapes jusqu'à la prochaine attente. Tout est écrit avant l'envoi, l'attente et sa suite comprises.</summary>
         private async Task AdvanceAsync(Scenario s, ScenarioRun run, ScenarioRest rest, bool resumed)
         {
-            var asked = rest.Steps.TakeWhile(x => x.Wait is null).ToArray();
+            var asked = rest.Steps.TakeWhile(x => !x.Holds).ToArray();
             var pause = rest.Steps.Skip(asked.Length).FirstOrDefault();
             var steps = await AimAsync(asked);
             var before = run.Steps;
-            ScenarioRunStep[] waits = pause is null ? [] : [new(null, null, null, null, Wait: pause.Wait)];
+            ScenarioRunStep[] waits = pause switch
+            {
+                null => [],
+                { Ask: { } ask } => [new(null, null, null, null, Told: [], Ask: new(Guid.Empty, ask.Minutes))],
+                _ => [new(null, null, null, null, Wait: pause.Wait)],
+            };
             // C'est ce qui restera si le serveur s'arrête ici.
             run.Steps = [.. before, .. steps.Select(x => x.Line ?? ScenarioRunStep.Of(x.Step, null, "Kiwibi s'est arrêté avant l'envoi.") with { Told = x.Step.Message is null ? null : [] }), .. waits];
             run.Result = pause is null ? ScenarioResult.Failed : ScenarioResult.Waiting;
-            run.NextAt = pause is null ? null : now.AddMinutes(pause.Wait!.Value);
+            run.NextAt = pause is null ? null : now.AddMinutes(pause.Ask?.Minutes ?? pause.Wait!.Value);
             run.Rest = pause is null ? null : rest with { Steps = rest.Steps[(asked.Length + 1)..] };
             await db.SaveChangesAsync(stop);
 
             var (sent, broken, lost) = steps.Length == 0 ? ([], null, false) : await SendAsync(s, steps, run, rest.Value, resumed);
-            // Rien n'a pu commencer : il n'y a rien à terminer.
-            if (broken is not null && !resumed && sent.All(x => x.CommandId is null && x.Error is not null))
+            // Rien n'a pu commencer : il n'y a rien à terminer. Et un scénario suspendu ne pose pas de question.
+            if (broken is not null && (pause?.Ask is not null || !resumed && sent.All(x => x.CommandId is null && x.Error is not null)))
                 (run.Result, run.NextAt, run.Rest, waits) = (ScenarioResult.Failed, null, null, []);
             run.Steps = [.. before, .. sent, .. waits];
             // Les réponses des cartes sont lues au passage suivant.
@@ -237,6 +309,7 @@ public sealed class ScenarioRunner(
                 : run.Steps.All(x => x.Error is null) ? ScenarioResult.Done : ScenarioResult.Failed;
             await db.SaveChangesAsync(stop);
             if (broken is not null) await SuspendAsync(s, broken, lost);
+            else if (pause?.Ask is { } question) await AskAsync(s, run, question, rest.Value);
             else if (run.Result == ScenarioResult.Failed) await TellFailureAsync(s, run);
             await ChangedAsync(s);
         }

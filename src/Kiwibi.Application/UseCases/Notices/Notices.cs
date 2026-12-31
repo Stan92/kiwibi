@@ -3,6 +3,7 @@ using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Mails;
 using Kiwibi.Application.Push;
+using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Core.Notifications;
@@ -20,15 +21,27 @@ internal static class NoticePlan
         this KiwibiDbContext db, Guid user, Text title, Text[] lines, string page, DateTimeOffset now, CancellationToken stop)
     {
         if (!await db.ReachableAsync(user, Topic.Automations, stop)) return false;
-        var wish = await db.AlertPreferences.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == user, stop) ?? new AlertPreference();
         var language = await db.Users.Where(u => u.Id == user).Select(u => u.Language).SingleOrDefaultAsync(stop);
-        var due = QuietHours.NextAllowed(now, wish.QuietFrom, wish.QuietTo, LocalTimes.Zone(wish.TimeZone)).ToUniversalTime();
+        var due = await db.NextAllowedAsync(user, now, stop);
         db.Notices.Add(new Notice
         {
-            UserId = user, Title = title.In(language), Lines = [.. lines.Select(l => l.In(language))], Page = page,
+            UserId = user, Title = Short(title.In(language)), Lines = [.. lines.Select(l => l.In(language))], Page = page,
             DueAt = due, Held = due > now,
         });
         return true;
+    }
+
+    /// <summary>Une question fait le titre : avec le nom d'un appareil, elle peut dépasser la place prévue.</summary>
+    private static string Short(string title) => title.Length <= 200 ? title : title[..199] + "…";
+
+    /// <summary>Peut-on lui poser une question maintenant ? Pendant ses heures calmes, elle la verrait trop tard.</summary>
+    internal static async Task<bool> CanAskAsync(this KiwibiDbContext db, Guid user, DateTimeOffset now, CancellationToken stop) =>
+        await db.ReachableAsync(user, Topic.Automations, stop) && await db.NextAllowedAsync(user, now, stop) <= now;
+
+    private static async Task<DateTimeOffset> NextAllowedAsync(this KiwibiDbContext db, Guid user, DateTimeOffset now, CancellationToken stop)
+    {
+        var wish = await db.AlertPreferences.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == user, stop) ?? new AlertPreference();
+        return QuietHours.NextAllowed(now, wish.QuietFrom, wish.QuietTo, LocalTimes.Zone(wish.TimeZone)).ToUniversalTime();
     }
 }
 
@@ -64,7 +77,7 @@ public sealed class NoticeSender(
                     var choice = await db.ChoiceAsync(notice.UserId, Topic.Automations, stop);
                     if (!notice.Pushed && Topics.Wants(choice, Topic.Automations, Channel.Push))
                     {
-                        await pushes.SendAsync(notice.UserId, new PushNote(notice.Title, string.Join("\n", notice.Lines), "/" + notice.Page, notice.Id.ToString()), stop);
+                        await pushes.SendAsync(notice.UserId, new PushNote(notice.Title, string.Join("\n", notice.Lines), "/" + notice.Page, Questions.Tag(notice.Page) ?? notice.Id.ToString()), stop);
                         notice.Pushed = true;
                     }
                     var wanted = mails is not null && Topics.Wants(choice, Topic.Automations, Channel.Email);

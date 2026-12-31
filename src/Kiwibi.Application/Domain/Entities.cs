@@ -418,9 +418,20 @@ public sealed class Favorite : IAccountOwned
 /// <param name="Wait">Une attente, en minutes : rien d'autre n'est alors rempli.</param>
 /// <param name="Room">Les lumières d'une pièce, au lieu d'un appareil : lues au moment du départ.</param>
 /// <param name="Scene">Une ambiance à lancer, telle qu'elle sera à ce moment-là.</param>
+/// <param name="Ask">Une question : rien d'autre n'est alors rempli.</param>
 public sealed record ScenarioStep(
     string? DeviceId, string? Type, Dictionary<string, string>? Data, ScenarioMessage? Message = null, int? Wait = null, RoomTarget? Room = null,
-    Guid? Scene = null, ModeTarget? Mode = null);
+    Guid? Scene = null, ModeTarget? Mode = null, ScenarioQuestion? Ask = null)
+{
+    /// <summary>Ce qui suit partira plus tard : après une durée, ou une réponse.</summary>
+    internal bool Holds => Wait is not null || Ask is not null;
+}
+
+/// <summary>Une question à des personnes : ce qui la suit ne part que si la première réponse est Oui.</summary>
+/// <param name="People">Null : toutes celles qui ont accès au lieu du déclencheur.</param>
+/// <param name="Text">Comme un message : voir <see cref="MessageText"/>.</param>
+/// <param name="Minutes">Le temps laissé pour répondre. Passé ce délai, rien ne se fait.</param>
+public sealed record ScenarioQuestion(Guid[]? People, string? Text, int Minutes);
 
 /// <summary>Le mode dans lequel un automatisme met un lieu.</summary>
 public sealed record ModeTarget(Guid PlaceId, HouseMode Mode);
@@ -624,10 +635,11 @@ public enum ScenarioResult
 /// <param name="Room">Pour une pièce : une ligne pour elle (sans appareil), puis une par lumière.</param>
 /// <param name="Already">Sur la ligne de la pièce ou de l'ambiance : ce qui était déjà comme voulu. Null ailleurs.</param>
 /// <param name="Scene">Pour une ambiance : une ligne pour elle (sans appareil), puis une par commande.</param>
+/// <param name="Ask">Pour une question ; <paramref name="Told"/> : à qui elle a été posée.</param>
 public sealed record ScenarioRunStep(
     string? DeviceId, string? Type, Guid? CommandId, string? Error, string? Element = null, Guid[]? Told = null,
     int? Wait = null, int Again = 0, int? Late = null, Dictionary<string, string>? Data = null,
-    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null, ModeTarget? Mode = null)
+    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null, ModeTarget? Mode = null, ScenarioRunQuestion? Ask = null)
 {
     private const int Short = 20;
 
@@ -635,6 +647,10 @@ public sealed record ScenarioRunStep(
         step.DeviceId, step.Type, command, error, step.Data?.GetValueOrDefault(Elements.DataKey),
         Data: step.Data?.Where(d => d.Key != Elements.DataKey && d.Value.Length <= Short).ToDictionary(), Room: step.Room, Scene: step.Scene, Mode: step.Mode);
 }
+
+/// <param name="Id">Vide tant qu'elle n'est pas posée.</param>
+/// <param name="Yes">Null : pas de réponse.</param>
+public sealed record ScenarioRunQuestion(Guid Id, int Minutes, bool? Yes = null, Guid? By = null);
 
 /// <summary>Ce qu'il reste à faire après une attente, tel que c'était au départ : modifier le scénario n'y change rien.</summary>
 /// <param name="Value">La mesure du départ, pour les messages.</param>
@@ -659,6 +675,29 @@ public sealed class ScenarioRun : IAccountOwned
     public ScenarioGate? Why { get; set; }
     public int Count { get; set; } = 1;
     public DateTimeOffset? LastAt { get; set; }
+
+    /// <summary>Arrêté à une question, est-elle ce par quoi il commençait ? Rien n'a alors été fait, donc rien à défaire.</summary>
+    internal bool OnlyAsked => Steps is [{ Ask: not null }];
+}
+
+/// <summary>
+/// Une question posée par un scénario, à des personnes. Un journal : découpé par mois, gardé comme les départs.
+/// La première réponse compte pour toutes.
+/// </summary>
+public sealed class Question : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid PlaceId { get; set; }
+    public Guid ScenarioId { get; set; }
+    public Guid RunId { get; set; }
+    /// <summary>Les personnes à qui elle est posée, et son texte dans la langue et à l'heure de chacune.</summary>
+    public required Dictionary<Guid, string> Texts { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public bool? Yes { get; set; }
+    public Guid? By { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
 }
 
 /// <summary>

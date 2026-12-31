@@ -163,6 +163,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/automations/automations').then((m) => m.AutomationsPage),
       },
       {
+        path: 'questions/:question',
+        title: mark('Une question - Kiwibi'),
+        loadComponent: () => import('./pages/questions/question').then((m) => m.QuestionPage),
+      },
+      {
         path: 'automations/:scenario',
         title: mark('Scénario - Kiwibi'),
         canActivate: [manager],

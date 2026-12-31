@@ -2003,6 +2003,24 @@ kiwibi-watch, kiwibi-unusual, kiwibi-absence, kiwibi-favorites { &:empty { displ
 }
 // Le panneau de l'éditeur est étroit : deux par ligne.
 kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+// La page d'une question : deux grands boutons, sous le pouce.
+.kb-asking {
+  display: grid;
+  gap: 1rem;
+  max-width: 30rem;
+  margin: 1.5rem auto 0;
+  text-align: center;
+
+  > .bi { font-size: 3.25rem; line-height: 1; color: var(--kb-link); }
+  h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+}
+.kb-yes-no {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+
+  .btn { display: grid; justify-items: center; gap: .25rem; min-height: 5.25rem; align-content: center; font-size: 1.25rem; font-weight: 600; }
+}
 // Les ambiances de l'accueil : deux par ligne sur téléphone, toute la tuile se touche.
 .kb-scenes {
   display: grid;

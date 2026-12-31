@@ -86,7 +86,7 @@ describe('scénario', () => {
     expect(missing({ ...draft, steps: [turn('on'), wait(0), turn('off')] }, names)).toEqual(['une étape']);
     expect(missing({ ...draft, steps: [wait(1000), turn('on'), wait(1000), turn('off')] }, names)).toEqual(['des attentes plus courtes, 24 heures au plus en tout']);
 
-    const run = { id: 'r', scenarioId: 's', name: 'Cave', nextAt: '2026-12-20T12:05:00Z', next: [turn('off')] };
+    const run = { id: 'r', scenarioId: 's', name: 'Cave', nextAt: '2026-12-20T12:05:00Z', asking: false, next: [turn('off')] };
     const at = (time: string) => waitingText(run, [{ ...draft, id: 's' }], names, Date.parse(`2026-12-20T${time}Z`));
     expect(at('12:02:30')).toBe('Dans 3 minutes : Ventilateur, marche : Désactivé');
     expect(at('12:05:01')).toBe('Dans un instant : Ventilateur, marche : Désactivé');

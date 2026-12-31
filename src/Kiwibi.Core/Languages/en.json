@@ -858,5 +858,12 @@
   "Le mode déclenche déjà ce scénario : retirez-le de « Seulement si ».": "The mode already triggers this scenario: remove it from “Only if”.",
   "{0} : choisissez un mode, et un lieu qui se sert des modes de la maison.": "{0}: choose a mode, and a place that uses house modes.",
   "{0} n'a plus accès à ce lieu.": "{0} no longer has access to this place.",
-  "Ce lieu ne se sert plus des modes de la maison.": "This place no longer uses house modes."
+  "Ce lieu ne se sert plus des modes de la maison.": "This place no longer uses house modes.",
+  "Un scénario pose une question au plus.": "A scenario asks one question at most.",
+  "Après une question, il faut une étape : que faire si la réponse est Oui ?": "A question needs a step after it: what should happen if the answer is Yes?",
+  "« Et après » ne pose pas de question.": "“And afterwards” cannot ask a question.",
+  "{0} : laissez 5 minutes, 15 minutes ou 1 heure pour répondre.": "{0}: allow 5 minutes, 15 minutes or 1 hour to answer.",
+  "{0} : répondez avant {1}.": "{0}: answer before {1}.",
+  "{0} a répondu Oui": "{0} answered Yes",
+  "{0} a répondu Non": "{0} answered No"
 }
