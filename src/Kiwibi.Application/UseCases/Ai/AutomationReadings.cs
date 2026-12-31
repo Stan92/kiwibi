@@ -72,8 +72,8 @@ public sealed partial class ReadingTools
             .Concat(all.Scenarios.Select(s => s.Last?.Why?.Condition?.DeviceId)), stop);
         var rooms = await RoomNamesAsync(all.Scenarios.SelectMany(s => s.Steps.Append(s.After?.Step)).Select(s => s?.Room), stop);
         var scenes = await SceneNamesAsync(stop);
-        // Déclenché par un appareil fermé à l'assistant : il n'existe pas pour lui.
-        var shown = all.Scenarios.Where(s => seen.ContainsKey(s.DeviceId)).ToList();
+        var shown = await VisibleAsync(all.Scenarios, stop);
+        var places = await db.Places.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, stop);
         Sources.Add(new AiSource(AiSourceKind.Automations, "Automatismes"));
         return new
         {
@@ -83,7 +83,9 @@ public sealed partial class ReadingTools
                 return new
                 {
                     s.Id, s.Name,
-                    when = Watched(new(s.DeviceId, s.Kind, s.Signal, s.Comparison, s.Threshold, s.State, s.Element), seen), s.Minutes,
+                    when = s.Kind == AlertKind.Mode ? new { houseModeBecomes = s.State, place = places.GetValueOrDefault(s.PlaceId!.Value) }
+                        : Watched(new(s.DeviceId, s.Kind, s.Signal, s.Comparison, s.Threshold, s.State, s.Element), seen), s.Minutes,
+                    onlyInHouseModes = s.Modes is { Length: > 0 } modes ? modes : null,
                     onlyIf = s.Conditions is { Length: > 0 } conditions ? conditions.Select(c => Watched(c, seen)) : null,
                     only = s.Only is { Days: not null } only ? new { days = Days(only.Days), only.From, only.To, onlyAtNight = only.Night ? true : (bool?)null } : null,
                     then = s.Steps.Select(step => Step(step, seen, rooms, scenes)),
@@ -98,14 +100,25 @@ public sealed partial class ReadingTools
         };
     }
 
+    /// <summary>
+    /// Déclenché par un appareil fermé à l'assistant, un scénario n'existe pas pour lui ; ni s'il suit ou change le mode
+    /// d'un lieu qui ne le lui montre pas : ses départs diraient quand la maison est vide.
+    /// </summary>
+    private async Task<List<ScenarioView>> VisibleAsync(List<ScenarioView> all, CancellationToken stop)
+    {
+        var open = await Devices.Select(d => new { d.Id, d.PlaceId }).ToDictionaryAsync(d => d.Id, d => d.PlaceId, stop);
+        var modes = await db.PlaceModes.Where(m => m.Enabled && m.ForAssistant).Select(m => m.PlaceId).ToHashSetAsync(stop);
+        return [.. all.Where(s => (s.DeviceId is null || open.ContainsKey(s.DeviceId)) && (!s.UsesMode
+            || (modes.Contains(s.PlaceId ?? open[s.DeviceId!]) && s.Steps.Append(s.After?.Step).All(x => x?.Mode is not { } mode || modes.Contains(mode.PlaceId)))))];
+    }
+
     [Description("Les départs d'un scénario, du plus récent au plus ancien : quand, et ce que chaque commande a donné. Comprend les fois où il aurait dû partir mais a été retenu (result « held ») : heldBy dit par quoi, et la valeur trouvée. « waiting » : la suite partira à waitingUntil ; « stopped » : une personne l'a arrêtée.")]
     private async Task<object> ListScenarioRunsAsync(
         [Description("Identifiant du scénario, tel que list_scenarios le donne.")] Guid scenario,
         CancellationToken stop = default)
     {
         var all = await automations.HandleAsync(new GetAutomations(), stop);
-        if (all.Scenarios.FirstOrDefault(s => s.Id == scenario) is not { } known
-            || await Devices.AnyAsync(d => d.Id == known.DeviceId, stop) is false)
+        if ((await VisibleAsync(all.Scenarios, stop)).Find(s => s.Id == scenario) is not { } known)
             return new { error = "Ce scénario n'existe pas, ou cette personne n'y a pas accès : lis-les avec list_scenarios." };
         var page = await runs.HandleAsync(new ListScenarioRuns(scenario, 1), stop);
         // Pour un fichier : toutes les pages, et non la première seulement.
@@ -115,6 +128,8 @@ public sealed partial class ReadingTools
             if (next.Number != number) break;
             page = page with { Items = [.. page.Items, .. next.Items] };
         }
+        // Il a pu suivre le mode d'un lieu autrefois : ses anciens départs le diraient.
+        if (!known.UsesMode) page = page with { Items = [.. page.Items.Select(r => r.WithoutMode())] };
         var steps = page.Items.SelectMany(r => r.Steps.Select(s => s.DeviceId).Append(r.Why?.Condition?.DeviceId)).ToList();
         var seen = await SeenAsync(steps, stop);
         var rooms = await RoomNamesAsync(page.Items.SelectMany(r => r.Steps).Select(s => s.Room), stop);
@@ -128,7 +143,11 @@ public sealed partial class ReadingTools
                 at = Local(r.At), r.Result, wasAfter = r.Back ? true : (bool?)null,
                 heldBy = Held(r.Why, seen), times = r.Count > 1 ? r.Count : (int?)null, until = r.Count > 1 ? Local(r.LastAt) : null, waitingUntil = Local(r.NextAt),
                 waits = r.Steps.Where(s => s.Wait is not null).Select(s => new { minutes = s.Wait, restarted = s.Again > 0 ? s.Again : (int?)null, lateMinutes = s.Late }),
-                messages = r.Steps.Where(s => s.Told is not null).Select(s => new { peopleTold = s.Told!.Length, failed = s.Error is null ? (bool?)null : true }),
+                messages = r.Steps.Where(s => s.Told is not null && s.Ask is null).Select(s => new { peopleTold = s.Told!.Length, failed = s.Error is null ? (bool?)null : true }),
+                questions = r.Steps.Where(s => s.Ask is not null).Select(s => new
+                {
+                    peopleAsked = s.Told?.Length ?? 0, minutesToAnswer = s.Ask!.Minutes, answer = s.Ask.Yes switch { true => "oui", false => "non", null => "aucune réponse" },
+                }),
                 rooms = r.Steps.Where(s => s.Room is not null && s.DeviceId is null).Select(s => new
                 {
                     lightsOf = rooms.GetValueOrDefault(s.Room!), s.Data, alreadyDone = s.Already?.Length, failed = s.Error is null ? (bool?)null : true,
@@ -137,7 +156,8 @@ public sealed partial class ReadingTools
                 {
                     launched = scenes.GetValueOrDefault(s.Scene!.Value) ?? GoneScene, alreadyDone = s.Already?.Length, failed = s.Error is null ? (bool?)null : true,
                 }),
-                commands = r.Steps.Where(s => s.Told is null && s.Wait is null && (s is { Room: null, Scene: null } || s.DeviceId is not null)).Select(s => new
+                houseModes = r.Steps.Where(s => s.Mode is not null).Select(s => new { changedTo = s.Mode!.Mode, failed = s.Error is null ? (bool?)null : true }),
+                commands = r.Steps.Where(s => s.Told is null && s.Wait is null && (s is { Room: null, Scene: null, Mode: null } || s.DeviceId is not null)).Select(s => new
                 {
                     device = DeviceName(s.DeviceId, seen), element = ElementOf(s.DeviceId, s.Type, s.Element, seen),
                     command = s.DeviceId is { } id && seen.TryGetValue(id, out var d) ? d.Catalog.FindOrder(s.Type)?.Name ?? s.Type : s.Type,
@@ -265,11 +285,14 @@ public sealed partial class ReadingTools
     /// </summary>
     private static object Step(ScenarioStep step, Dictionary<string, Seen> seen, Dictionary<RoomTarget, string> rooms, Dictionary<Guid, string> scenes)
     {
+        if (step.Mode is { } mode) return new { command = "Changer le mode de la maison", houseMode = mode.Mode };
         if (step.Scene is { } scene) return new { command = "Lancer une ambiance", scene = scenes.GetValueOrDefault(scene) ?? GoneScene };
         if (step.Room is { } room)
             return new { command = RoomLights.Read(step.Type, step.Data) == true ? "Allumer les lumières" : "Éteindre les lumières", lightsOf = rooms.GetValueOrDefault(room) ?? "une pièce supprimée" };
         // Le texte reste ici : une personne l'a écrit pour d'autres personnes.
         if (step.Wait is { } minutes) return new { waitMinutes = minutes };
+        if (step.Ask is { } ask)
+            return new { question = "demande d'abord : la suite ne part que si la réponse est Oui", people = ask.People?.Length.ToString() ?? "toutes celles qui voient le lieu", minutesToAnswer = ask.Minutes };
         if (step.Message is { } message) return new { message = "prévient des personnes", people = message.People?.Length.ToString() ?? "toutes celles qui voient le lieu" };
         if (step.DeviceId is null || !seen.TryGetValue(step.DeviceId, out var target))
             return new { device = DeviceName(step.DeviceId, seen), command = step.Type };
@@ -307,6 +330,23 @@ public sealed partial class ReadingTools
                 s.Name, place = places.GetValueOrDefault(s.PlaceId), undoUntil = Local(s.BackUntil),
                 sets = s.Steps.Length == 0 ? null : s.Steps.Select(step => Step(step, seen, [], [])),
             }),
+        };
+    }
+
+    [Description("Le mode de la maison de chaque lieu qui s'en sert : present, away (absent), night ou vacation ; depuis quand, et jusqu'à quand s'il a une fin. Un lieu qui ne le montre pas à l'assistant est marqué confidentiel : dis-le sans chercher à le deviner.")]
+    private async Task<object> ListHouseModesAsync(CancellationToken stop = default)
+    {
+        var all = await (from m in db.PlaceModes.AsNoTracking()
+                         where m.Enabled
+                         join p in db.Places on m.PlaceId equals p.Id
+                         orderby p.Name
+                         select new { p.Name, Mode = m }).ToListAsync(stop);
+        Sources.Add(new AiSource(AiSourceKind.Automations, T("Mode de la maison").ToString()));
+        return new
+        {
+            places = all.Select(x => x.Mode.ForAssistant
+                ? new { place = x.Name, mode = (object)x.Mode.Mode, since = Local(x.Mode.Since), until = Local(x.Mode.Until) }
+                : (object)new { place = x.Name, mode = "confidentiel : un administrateur peut l'ouvrir à l'assistant dans les réglages du mode" }),
         };
     }
 

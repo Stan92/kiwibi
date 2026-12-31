@@ -1,0 +1,117 @@
+<kiwibi-band [heading]="'Revoir un moment' | translate" [parent]="{ name: 'Lieux et carte' | translate, link: '/places' }" />
+<div class="kb-content">
+  @if (failure(); as text) {
+    <div class="kb-alert" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ text }}</span>
+      <button type="button" class="btn btn-plain" (click)="reload()">{{ 'Réessayer' | translate }}</button>
+    </div>
+  }
+  @if (park.places()?.length === 0) {
+    <p class="text-secondary">{{ "Aucun lieu pour l'instant." | translate }}</p>
+  } @else {
+    <section class="card kb-moment" [attr.aria-label]="'Choisir le moment' | translate">
+      @if (places().length > 1) {
+        <kiwibi-pick [label]="'Lieu' | translate" [choices]="places()" [value]="placeId()" (valueChange)="choosePlace($event)" />
+      }
+      @if (roomChoices().length) {
+        <kiwibi-pick [label]="'Pièce' | translate" [choices]="roomChoices()" [value]="roomId()" (valueChange)="chooseRoom($event)" />
+      }
+      <div class="kb-moment-day">
+        <button type="button" class="btn btn-plain" [attr.aria-label]="'Jour précédent' | translate" (click)="shift(-1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <strong class="day">{{ dayName() }}</strong>
+        <div class="date">
+          <label class="visually-hidden" for="moment-day">{{ 'Jour' | translate }}</label>
+          <kiwibi-date fieldId="moment-day" [value]="day()" (valueChange)="pickDay($event)" />
+        </div>
+        <button type="button" class="btn btn-plain" [attr.aria-label]="'Jour suivant' | translate" [disabled]="today()" (click)="shift(1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <div class="kb-moment-hour">
+        <button type="button" class="btn btn-plain" [disabled]="!before()" (click)="jump(before())">
+          <i class="bi bi-skip-start-fill" aria-hidden="true"></i> <span>{{ 'Précédent' | translate }}</span>
+        </button>
+        <span class="hour" role="status">{{ hour() }}</span>
+        <button type="button" class="btn btn-plain" [disabled]="!after()" (click)="jump(after())">
+          <span>{{ 'Suivant' | translate }}</span> <i class="bi bi-skip-end-fill" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="kb-moment-rail">
+        <div class="marks" aria-hidden="true">
+          @for (mark of marks(); track mark.minute) { <i [class.alert]="mark.alert" [style.left.%]="mark.left"></i> }
+        </div>
+        <input
+          #slider type="range" min="0" [max]="last()" step="1" [value]="minute()" [attr.aria-label]="'Heure' | translate" [attr.aria-valuetext]="hour()"
+          (input)="slide(slider)" (change)="settle()"
+        />
+        <div class="ends" aria-hidden="true"><span>00:00</span><span>12:00</span><span>24:00</span></div>
+      </div>
+    </section>
+
+    @if (data(); as day) {
+      @if (day.partial) {
+        <p class="kb-hint"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ 'Beaucoup de choses ce jour-là : les plus anciennes ne sont pas montrées.' | translate }}</p>
+      }
+      <section class="card" aria-labelledby="moment-then">
+        <div class="card-header kb-head"><h2 class="h3 mb-0" id="moment-then">{{ 'À ce moment-là' | translate }}</h2></div>
+        @if (readings().length || states().length || mode()) {
+          <div class="kb-moment-facts">
+            @if (mode(); as name) { <div class="fact"><small>{{ 'Mode de la maison' | translate }}</small><b>{{ name }}</b></div> }
+            @for (state of states(); track state.key) {
+              <div class="fact"><small>{{ state.name }}</small><b [class.none]="state.value === null">{{ state.value ?? ('Pas connu' | translate) }}</b></div>
+            }
+            @for (one of readings(); track one.key) {
+              <button type="button" class="fact" [attr.aria-pressed]="one.key === shown()?.key" (click)="choose(one.key)">
+                <small>{{ one.device }} · {{ one.name }}</small><b [class.none]="one.value === null">{{ one.value ?? ('Pas de mesure' | translate) }}</b>
+              </button>
+            }
+          </div>
+        } @else {
+          <p class="card-body pt-0 mb-0 text-secondary">{{ 'Ni mesure, ni porte, ni détecteur ce jour-là.' | translate }}</p>
+        }
+      </section>
+
+      @if (shown() || photo()) {
+        <div class="kb-moment-views">
+          @if (shown(); as one) {
+            <section class="card" [attr.aria-label]="'Courbe' | translate">
+              <div class="card-header kb-head"><h2 class="h3 mb-0">{{ one.device }} · {{ one.name }}</h2></div>
+              <div class="card-body pt-0">
+                <kiwibi-chart [metric]="one.metric" [device]="one.deviceId" [name]="one.name" [points]="one.points" [from]="from()" [to]="to()" [at]="moment()" [bare]="true" />
+              </div>
+            </section>
+          }
+          @if (photo(); as last) {
+            <section class="card" [attr.aria-label]="'Photo' | translate">
+              <div class="card-header kb-head"><h2 class="h3 mb-0">{{ 'Dernière photo, {{time}}' | translate: { time: last.time } }}</h2></div>
+              <div class="card-body pt-0">
+                <kiwibi-photo [photo]="last.id" [description]="last.device + ', ' + last.time" />
+                <a class="btn btn-link px-0 mt-2" [routerLink]="['/devices', last.deviceId]" [queryParams]="{ tab: 'photos' }">{{ 'Photos de {{name}}' | translate: { name: last.device } }}</a>
+              </div>
+            </section>
+          }
+        </div>
+      }
+
+      <section class="card" aria-labelledby="moment-around">
+        <div class="card-header kb-head"><h2 class="h3 mb-0" id="moment-around">{{ 'Autour de ce moment' | translate }}</h2></div>
+        <ul class="kb-events">
+          @for (line of around(); track line.key) {
+            <li>
+              <i class="bi" [class]="line.icon" [class.alert-icon]="line.alert" aria-hidden="true"></i>
+              <div class="kb-shrink">
+                <div class="text-break">{{ line.title }} @if (line.color) { <kiwibi-swatch [color]="line.color" /> }</div>
+                @if (line.detail) { <div class="small text-secondary text-break">{{ line.detail }}</div> }
+              </div>
+              <button type="button" class="btn btn-link p-0 kb-event-end small" [attr.aria-label]="'Aller à {{time}}' | translate: { time: line.time }" (click)="jump(line)">{{ line.time }}</button>
+            </li>
+          } @empty {
+            <li class="text-secondary">{{ 'Rien dans les 15 minutes avant et après.' | translate }}</li>
+          }
+        </ul>
+      </section>
+      <p class="small text-secondary mb-0">{{ "Kiwibi ne garde pas l'état passé des lampes : seules les commandes envoyées sont montrées." | translate }}</p>
+    } @else if (!failure()) {
+      <p class="text-secondary" role="status">{{ 'Chargement…' | translate }}</p>
+    }
+  }
+</div>

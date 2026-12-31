@@ -3,16 +3,17 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Pauses;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Alerts;
+using Kiwibi.Core.Modes;
 
 namespace Kiwibi.Cloud.Api;
 
 public sealed record ScenarioRequest(
     string? Name, string? DeviceId, AlertKind Kind, string? Signal, Comparison? Comparison, double? Threshold, int Minutes,
     ScenarioHours? Only, ScenarioStep[]? Steps, ScenarioReturn? After, bool Enabled,
-    string? State = null, string? Element = null, ScenarioCondition[]? Conditions = null)
+    string? State = null, string? Element = null, ScenarioCondition[]? Conditions = null, Guid? PlaceId = null, HouseMode[]? Modes = null)
 {
     public SaveScenario For(Guid? id) =>
-        new(id, Name, DeviceId, Kind, Signal, Comparison, Threshold, Minutes, Only, Steps, After, Enabled, State, Element, Conditions);
+        new(id, Name, DeviceId, Kind, Signal, Comparison, Threshold, Minutes, Only, Steps, After, Enabled, State, Element, Conditions, PlaceId, Modes);
 }
 
 public sealed record PauseRequest(Guid? PlaceId, DateTimeOffset? Until);

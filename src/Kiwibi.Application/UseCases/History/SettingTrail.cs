@@ -139,9 +139,19 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             case PlaceAccess:
             case Account when entry.State != EntityState.Modified:
             case AiKey when entry.State == EntityState.Modified:
+            case PlaceMode when entry.State == EntityState.Deleted:
                 return null;
+            // Réglés pour la première fois, les modes ne créent pas le lieu.
+            case PlaceMode:
+                action = ChangeAction.Updated;
+                break;
             case SupportGrant g when entry.State == EntityState.Modified
                 && entry.Property(nameof(SupportGrant.ClosedAt)).OriginalValue is null && g.ClosedAt is not null:
+                action = ChangeAction.Deleted;
+                break;
+            case Pass p when entry.State == EntityState.Modified:
+                // Un lien refait n'est pas un réglage ; retiré, l'accès est supprimé pour qui lit l'historique.
+                if (entry.Property(nameof(Pass.EndedAt)).OriginalValue is not null || p.EndedAt is null) return null;
                 action = ChangeAction.Deleted;
                 break;
         }
@@ -158,13 +168,15 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
     {
         Account a => new(a.Id, ChangeSubject.Account, a.Id.ToString(), a.Name, []),
         Place p => new(p.AccountId, ChangeSubject.Place, p.Id.ToString(), p.Name, [p.Id]),
+        PlaceMode m => new(m.AccountId, ChangeSubject.Place, m.PlaceId.ToString(), await names.PlaceAsync(m.PlaceId, stop), [m.PlaceId]),
         Room r => new(r.AccountId, ChangeSubject.Room, r.Id.ToString(), r.Name, [r.PlaceId]),
         Device d => new(d.AccountId, ChangeSubject.Device, d.Id, d.Name, [d.PlaceId]),
         Membership m => new(m.AccountId, ChangeSubject.Member, m.UserId.ToString(), await names.UserAsync(m.UserId, stop),
             await names.MemberPlacesAsync(m.AccountId, m.UserId, stop)),
         AlertRule r => new(r.AccountId, ChangeSubject.Rule, r.Id.ToString(), r.Name,
             r.PlaceId is { } place ? [place] : r.DeviceId is { } id ? await names.PlacesOfAsync(id, stop) : []),
-        Scenario s => new(s.AccountId, ChangeSubject.Scenario, s.Id.ToString(), s.Name, await names.PlacesOfAsync(s.DeviceId, stop)),
+        Scenario s => new(s.AccountId, ChangeSubject.Scenario, s.Id.ToString(), s.Name,
+            s.PlaceId is { } site ? [site] : await names.PlacesOfAsync(s.DeviceId!, stop)),
         Scene s => new(s.AccountId, ChangeSubject.Scene, s.Id.ToString(), s.Name, [s.PlaceId]),
         // La fin d'une commande à durée limitée n'est pas un réglage : la commande est déjà dans son journal.
         Schedule s when s.Undoes is null => new(s.AccountId, ChangeSubject.Schedule, s.Id.ToString(),
@@ -173,6 +185,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             s.DeviceId is { } card ? await names.PlacesOfAsync(card, stop) : [s.PlaceId!.Value]),
         Webhook w => new(w.AccountId, ChangeSubject.Webhook, w.Id.ToString(), w.Name, w.PlaceIds),
         WallScreen w => new(w.AccountId, ChangeSubject.Wall, w.Id.ToString(), w.Name, w.PlaceIds),
+        Pass p => new(p.AccountId, ChangeSubject.Pass, p.Id.ToString(), p.Name, [p.PlaceId]),
         AiKey k => new(k.AccountId, ChangeSubject.AiKey, k.Provider.ToString(), ProviderName(k.Provider), []),
         SupportGrant g => new(g.AccountId, ChangeSubject.Assistance, g.Id.ToString(), g.Reason ?? "", []),
         _ => null,

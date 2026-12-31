@@ -17,6 +17,8 @@ public enum AlertKind
     Change,
     /// <summary>Rien ne bouge là où quelque chose devrait bouger (<see cref="SilenceWatch"/>). Une seule alerte pour toute la règle.</summary>
     Silence,
+    /// <summary>La maison entre dans un mode : « Absent ». Pour un scénario seulement, et sans appareil.</summary>
+    Mode,
 }
 
 public enum Comparison { Above, Below }

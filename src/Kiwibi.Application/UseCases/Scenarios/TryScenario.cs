@@ -4,6 +4,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Mails;
+using Kiwibi.Application.Notices;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenes;
@@ -18,7 +19,7 @@ namespace Kiwibi.Application.Scenarios;
 /// <summary>Ce que ferait une étape si le scénario partait maintenant.</summary>
 /// <param name="Offline">L'appareil ne recevrait rien : il est hors ligne.</param>
 /// <param name="Lights">Pour une pièce ou une ambiance : ce qui changerait maintenant ; <paramref name="Missed"/>, celles qui ne répondraient pas.</param>
-/// <param name="People">Pour un message : qui le recevrait, et <paramref name="Text"/> ce qui serait écrit.</param>
+/// <param name="People">Pour un message ou une question : qui le recevrait, et <paramref name="Text"/> ce qui serait écrit.</param>
 public sealed record ScenarioTrialStep(bool Offline, string[]? People = null, string? Text = null, string[]? Lights = null, string[]? Missed = null);
 
 /// <param name="Leaves">Il partirait : rien ne le retient.</param>
@@ -42,17 +43,19 @@ public sealed class TryScenarioHandler(KiwibiDbContext db, CurrentAccount curren
         var answer = await check.ReadAsync(command.Scenario, stop);
         if (answer.Value is not { } read) return answer.Error!;
         var now = clock.GetUtcNow();
-        var scenario = new Scenario { Name = read.Name, DeviceId = read.Device.Id, Device = read.Device, Steps = read.Steps };
+        var scenario = new Scenario { Name = read.Name, DeviceId = read.Device?.Id, Device = read.Device, Place = read.Device is null ? read.Site : null, Steps = read.Steps };
         read.Fill(scenario, command.Scenario);
 
         var situation = await Situation.ReadAsync(db, [scenario], now, stop);
         ScenarioGate[] gates = [.. situation.Moment(scenario), .. situation.Conditions(scenario)];
+        // Un collaborateur de Kiwibi n'a pas à savoir où en est la maison.
+        if (current.Assistance is not null) gates = [.. gates.Where(g => g.Kind != ScenarioGateKind.Mode)];
         var targets = read.Steps.Append(read.ReturnStep).Select(s => s?.DeviceId).OfType<string>().Distinct().ToArray();
         var online = await db.Devices.Where(d => targets.Contains(d.Id) && d.Online).Select(d => d.Id).ToHashSetAsync(stop);
         var value = await ValueAsync(scenario, situation, stop);
         var steps = new List<ScenarioTrialStep>();
         foreach (var step in read.Steps) steps.Add(await StepAsync(step));
-        return new ScenarioTrial(gates.All(g => g.Met), read.Device.Online || scenario.Kind is AlertKind.Offline or AlertKind.Online, gates, [.. steps],
+        return new ScenarioTrial(gates.All(g => g.Met), read.Device?.Online != false || scenario.Kind is AlertKind.Offline or AlertKind.Online, gates, [.. steps],
             read.ReturnStep is { } back ? await StepAsync(back) : null);
 
         async Task<ScenarioTrialStep> StepAsync(ScenarioStep step)
@@ -68,13 +71,14 @@ public sealed class TryScenarioHandler(KiwibiDbContext db, CurrentAccount curren
                 var (changes, missed) = await scenes.PreviewAsync(await db.Scenes.AsNoTracking().SingleAsync(s => s.Id == scene, stop), stop);
                 return new(false, Lights: changes, Missed: missed);
             }
-            if (step.Message is not { } message) return new(step.DeviceId is { } id && !online.Contains(id));
+            if (step.Ask is null && step.Message is null) return new(step.DeviceId is { } id && !online.Contains(id));
+            var (chosen, words) = step.Ask is { } ask ? (ask.People, ask.Text!) : (step.Message!.People, step.Message.Text!);
             var people = new List<string>();
-            foreach (var person in await db.PlaceReadersAsync(read.Device.AccountId, read.Device.PlaceId, stop))
-                if (message.People?.Contains(person) != false && await db.ReachableAsync(person, Topic.Automations, stop))
+            foreach (var person in await db.PlaceReadersAsync(read.Site.AccountId, read.Site.Id, stop))
+                if (chosen?.Contains(person) != false && (step.Ask is null ? await db.ReachableAsync(person, Topic.Automations, stop) : await db.CanAskAsync(person, now, stop)))
                     people.Add(await db.Users.Where(u => u.Id == person).Select(u => u.DisplayName).SingleAsync(stop));
             var hour = new LocalHour((await LocalTimes.ForUserAsync(db, current.UserId, now, stop)).At);
-            return new(false, [.. people], MessageText.Fill(message.Text!, read.Device.Name, hour, value).ToString());
+            return new(false, [.. people], MessageText.Fill(words, read.Device?.Name ?? read.Site.Name, hour, value).ToString());
         }
     }
 

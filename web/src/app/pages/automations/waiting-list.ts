@@ -21,7 +21,7 @@ import { t } from '../../core/translation';
         <ul class="kb-rows">
           @for (row of rows(); track row.id) {
             <li [attr.aria-label]="row.name">
-              <i class="bi kb-step if bi-hourglass-split" aria-hidden="true"></i>
+              <i class="bi kb-step" [class]="row.asking ? 'tell bi-question-circle' : 'if bi-hourglass-split'" aria-hidden="true"></i>
               <div class="what"><strong class="text-break">{{ row.name }}</strong><div class="small text-break">{{ row.text }}</div></div>
               @if (session.canManage()) {
                 <button type="button" class="btn btn-plain" [disabled]="busy()" [attr.aria-label]="'Arrêter {{name}}' | translate: { name: row.name }" (click)="stop(row.id)">{{ 'Arrêter' | translate }}</button>
@@ -45,7 +45,7 @@ export class WaitingList {
   protected readonly session = inject(Session);
   protected readonly busy = signal(false);
   protected readonly rows = computed(() => (this.all()?.waiting ?? []).map((one) => ({
-    id: one.id, name: one.name, text: waitingText(one, this.all()!.scenarios, this.names(), this.clock.now()),
+    id: one.id, name: one.name, asking: one.asking, text: waitingText(one, this.all()!.scenarios, this.names(), this.clock.now()),
   })));
 
   protected async stop(id: string): Promise<void> {

@@ -71,7 +71,7 @@ public sealed class SessionService(
     }
 
     /// <summary>
-    /// La session d'un écran mural, au nom de son propre utilisateur. Elle ne compte pas dans le journal des connexions :
+    /// La session d'un écran mural ou d'un accès de passage, au nom de son propre utilisateur. Elle ne compte pas dans le journal des connexions :
     /// ce n'est pas une personne.
     /// </summary>
     public Task<SessionTokens> OpenForWallAsync(Guid wallUserId, CancellationToken stop)
@@ -236,6 +236,9 @@ public sealed class Cleaner(
         // Une demande d'aide fermée est gardée un an, pour retrouver un problème qui revient.
         var help = clock.GetUtcNow().AddMonths(-(configuration.GetValue<int?>("Kiwibi:HelpRetentionMonths") ?? 12));
         await db.HelpThreads.IgnoreQueryFilters().Where(t => t.ClosedAt < help).ExecuteDeleteAsync(stop);
+        // Un accès de passage terminé garde un temps son utilisateur : le journal des commandes dit encore qui les a données.
+        var passes = clock.GetUtcNow().AddMonths(-Kiwibi.Core.Passes.PassRules.KeptMonths);
+        await db.Users.Where(u => db.Passes.IgnoreQueryFilters().Any(p => p.UserId == u.Id && (p.EndedAt ?? p.EndsAt) < passes)).ExecuteDeleteAsync(stop);
         var trash = scope.ServiceProvider.GetRequiredService<TrashBin>();
         await trash.EraseExpiredAsync(stop);
         await trash.WarnAsync(stop);

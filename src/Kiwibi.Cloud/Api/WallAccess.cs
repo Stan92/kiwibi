@@ -10,6 +10,7 @@ public sealed record WallLiveRequest(bool More = false);
 /// <param name="Scene">Celle que la tablette montre à ce rang.</param>
 /// <param name="Undo">« Remettre comme avant ».</param>
 public sealed record WallSceneRequest(Guid Scene, bool Undo = false);
+public sealed record WallModeRequest(Guid PlaceId, Kiwibi.Core.Modes.HouseMode Mode);
 
 /// <summary>Marque une adresse permise à un écran mural. Sans cette marque, l'écran est refusé.</summary>
 public sealed record WallAllowed;
@@ -39,6 +40,9 @@ public static class WallEndpoints
         api.MapPost("/wall/widgets/{index:int}/scene", async (
             int index, WallSceneRequest r, ICommandHandler<PressWallScene, WallSceneResult> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new PressWallScene(index, r.Scene, r.Undo), stop)).ToHttp()).ForWall();
+        api.MapPost("/wall/widgets/{index:int}/mode", async (
+            int index, WallModeRequest r, ICommandHandler<PressWallMode, WallSceneResult> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new PressWallMode(index, r.PlaceId, r.Mode), stop)).ToHttp()).ForWall();
         api.MapGet("/wall/widgets/{index:int}/chart", async (
             int index, IQueryHandler<GetWallChart, List<Kiwibi.Application.Devices.MeasurePoint>?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new GetWallChart(index), stop) is { } points ? Results.Ok(points) : Results.NotFound()).ForWall();

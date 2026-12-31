@@ -38,6 +38,9 @@ services:
       Smtp__ExpediteurEmail: ${SMTP_FROM:-}
       Smtp__ExpediteurNom: ${SMTP_FROM_NAME:-Kiwibi}
       Smtp__LogoUrl: ${SMTP_LOGO_URL:-}
+      # Ce que l'assistant donne à qui veut joindre le créateur de Kiwibi, et où partent les messages.
+      Kiwibi__Contact__Email: ${KIWIBI_CONTACT_EMAIL:-}
+      Kiwibi__Contact__Phone: ${KIWIBI_CONTACT_PHONE:-}
       Kiwibi__Vision__PersonScore: ${VISION_PERSON_SCORE:-0}
       # Le direct des caméras : proposé seulement si le serveur vidéo est installé (voir deploy/README.md).
       Kiwibi__Live__VideoUrl: ${VIDEO_PUBLIC_IP:+http://video:8889}

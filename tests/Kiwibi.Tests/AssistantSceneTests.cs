@@ -68,6 +68,36 @@ public partial class AssistantTests
     }
 
     [Fact]
+    public async Task Le_mode_de_la_maison_n_est_lu_que_si_le_lieu_le_montre()
+    {
+        var (user, key, _) = await OpenAsync();
+        var (place, _) = await CardAsync(user, "Prise");
+        async Task<string> TellAsync(bool shown)
+        {
+            (await user.PutAsJsonAsync($"/api/modes/{place}/settings", new { enabled = true, forAssistant = shown })).EnsureSuccessStatusCode();
+            (await user.PostAsJsonAsync($"/api/modes/{place}", new { mode = "away" })).EnsureSuccessStatusCode();
+            cloud.Brain.Reads(key, ("list_house_modes", "{}"), ("list_scenarios", "{}"));
+            cloud.Brain.Says(key, "Voilà.");
+            await AskAsync(user, "La maison est en quel mode ?");
+            return cloud.Brain.AskedWith(key)[^1].Text;
+        }
+        (await user.PutAsJsonAsync($"/api/modes/{place}/settings", new { enabled = true })).EnsureSuccessStatusCode();
+        (await user.PostAsJsonAsync("/api/scenarios", new
+        {
+            name = "Quand je pars", kind = "mode", placeId = place, state = "away", enabled = true, minutes = 0,
+            steps = new[] { new { message = new { text = "Bonne route" } } },
+        })).EnsureSuccessStatusCode();
+
+        var closed = await TellAsync(shown: false);
+        Assert.Contains("confidentiel", closed);
+        Assert.DoesNotContain("\"mode\":\"away\"", closed);
+        Assert.DoesNotContain("Quand je pars", closed);
+        var open = await TellAsync(shown: true);
+        Assert.Contains("\"mode\":\"away\"", open);
+        Assert.Contains("\"houseModeBecomes\":\"away\"", open);
+    }
+
+    [Fact]
     public async Task Une_ambiance_se_programme_et_entre_dans_un_scenario()
     {
         var (user, key, _) = await OpenAsync();

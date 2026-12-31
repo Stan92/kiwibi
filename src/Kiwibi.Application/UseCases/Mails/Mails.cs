@@ -20,8 +20,12 @@ public sealed record MailButton(Text Label, string Url);
 /// avertissement de sécurité ne l'est jamais, sinon il suffirait d'épuiser la limite pour le faire taire.
 /// </param>
 /// <param name="Language">La langue du destinataire : celle de tous les textes de l'e-mail.</param>
+/// <param name="ReplyTo">À qui écrit « Répondre », si ce n'est pas à Kiwibi.</param>
 public sealed record Mail(
-    string To, string ToName, Text Subject, MailContent Content, bool Limited = true, string? Language = null, IReadOnlyList<MailAttachment>? Attachments = null);
+    string To, string ToName, Text Subject, MailContent Content, bool Limited = true, string? Language = null, IReadOnlyList<MailAttachment>? Attachments = null,
+    MailPerson? ReplyTo = null);
+
+public sealed record MailPerson(string Email, string Name);
 
 /// <summary>Un fichier joint, envoyé tel quel.</summary>
 public sealed record MailAttachment(string Name, string ContentType, byte[] Content);

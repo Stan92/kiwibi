@@ -14,21 +14,25 @@ import { Park } from '../../core/park';
 import { Rooms, lightsOf } from '../../core/rooms';
 import { refreshOnChange, reloader } from '../../core/refresh';
 import {
-  Automations, Names, ScenarioCondition, ScenarioDevice, ScenarioDraft, ScenarioHours, ScenarioMessage, ScenarioStep, conditionText, draftOf, durationText,
-  elementName, emptyCondition, emptyScenario, emptyStep, hoursText, isWait, kindChoices, kindIcon, limitText, lineText, maxConditions, maxSteps, maxWaits, messagePreview, missing,
-  namesOf, peopleText, returnText, sceneOrder, sentence, stepIcon, stepText,
+  Automations, Names, ScenarioCondition, ScenarioDevice, ScenarioDraft, ScenarioHours, ScenarioMessage, ScenarioQuestion, ScenarioStep, askIcon, conditionText, draftOf, durationText,
+  elementName, emptyCondition, emptyScenario, emptyStep, holds, hoursText, isWait, kindChoices, kindIcon, limitText, lineText, maxConditions, maxSteps, maxWaits, messagePreview, missing,
+  modesText, namesOf, peopleText, returnText, sceneOrder, sentence, stepIcon, stepText, whereOf,
 } from '../../core/scenarios';
+import { ModeTarget, Modes } from '../../core/modes';
 import { Scenes } from '../../core/scenes';
 import { everyDay, localZone } from '../../core/schedules';
 import { Session } from '../../core/session';
 import { targetsOf } from '../../core/targets';
 import { Toasts } from '../../core/toasts';
-import { t } from '../../core/translation';
+import { mark, t } from '../../core/translation';
 import { Band } from '../../shared/band';
 import { Dialogs } from '../../shared/dialogs';
 import { TimeField } from '../../shared/time-field';
 import { SunNote } from '../../shared/sun-note';
+import { ModeChips } from '../../shared/mode-chips';
+import { AskFields } from './ask-fields';
 import { ConditionFields } from './condition-fields';
+import { ModeFields } from './mode-fields';
 import { ScenarioRuns } from './scenario-runs';
 import { ScenarioTrialPanel } from './scenario-trial';
 import { roomLights } from '../../shared/room-fields';
@@ -36,7 +40,13 @@ import { StepFields } from './step-fields';
 import { TellFields } from './tell-fields';
 import { WaitFields } from './wait-fields';
 
-/** Un bloc : « when », « only », « if0 » à « if2 », « then0 »…, « next » (une attente sans suite), « back » ou « last ». */
+/** Ce qui peut retenir un scénario. */
+type Limit = 'moment' | 'device' | 'mode';
+const limitNames: { by: Limit; name: string }[] = [
+  { by: 'moment', name: mark('Un moment') }, { by: 'device', name: mark('Un appareil') }, { by: 'mode', name: mark('Le mode') },
+];
+
+/** Un bloc : « when », « only », « modes », « if0 » à « if2 », « then0 »…, « next » (une attente sans suite), « back » ou « last ». */
 interface Block {
   key: string;
   family: 'when' | 'if' | 'then' | 'tell' | 'after';
@@ -54,7 +64,7 @@ const wideFrom = 860;
 
 /** Un scénario, en blocs reliés. Un appui sur un bloc ouvre ses réglages. */
 @Component({
-  imports: [Band, ConditionFields, FormsModule, NgTemplateOutlet, ScenarioRuns, ScenarioTrialPanel, StepFields, SunNote, TellFields, TimeField, TranslatePipe, WaitFields],
+  imports: [AskFields, Band, ConditionFields, FormsModule, ModeChips, ModeFields, NgTemplateOutlet, ScenarioRuns, ScenarioTrialPanel, StepFields, SunNote, TellFields, TimeField, TranslatePipe, WaitFields],
   templateUrl: './scenario-editor.html',
 })
 export class ScenarioEditor {
@@ -74,7 +84,6 @@ export class ScenarioEditor {
   protected readonly park = inject(Park);
   protected readonly rooms = inject(Rooms);
   protected readonly weekDays = weekDays;
-  protected readonly kindChoices = kindChoices;
   protected readonly maxSteps = maxSteps;
 
   protected readonly resource = httpResource<Automations>(() => '/api/automations');
@@ -83,16 +92,17 @@ export class ScenarioEditor {
   private readonly all = latest(this.resource);
   protected readonly lights = roomLights();
   protected readonly scenes = inject(Scenes);
+  protected readonly modes = inject(Modes);
   protected readonly devices = computed(() => this.all()?.devices ?? []);
   private readonly known = computed(() => new Map(this.devices().map((d) => [d.id, d])));
   protected readonly me = computed(() => {
     const id = this.session.profile()?.id;
     return this.people().some((p) => p.id === id) ? id! : null;
   });
-  private readonly named = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf));
+  private readonly named = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf, this.modes.nameOf));
   protected readonly names: Names = {
     words: (id) => this.named().words(id), device: (id) => this.named().device(id), person: (id, device) => this.named().person!(id, device),
-    room: (target) => this.named().room!(target), scene: (id) => this.named().scene!(id),
+    room: (target) => this.named().room!(target), scene: (id) => this.named().scene!(id), house: (id) => this.named().house!(id),
   };
 
   protected readonly draft = signal<ScenarioDraft | null>(null);
@@ -114,7 +124,7 @@ export class ScenarioEditor {
   protected readonly kinds = computed(() => {
     const deviceId = this.draft()?.deviceId;
     // Un état ne se propose que si la carte porte des éléments qui en ont.
-    return kindChoices.map((choice) => ({ ...choice, possible: this.possible(choice.kind, deviceId) }))
+    return kindChoices.filter((choice) => choice.kind !== 'mode').map((choice) => ({ ...choice, possible: this.possible(choice.kind, deviceId) }))
       .filter((choice) => choice.kind !== 'state' || choice.possible || this.draft()?.kind === 'state');
   });
   protected readonly impossible = computed(() => this.kinds().filter((k) => !k.possible && k.kind !== 'state').map((k) => k.kind));
@@ -130,7 +140,7 @@ export class ScenarioEditor {
 
   /** Celles qui ont accès au lieu de l'appareil surveillé : elles seules peuvent être prévenues. */
   protected readonly people = computed(() => (this.all()?.people ?? []).filter((p) => p.placeIds.includes(this.placeId())));
-  protected readonly placeId = computed(() => this.known().get(this.draft()?.deviceId ?? '')?.placeId ?? '');
+  protected readonly placeId = computed(() => this.known().get(this.draft()?.deviceId ?? '')?.placeId ?? this.draft()?.placeId ?? '');
   /** « Seulement si » : à tout moment de la journée, à certaines heures, ou la nuit. */
   protected readonly moment = signal<'day' | 'hours' | 'night'>('day');
 
@@ -160,14 +170,21 @@ export class ScenarioEditor {
         detail: t('Sinon, rien ne part'), before: first,
       });
     }
+    const modes = draft.modes ?? [];
+    if (modes.length || this.selected() === 'modes') {
+      blocks.push({
+        key: 'modes', family: 'if', label: only ? t('Et seulement si') : t('Seulement si'), icon: 'bi-house-heart', text: modes.length ? capital(modesText(modes)) : null,
+        detail: t('Sinon, rien ne part'), before: first,
+      });
+    }
     conditions.forEach((one, i) => blocks.push({
-      key: `if${i}`, family: 'if', label: only || i ? t('Et seulement si') : t('Seulement si'), icon: 'bi-funnel', text: limitText(one, this.names),
+      key: `if${i}`, family: 'if', label: only || modes.length || i ? t('Et seulement si') : t('Seulement si'), icon: 'bi-funnel', text: limitText(one, this.names),
       detail: this.where(one.deviceId), before: first,
     }));
     (steps.length ? steps : [null]).forEach((step, i) =>
-      blocks.push({ ...this.block(`then${i}`, !i ? t('Alors') : isWait(steps[i - 1]) ? t('Puis') : t('Et aussi'), step), before: !step ? null : i ? (free ? i : null) : first }));
-    const open = steps.length > 0 && isWait(steps.at(-1)!);
-    if (open) blocks.push({ key: 'next', family: 'then', label: t('Et ensuite ?'), icon: 'bi-plus-lg', text: null, detail: '', before: null });
+      blocks.push({ ...this.block(`then${i}`, !i ? t('Alors') : steps[i - 1].ask ? t('Si la réponse est Oui') : isWait(steps[i - 1]) ? t('Puis') : t('Et aussi'), step), before: !step ? null : i ? (free ? i : null) : first }));
+    const open = steps.length > 0 && holds(steps.at(-1)!);
+    if (open) blocks.push({ key: 'next', family: 'then', label: steps.at(-1)!.ask ? t('Si la réponse est Oui') : t('Et ensuite ?'), icon: 'bi-plus-lg', text: null, detail: '', before: null });
     if (after) {
       const lasting = draft.kind === 'state';
       blocks.push(
@@ -183,7 +200,7 @@ export class ScenarioEditor {
   /** À la fin : une étape de plus, puis « Et après ». */
   protected readonly atEnd = computed(() => {
     const draft = this.draft();
-    return draft && !draft.after && draft.steps.length && !isWait(draft.steps.at(-1)!) && (this.mayAct() || this.mayPause()) ? draft.steps.length : null;
+    return draft && !draft.after && draft.steps.length && !holds(draft.steps.at(-1)!) && (this.mayAct() || this.mayPause()) ? draft.steps.length : null;
   });
   protected readonly mayReturn = computed(() => {
     const draft = this.draft();
@@ -256,10 +273,17 @@ export class ScenarioEditor {
         detail: t('Repart de zéro si cela se reproduit'),
       };
     }
+    if (step.ask) {
+      const who = peopleText(step.ask, whereOf(draft), this.names);
+      return {
+        key, family: 'tell', label: t("Demander d'abord"), icon: askIcon, text: lineText(step, draft, this.names) && t('« {{text}} »', { text: step.ask.text.trim() }),
+        detail: [who && capital(who), t('Sans réponse en {{delay}} : rien', { delay: delayText(step.ask.minutes) })].filter(Boolean).join(' · '),
+      };
+    }
     if (step.message) {
       return {
         key, family: 'tell', label: t('Prévenir'), icon: 'bi-chat-dots', text: lineText(step, draft, this.names) && t('« {{text}} »', { text: step.message.text.trim() }),
-        detail: capital(peopleText(step.message, draft.deviceId, this.names) ?? ''),
+        detail: capital(peopleText(step.message, whereOf(draft), this.names) ?? ''),
       };
     }
     if (step.room) {
@@ -269,6 +293,7 @@ export class ScenarioEditor {
         detail: !this.lights() ? '' : count === 1 ? t("1 lumière aujourd'hui") : count ? t("{{count}} lumières aujourd'hui", { count }) : t("Aucune lumière aujourd'hui"),
       };
     }
+    if (step.mode) return { key, family: 'then', label, icon: stepIcon(step, this.names).icon, text: stepText(step, this.names), detail: t('Avec son ambiance et ses alertes') };
     if (step.type === sceneOrder) {
       const place = this.scenes.find(step.scene)?.placeId;
       return { key, family: 'then', label, icon: stepIcon(step, this.names).icon, text: stepText(step, this.names), detail: place ? this.park.placeName(place) ?? '' : '' };
@@ -283,16 +308,23 @@ export class ScenarioEditor {
   private readonly at = signal<number | 'last'>(0);
   protected readonly full = computed(() => this.at() !== 'last' && !this.mayAct());
   protected readonly mayWait = computed(() => this.at() !== 'last' && this.mayPause());
+  /** Une question au plus par scénario. */
+  protected readonly mayAsk = computed(() => this.at() !== 'last' && !this.draft()?.steps.some((s) => s.ask));
   protected readonly mayCheck = computed(() => (this.draft()?.conditions?.length ?? 0) < maxConditions);
-  /** « Seulement si » a déjà son moment et tous ses appareils. */
-  private readonly limited = computed(() => !!this.draft()?.only && !this.mayCheck());
+  /** Le lieu du déclencheur se sert des modes, et le mode n'y joue pas déjà un rôle. */
+  private readonly mayMode = computed(() => this.draft()?.kind !== 'mode' && !this.draft()?.modes?.length && this.modes.uses(this.placeId()));
+  /** « Seulement si » a déjà son moment, son mode et tous ses appareils. */
+  private readonly limited = computed(() => !!this.draft()?.only && !this.mayCheck() && !this.mayMode());
   protected readonly mayLimit = computed(() => this.at() === 0 && !this.limited());
-  /** « Seulement si » vient d'être ajouté : on peut encore passer du moment à un appareil. */
+  /** « Seulement si » vient d'être ajouté : on peut encore passer du moment à un appareil, ou au mode. */
   private readonly added = signal<string | null>(null);
-  protected readonly switchable = computed(() => {
+  protected readonly switches = computed(() => {
     const key = this.selected();
-    return key !== null && key === this.added() && (key === 'only' ? this.mayCheck() : !this.draft()?.only);
+    if (!key || key !== this.added()) return [];
+    const may: Record<Limit, boolean> = { moment: !this.draft()?.only, device: this.mayCheck(), mode: this.mayMode() };
+    return limitNames.filter(({ by }) => by === this.limitOf(key) || may[by]);
   });
+  protected readonly limitOf = (key: string): Limit => (key === 'only' ? 'moment' : key === 'modes' ? 'mode' : 'device');
 
   /** Propose ce qui peut s'ajouter à cette place. */
   protected offer(at: number | 'last'): void {
@@ -309,27 +341,32 @@ export class ScenarioEditor {
     else this.open(key);
   }
 
-  protected add(what: 'command' | 'scene' | 'message' | 'wait' | 'only'): void {
+  protected add(what: 'command' | 'scene' | 'message' | 'mode' | 'wait' | 'ask' | 'only'): void {
     const [draft, at] = [this.draft()!, this.at()];
-    if (what === 'only') return this.limit(draft.only ? 'device' : 'moment');
-    const step: ScenarioStep = what === 'command' ? emptyStep() : what === 'scene' ? { ...emptyStep(), type: sceneOrder } : what === 'wait' ? { ...emptyStep(), wait: 5 } : { ...emptyStep(), message: { people: this.me() ? [this.me()!] : null, text: '' } };
+    if (what === 'only') return this.limit(!draft.only ? 'moment' : this.mayCheck() ? 'device' : 'mode');
+    const step: ScenarioStep = what === 'command' ? emptyStep() : what === 'scene' ? { ...emptyStep(), type: sceneOrder } : what === 'mode' ? { ...emptyStep(), mode: { placeId: this.house(), mode: 'away' } } : what === 'wait' ? { ...emptyStep(), wait: 5 } : what === 'ask' ? { ...emptyStep(), ask: { people: null, text: '', minutes: 15 } } : { ...emptyStep(), message: { people: this.me() ? [this.me()!] : null, text: '' } };
     if (at === 'last') this.patch({ after: { ...draft.after!, step } });
     else this.patch({ steps: [...draft.steps.slice(0, at), step, ...draft.steps.slice(at)] });
     this.open(at === 'last' ? 'last' : `then${at}`);
   }
 
-  /** Ajoute « Seulement si » : un moment, ou un appareil. */
-  private limit(by: 'moment' | 'device'): void {
+  /** Le lieu proposé d'abord : celui du déclencheur, s'il se sert des modes. */
+  private house(): string {
+    return this.modes.uses(this.placeId()) ? this.placeId() : this.modes.used()[0].placeId;
+  }
+
+  /** Ajoute « Seulement si » : un moment, un appareil, ou le mode de la maison. */
+  private limit(by: Limit): void {
     const conditions = this.draft()!.conditions ?? [];
-    const key = by === 'moment' ? 'only' : `if${conditions.length}`;
-    this.patch(by === 'moment' ? { only: { days: everyDay, from: null, to: null, timeZone: localZone(), night: false } } : { conditions: [...conditions, emptyCondition()] });
+    const key = by === 'moment' ? 'only' : by === 'mode' ? 'modes' : `if${conditions.length}`;
+    this.patch(by === 'mode' ? { modes: ['present'] } : by === 'moment' ? { only: { days: everyDay, from: null, to: null, timeZone: localZone(), night: false } } : { conditions: [...conditions, emptyCondition()] });
     this.added.set(key);
     this.open(key);
   }
 
   /** L'autre sorte, à la place de celle qui vient d'être ajoutée. */
-  protected limitBy(by: 'moment' | 'device'): void {
-    if ((by === 'moment') === (this.selected() === 'only')) return;
+  protected limitBy(by: Limit): void {
+    if (by === this.limitOf(this.selected()!)) return;
     this.remove();
     this.limit(by);
   }
@@ -381,6 +418,21 @@ export class ScenarioEditor {
   private statesOf(deviceId: string | undefined): LastingState[] {
     const kinds = new Set(this.known().get(deviceId ?? '')?.elements.map((e) => e.kind));
     return deviceId ? this.catalog.of(deviceId).lasting().filter((s) => kinds.has(split(s.code)!.kind)) : [];
+  }
+
+  protected readonly entered = computed<ModeTarget>(() => ({ placeId: this.draft()?.placeId ?? '', mode: (this.draft()?.state ?? 'away') as ModeTarget['mode'] }));
+
+  /** Un appareil, ou le mode de la maison : l'un repart de zéro quand l'autre est choisi. */
+  protected startFrom(source: 'device' | 'mode'): void {
+    if ((source === 'mode') === (this.draft()!.kind === 'mode')) return;
+    const none = { deviceId: '', signal: null, threshold: null, minutes: 0, element: null, after: null };
+    this.patch(source === 'mode'
+      ? { ...none, kind: 'mode', placeId: this.house(), state: 'away', comparison: null, modes: [] }
+      : { ...none, kind: 'measure', placeId: null, state: null, comparison: 'above' });
+  }
+
+  protected setMode(mode: ModeTarget): void {
+    this.setStep({ ...emptyStep(), mode });
   }
 
   /** Un autre état commence par sa première valeur, sur n'importe quel élément. */
@@ -451,7 +503,7 @@ export class ScenarioEditor {
 
   /** Son message, s'il s'agit d'un message, et ce qui en sera reçu. */
   protected readonly message = computed(() => this.step()?.message ?? null);
-  protected readonly preview = computed(() => messagePreview(this.message()?.text.trim() ?? '', this.draft()!, this.names));
+  protected readonly preview = computed(() => messagePreview((this.message() ?? this.step()?.ask)?.text.trim() ?? '', this.draft()!, this.names));
 
   protected readonly waited = computed(() => !!this.step() && isWait(this.step()!));
   protected setWait(minutes: number): void {
@@ -460,6 +512,10 @@ export class ScenarioEditor {
 
   protected setMessage(message: ScenarioMessage): void {
     this.setStep({ ...emptyStep(), message });
+  }
+
+  protected setAsk(ask: ScenarioQuestion): void {
+    this.setStep({ ...emptyStep(), ask });
   }
 
   protected setStep(step: ScenarioStep): void {
@@ -474,6 +530,7 @@ export class ScenarioEditor {
   protected remove(): void {
     const key = this.selected()!;
     if (key === 'only') this.patch({ only: null });
+    else if (key === 'modes') this.patch({ modes: [] });
     else if (key.startsWith('if')) this.patch({ conditions: this.draft()!.conditions!.filter((_, i) => i !== +key.slice(2)) });
     else if (key === 'back') this.patch({ after: null });
     else if (key === 'last') this.patch({ after: { ...this.draft()!.after!, step: null } });

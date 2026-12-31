@@ -2,8 +2,11 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Session } from './session';
 
-/** Une tablette d'écran mural n'a que sa page. */
-const toWall = () => (inject(Session).wall() ? inject(Router).createUrlTree(['/wall']) : null);
+/** Une tablette d'écran mural n'a que sa page, un invité de passage aussi. */
+const toWall = () => {
+  const session = inject(Session);
+  return session.wall() ? inject(Router).createUrlTree(['/wall']) : session.pass() ? inject(Router).createUrlTree(['/pass']) : null;
+};
 
 export const signedIn: CanActivateFn = (_, state) =>
   inject(Session).signedIn() || toWall() ||

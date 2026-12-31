@@ -1,8 +1,9 @@
 import type { DeviceElement } from './elements';
 import type { Values } from './catalog';
+import type { HouseMode } from './modes';
 
 /** Ce qu'un widget montre ; même liste que WidgetKind du serveur. */
-export type WidgetKind = 'clock' | 'weather' | 'troubles' | 'device' | 'place' | 'value' | 'chart' | 'photo' | 'button' | 'scene';
+export type WidgetKind = 'clock' | 'weather' | 'troubles' | 'device' | 'place' | 'value' | 'chart' | 'photo' | 'button' | 'scene' | 'mode';
 
 /** Colonnes occupées sur quatre : petit, large, toute la largeur. */
 export type WidgetSize = 1 | 2 | 4;
@@ -25,7 +26,7 @@ export interface WallWidget {
 }
 
 /** Ce qui se touche pour commander : seulement sur un écran qui le permet. */
-export const isCommand = ({ kind }: { kind: WidgetKind }): boolean => kind === 'button' || kind === 'scene';
+export const isCommand = ({ kind }: { kind: WidgetKind }): boolean => ['button', 'scene', 'mode'].includes(kind);
 
 /** Au plus, comme WallWidgets du serveur. */
 export const MAX_WIDGETS = 24;
@@ -39,7 +40,7 @@ export const needsMetric = (kind: WidgetKind): boolean => kind === 'value' || ki
 
 /** La taille proposée d'abord pour chaque sorte. */
 export const defaultSize: Record<WidgetKind, WidgetSize> = {
-  clock: 2, weather: 1, troubles: 2, device: 1, place: 4, value: 1, chart: 2, photo: 2, button: 1, scene: 1,
+  clock: 2, weather: 1, troubles: 2, device: 1, place: 4, value: 1, chart: 2, photo: 2, button: 1, scene: 1, mode: 2,
 };
 
 /** Un bouton proposé : un ordre d'un appareil, ou une ampoule entière (sa sorte et son identifiant), comme un favori. */
@@ -76,6 +77,15 @@ export interface WallSceneView {
   icon: string;
   /** Pendant combien de temps encore elle peut être défaite. */
   backSeconds: number | null;
+}
+
+/** Le mode d'un lieu, tel que l'écran le montre. */
+export interface WallModeView {
+  /** Le rang de son widget. */
+  index: number;
+  placeId: string;
+  placeName: string;
+  mode: HouseMode;
 }
 
 /** Un écran mural, tel que la page « Écrans muraux » le montre. */
@@ -140,6 +150,8 @@ export interface WallView {
   buttons: WallButtonView[];
   /** Sans celles qui n'existent plus. */
   scenes: WallSceneView[];
+  /** Sans les lieux qui ne se servent plus des modes. */
+  modes: WallModeView[];
 }
 
 /** Un widget tel que la tablette le reçoit : « index » sert à lire sa courbe ou sa photo. */

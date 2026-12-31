@@ -3,6 +3,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
+using Kiwibi.Application.Moments;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Schedules;
 using Kiwibi.Core.Catalog;
@@ -129,6 +130,11 @@ public static class ParkEndpoints
             string? kind = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
             handler.HandleAsync(new ListEvents(device, problems, page, size, kind, new Period(from, to)), stop)).ForAssistance(AssistanceUse.Read);
 
+        api.MapGet("/moments", async (
+            DateTimeOffset from, DateTimeOffset to, IQueryHandler<GetMoments, MomentsView?> handler, CancellationToken stop,
+            Guid? place = null, string? device = null, Guid? room = null) =>
+            await handler.HandleAsync(new GetMoments(place, device, room, from, to), stop) is { } day
+                ? Results.Ok(day) : Results.NotFound()).ForAssistance(AssistanceUse.Read);
         api.MapGet("/devices/{id}/event-signals", (
             string id, IQueryHandler<ListEventSignals, List<string>> handler, CancellationToken stop) =>
             handler.HandleAsync(new ListEventSignals(id), stop)).ForAssistance(AssistanceUse.Read);

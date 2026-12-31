@@ -256,7 +256,7 @@ export class WallEditor {
       const deviceName = device?.name ?? (widget.deviceId ? t('Appareil') : '');
       let what = t(kind.name);
       let detail: string | null = null;
-      if (widget.kind === 'place') what = widget.placeId ? this.park.placeName(widget.placeId) : what;
+      if (widget.kind === 'place' || widget.kind === 'mode') what = widget.placeId ? this.park.placeName(widget.placeId) : what;
       else if (widget.kind === 'value' || widget.kind === 'chart') {
         what = this.catalog.of(widget.deviceId).name(widget.metric ?? '');
         detail = deviceName;

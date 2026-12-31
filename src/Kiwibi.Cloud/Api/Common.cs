@@ -26,6 +26,8 @@ public sealed class AccountFilter(KiwibiDbContext db, CurrentAccount current, Ti
         {
             if (current.Wall is not null && !WallAccess.Allows(context.HttpContext))
                 return Results.Problem(T("Ce n'est pas permis depuis un écran mural.").ToString(), statusCode: 403, type: WallAccess.Refused);
+            if (current.Pass is not null && !PassAccess.Allows(context.HttpContext))
+                return Results.Problem(T("Ce n'est pas permis avec un accès de passage.").ToString(), statusCode: 403, type: PassAccess.Refused);
             return current.Assistance is { } assistance
                 ? await AssistanceRules.ApplyAsync(context, next, assistance)
                 : await next(context);
@@ -118,7 +120,7 @@ public static class Common
             })
             .IgnoreQueryFilters()   // le compte courant n'est pas encore connu
             .FirstOrDefaultAsync();
-        if (found is null) return AccountAccess.NoSession;
+        if (found is null) return await PassAsync(db, userId, sessionId, current, now);
         if (found.Suspended) return AccountAccess.Suspended;
         (current.Id, current.UserId, current.SessionId) = (found.AccountId, userId, sessionId);
         current.Role = MemberRole.User;
@@ -129,6 +131,29 @@ public static class Common
             _ => [],
         };
         current.Wall = new WallSession(found.Id, found.Commands);
+        return AccountAccess.Granted;
+    }
+
+    /// <summary>
+    /// L'invité d'un accès de passage : simple utilisateur, limité au lieu de l'accès. Plus de session dès qu'il est terminé
+    /// ou retiré, ou si la personne qui l'a donné ne gère plus ce lieu. Ce qui lui est permis est marqué adresse par adresse.
+    /// </summary>
+    private static async Task<AccountAccess> PassAsync(
+        KiwibiDbContext db, Guid userId, Guid sessionId, CurrentAccount current, DateTimeOffset now)
+    {
+        var found = await db.Passes.AsNoTracking()
+            .Where(p => p.UserId == userId
+                && db.Sessions.Any(s => s.Id == sessionId && s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now)
+                && db.Memberships.Any(m => m.AccountId == p.AccountId && m.UserId == p.GivenBy && (m.Role == MemberRole.SuperAdministrator
+                    || (m.Role == MemberRole.Administrator && db.PlaceAccess.Any(a => a.AccountId == p.AccountId && a.UserId == p.GivenBy && a.PlaceId == p.PlaceId)))))
+            .Select(p => new { Pass = p, Suspended = db.Accounts.Any(a => a.Id == p.AccountId && a.SuspendedAt != null) })
+            .IgnoreQueryFilters()   // le compte courant n'est pas encore connu
+            .FirstOrDefaultAsync();
+        if (found?.Pass.PhaseAt(now) is not { } phase || phase == Kiwibi.Core.Passes.PassPhase.Ended) return AccountAccess.NoSession;
+        if (found.Suspended) return AccountAccess.Suspended;
+        (current.Id, current.UserId, current.SessionId) = (found.Pass.AccountId, userId, sessionId);
+        (current.Role, current.Places) = (MemberRole.User, [found.Pass.PlaceId]);
+        current.Pass = new PassSession(found.Pass.Id, phase);
         return AccountAccess.Granted;
     }
 }

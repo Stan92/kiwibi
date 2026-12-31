@@ -53,6 +53,7 @@
                 } @else {
                   <span class="kb-state off">{{ 'En cours' | translate }}</span>
                 }
+                <a class="d-inline-block mt-1" routerLink="/moments" [queryParams]="{ device: row.alert.deviceId, at: row.outage?.since ?? row.alert.since }">{{ 'Revoir ce moment' | translate }}</a>
               </div>
             </li>
           }

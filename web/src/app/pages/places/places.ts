@@ -123,6 +123,7 @@ export class Places {
     return [
       ...(this.session.canManage() ? [{ icon: 'bi-pencil', name: t('Modifier'), label: t('Modifier {{name}}', { name }), run: () => this.edit(place) }] : []),
       { icon: 'bi-map', name: t('Voir sur la carte'), label: t('Voir {{name}} sur la carte', { name }), link: '/map', params: { place: place.id } },
+      { icon: 'bi-clock-history', name: t('Revoir un moment'), label: t('Revoir un moment, {{name}}', { name }), link: '/moments', params: { place: place.id } },
       ...(this.session.isSuper() ? [{ icon: 'bi-trash', name: t('Mettre à la corbeille'), label: t('Mettre {{name}} à la corbeille', { name }), danger: true, run: () => this.remove(place) }] : []),
     ];
   }

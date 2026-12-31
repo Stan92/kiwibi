@@ -1,3 +1,5 @@
+using Kiwibi.Application.Modes;
+using Kiwibi.Core.Modes;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Ai;
@@ -416,9 +418,23 @@ public sealed class Favorite : IAccountOwned
 /// <param name="Wait">Une attente, en minutes : rien d'autre n'est alors rempli.</param>
 /// <param name="Room">Les lumières d'une pièce, au lieu d'un appareil : lues au moment du départ.</param>
 /// <param name="Scene">Une ambiance à lancer, telle qu'elle sera à ce moment-là.</param>
+/// <param name="Ask">Une question : rien d'autre n'est alors rempli.</param>
 public sealed record ScenarioStep(
     string? DeviceId, string? Type, Dictionary<string, string>? Data, ScenarioMessage? Message = null, int? Wait = null, RoomTarget? Room = null,
-    Guid? Scene = null);
+    Guid? Scene = null, ModeTarget? Mode = null, ScenarioQuestion? Ask = null)
+{
+    /// <summary>Ce qui suit partira plus tard : après une durée, ou une réponse.</summary>
+    internal bool Holds => Wait is not null || Ask is not null;
+}
+
+/// <summary>Une question à des personnes : ce qui la suit ne part que si la première réponse est Oui.</summary>
+/// <param name="People">Null : toutes celles qui ont accès au lieu du déclencheur.</param>
+/// <param name="Text">Comme un message : voir <see cref="MessageText"/>.</param>
+/// <param name="Minutes">Le temps laissé pour répondre. Passé ce délai, rien ne se fait.</param>
+public sealed record ScenarioQuestion(Guid[]? People, string? Text, int Minutes);
+
+/// <summary>Le mode dans lequel un automatisme met un lieu.</summary>
+public sealed record ModeTarget(Guid PlaceId, HouseMode Mode);
 
 /// <summary>Une pièce dont un automatisme commande les lumières.</summary>
 /// <param name="RoomId">Null : tout le lieu.</param>
@@ -438,6 +454,54 @@ public sealed record ScenarioCondition(
 {
     int ITrigger.Minutes => 0;
     Guid ITrigger.EventCursor => Guid.Empty;
+}
+
+/// <summary>
+/// Où en est la maison : présent, absent, nuit ou vacances. Un lieu sans ligne ne s'en sert pas. Cela dit si elle est vide :
+/// seuls ses membres le voient, jamais l'assistance, l'administration ni un webhook.
+/// </summary>
+public sealed class PlaceMode : IAccountOwned
+{
+    public Guid PlaceId { get; set; }
+    public Guid AccountId { get; set; }
+    /// <summary>Éteint, ses réglages sont gardés et plus rien n'en tient compte.</summary>
+    public bool Enabled { get; set; }
+    public HouseMode Mode { get; set; }
+    public DateTimeOffset Since { get; set; }
+    /// <summary>Quand « Absent » ou « Vacances » se termine seul.</summary>
+    public DateTimeOffset? Until { get; set; }
+    /// <summary>« Nuit » à ces heures-là, à l'heure de <see cref="TimeZone"/> ; toutes deux nulles : jamais tout seul.</summary>
+    public TimeOnly? NightFrom { get; set; }
+    public TimeOnly? NightTo { get; set; }
+    public string TimeZone { get; set; } = AlertPreference.DefaultZone;
+    /// <summary>L'ambiance lancée en entrant dans un mode. Sans lien en base : effacée, elle n'est plus lancée.</summary>
+    public Dictionary<HouseMode, Guid> Scenes { get; set; } = [];
+    /// <summary>L'assistant peut lire le mode.</summary>
+    public bool ForAssistant { get; set; }
+    /// <summary>La dernière personne qui l'a réglé : ce que l'heure lance part en son nom.</summary>
+    public Guid SettledBy { get; set; }
+    /// <summary>Une heure passée avant ce réglage ne compte pas.</summary>
+    public DateTimeOffset SettledAt { get; set; }
+
+    internal NightHours? Night => NightFrom is { } from && NightTo is { } to
+        ? new(from, to, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc) : null;
+}
+
+/// <summary>Ce qui a changé le mode d'un lieu.</summary>
+public enum ModeOrigin { Person, Hours, End, Scenario }
+
+/// <summary>Un changement de mode. Un journal : découpé par mois, gardé <c>Kiwibi:ModeChangeRetentionMonths</c> (12).</summary>
+public sealed class ModeChange : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid PlaceId { get; set; }
+    public HouseMode From { get; set; }
+    public HouseMode To { get; set; }
+    public ModeOrigin Origin { get; set; }
+    /// <summary>La personne, ou l'écran mural.</summary>
+    public Guid? By { get; set; }
 }
 
 /// <summary>« Soirée film » : plusieurs réglages d'un lieu, remis d'un seul geste. Ce n'est pas un état : rien ne dit qu'elle dure.</summary>
@@ -477,14 +541,22 @@ public sealed class Scenario : IAccountOwned, ITrashable, ITrigger
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid AccountId { get; set; }
     public required string Name { get; set; }
-    /// <summary>L'appareil surveillé. Le supprimer supprime le scénario.</summary>
-    public required string DeviceId { get; set; }
+    /// <summary>L'appareil surveillé. Le supprimer supprime le scénario. Null : il suit le mode d'un lieu (<see cref="PlaceId"/>).</summary>
+    public string? DeviceId { get; set; }
     public Device? Device { get; set; }
+    public Guid? PlaceId { get; set; }
+    public Place? Place { get; set; }
+    /// <summary>Le lieu où il se déclenche. À lire avec lui.</summary>
+    public Place Site => Place ?? Device?.Place ?? throw new InvalidOperationException("Le lieu d'un scénario n'a pas été lu.");
+    /// <summary>« Seulement si » le lieu est dans un de ces modes ; vide : toujours.</summary>
+    public HouseMode[] Modes { get; set; } = [];
+    /// <summary>Ses départs diraient où en est la maison.</summary>
+    internal bool UsesMode => ModeWords.Uses(Kind, Modes, Steps.Append(ReturnStep));
     public AlertKind Kind { get; set; }
     public string? Signal { get; set; }
     public Comparison? Comparison { get; set; }
     public double? Threshold { get; set; }
-    /// <summary>Pour un état, comme une règle d'alerte : la valeur attendue, « open », et le seul élément surveillé (vide : tous).</summary>
+    /// <summary>Pour un état, comme une règle d'alerte : la valeur attendue, « open », et le seul élément surveillé (vide : tous). Pour un mode : « away ».</summary>
     public string? State { get; set; }
     public string? Element { get; set; }
     /// <summary>Comme pour une règle d'alerte : la durée minimale de la condition, ou de l'absence avant un retour.</summary>
@@ -563,17 +635,22 @@ public enum ScenarioResult
 /// <param name="Room">Pour une pièce : une ligne pour elle (sans appareil), puis une par lumière.</param>
 /// <param name="Already">Sur la ligne de la pièce ou de l'ambiance : ce qui était déjà comme voulu. Null ailleurs.</param>
 /// <param name="Scene">Pour une ambiance : une ligne pour elle (sans appareil), puis une par commande.</param>
+/// <param name="Ask">Pour une question ; <paramref name="Told"/> : à qui elle a été posée.</param>
 public sealed record ScenarioRunStep(
     string? DeviceId, string? Type, Guid? CommandId, string? Error, string? Element = null, Guid[]? Told = null,
     int? Wait = null, int Again = 0, int? Late = null, Dictionary<string, string>? Data = null,
-    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null)
+    RoomTarget? Room = null, string[]? Already = null, Guid? Scene = null, ModeTarget? Mode = null, ScenarioRunQuestion? Ask = null)
 {
     private const int Short = 20;
 
     public static ScenarioRunStep Of(ScenarioStep step, Guid? command, string? error) => new(
         step.DeviceId, step.Type, command, error, step.Data?.GetValueOrDefault(Elements.DataKey),
-        Data: step.Data?.Where(d => d.Key != Elements.DataKey && d.Value.Length <= Short).ToDictionary(), Room: step.Room, Scene: step.Scene);
+        Data: step.Data?.Where(d => d.Key != Elements.DataKey && d.Value.Length <= Short).ToDictionary(), Room: step.Room, Scene: step.Scene, Mode: step.Mode);
 }
+
+/// <param name="Id">Vide tant qu'elle n'est pas posée.</param>
+/// <param name="Yes">Null : pas de réponse.</param>
+public sealed record ScenarioRunQuestion(Guid Id, int Minutes, bool? Yes = null, Guid? By = null);
 
 /// <summary>Ce qu'il reste à faire après une attente, tel que c'était au départ : modifier le scénario n'y change rien.</summary>
 /// <param name="Value">La mesure du départ, pour les messages.</param>
@@ -598,6 +675,29 @@ public sealed class ScenarioRun : IAccountOwned
     public ScenarioGate? Why { get; set; }
     public int Count { get; set; } = 1;
     public DateTimeOffset? LastAt { get; set; }
+
+    /// <summary>Arrêté à une question, est-elle ce par quoi il commençait ? Rien n'a alors été fait, donc rien à défaire.</summary>
+    internal bool OnlyAsked => Steps is [{ Ask: not null }];
+}
+
+/// <summary>
+/// Une question posée par un scénario, à des personnes. Un journal : découpé par mois, gardé comme les départs.
+/// La première réponse compte pour toutes.
+/// </summary>
+public sealed class Question : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid PlaceId { get; set; }
+    public Guid ScenarioId { get; set; }
+    public Guid RunId { get; set; }
+    /// <summary>Les personnes à qui elle est posée, et son texte dans la langue et à l'heure de chacune.</summary>
+    public required Dictionary<Guid, string> Texts { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public bool? Yes { get; set; }
+    public Guid? By { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
 }
 
 /// <summary>
@@ -735,6 +835,8 @@ public sealed class AlertRule : IAccountOwned, ITrashable, ITrigger
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Le dernier événement déjà examiné : ceux d'avant la règle, ou déjà comptés, ne préviennent pas.</summary>
     public Guid EventCursor { get; set; } = Guid.CreateVersion7();
+    /// <summary>Ne surveille que dans ces modes du lieu ; vide : toujours. Sans effet si le lieu ne se sert pas des modes.</summary>
+    public HouseMode[] Modes { get; set; } = [];
     /// <summary>Seulement pour « aucun signe ».</summary>
     public SilenceWatch? Silence { get; set; }
     /// <summary>« Personne à la maison » : la surveillance reprend seule à ce moment.</summary>
@@ -1027,11 +1129,12 @@ public sealed class AiMessage : IAccountOwned
 }
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée dans les messages.</summary>
-public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes }
+public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide }
 
 /// <summary>D'où vient une réponse : ce que Kiwibi a lu pour elle, et que l'on peut ouvrir pour vérifier.</summary>
 /// <param name="Hours">Pour une mesure : la plus courte courbe qui montre toute la période.</param>
-public sealed record AiSource(AiSourceKind Kind, string Label, string? DeviceId = null, string? Metric = null, int? Hours = null);
+/// <param name="Page">Pour le guide : le nom de sa page dans le wiki.</param>
+public sealed record AiSource(AiSourceKind Kind, string Label, string? DeviceId = null, string? Metric = null, int? Hours = null, string? Page = null);
 
 public enum ProposalState { Pending, Accepted, Dismissed }
 
@@ -1056,13 +1159,18 @@ public sealed class AiProposal : IAccountOwned
     public ProposedRuleChange? Change { get; set; }
     /// <summary>Le scénario proposé.</summary>
     public SaveScenario? Scenario { get; set; }
+    /// <summary>Le message proposé pour le créateur de Kiwibi.</summary>
+    public ProposedMessage? Message { get; set; }
     /// <summary>La commande envoyée, une fois la fiche acceptée : de quoi suivre ce qu'elle devient.</summary>
     public Guid? CommandId { get; set; }
     /// <summary>Envoyée sans attendre l'accord de la personne, qui l'avait choisi.</summary>
     public bool Automatic { get; set; }
 
-    public string Title => Rule?.Name ?? Command?.Title ?? Change?.Title ?? Scenario!.Name!;
+    public string Title => Rule?.Name ?? Command?.Title ?? Change?.Title ?? Message?.Subject ?? Scenario!.Name!;
 }
+
+/// <summary>Un message que la personne peut envoyer au créateur de Kiwibi.</summary>
+public sealed record ProposedMessage(string Subject, string Text);
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée en base.</summary>
 public enum AiOutputKind { Excel, Mail }
@@ -1120,10 +1228,10 @@ public sealed record ProposedTime(string? Date, string Days, string Time, string
 /// <summary>Une règle d'alerte pas encore créée : voir <see cref="AlertRule"/>.</summary>
 public sealed record ProposedRule(
     string Name, Guid? PlaceId, string? DeviceId, AlertKind Kind, string? Signal, Comparison? Comparison, double? Threshold, int Minutes,
-    string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false)
+    string? State = null, string? Element = null, Guid? RoomId = null, bool Urgent = false, HouseMode[]? Modes = null)
 {
     public static ProposedRule Of(AlertRule rule) =>
-        new(rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, rule.State, rule.Element, rule.RoomId, rule.Urgent);
+        new(rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, rule.State, rule.Element, rule.RoomId, rule.Urgent, rule.Modes.Length == 0 ? null : rule.Modes);
 }
 
 /// <summary>Gardé en base par son rang : ajouter à la fin.</summary>
@@ -1464,4 +1572,41 @@ public sealed class WallScreen : IAccountOwned
     public DateTimeOffset? LinkExpiresAt { get; set; }
     public DateTimeOffset? LinkedAt { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
+}
+
+/// <summary>
+/// Un accès de passage : quelques boutons, ambiances et mesures d'un lieu, confiés quelques jours à quelqu'un sans compte.
+/// Comme un écran mural, il a son propre utilisateur, membre d'aucun compte et sans mot de passe. Il ne se modifie pas : on
+/// en donne un autre.
+/// </summary>
+public sealed class Pass : IAccountOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AccountId { get; set; }
+    /// <summary>Pour qui : « Voisine ».</summary>
+    public required string Name { get; set; }
+    /// <summary>Son utilisateur à lui, auteur des commandes envoyées. Le supprimer emporte l'accès.</summary>
+    public Guid UserId { get; set; }
+    /// <summary>Qui l'a donné : l'accès s'arrête si cette personne ne gère plus le lieu.</summary>
+    public Guid GivenBy { get; set; }
+    public Guid PlaceId { get; set; }
+    /// <summary>Ce qui est confié, dans l'ordre de la page ; le rang est ce que le téléphone renvoie.</summary>
+    public List<Kiwibi.Core.Walls.WallWidget> Things { get; set; } = [];
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    /// <summary>Seulement entre ces deux heures, à l'heure de <see cref="TimeZone"/> ; toutes deux nulles : à toute heure.</summary>
+    public TimeOnly? HourFrom { get; set; }
+    public TimeOnly? HourTo { get; set; }
+    public string TimeZone { get; set; } = AlertPreference.DefaultZone;
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>L'empreinte du lien en attente ; il ne sert qu'une fois.</summary>
+    public string? LinkHash { get; set; }
+    public DateTimeOffset? LinkedAt { get; set; }
+    public DateTimeOffset? LastSeenAt { get; set; }
+    /// <summary>Retiré avant sa fin.</summary>
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public Kiwibi.Core.Passes.PassPhase PhaseAt(DateTimeOffset now) => Kiwibi.Core.Passes.PassRules.PhaseOf(now, StartsAt, EndsAt, EndedAt,
+        HourFrom is { } from && HourTo is { } to
+            ? new(from, to, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc) : null);
 }

@@ -43,14 +43,19 @@ export class Session {
   private readonly onWall = signal(false);
   /** Ce navigateur est la tablette d'un écran mural : sa session n'ouvre que la page « /wall ». */
   readonly wall = this.onWall.asReadonly();
+  private readonly onPass = signal(false);
+  /** Ce navigateur est celui d'un invité de passage : sa session n'ouvre que la page « /pass ». */
+  readonly pass = this.onPass.asReadonly();
 
   /** Au démarrage de la page : retrouve la session du navigateur, s'il y en a une. */
   async restore(): Promise<void> {
     try {
       if (await this.renew()) await this.loadProfile();
     } catch (error) {
-      // Une tablette d'écran mural rouverte depuis l'écran d'accueil : le serveur refuse son profil, avec ce type.
-      if (error instanceof HttpErrorResponse && error.status === 403 && error.error?.type === 'urn:kiwibi:wall') this.onWall.set(true);
+      // Une tablette d'écran mural ou le téléphone d'un invité : le serveur refuse son profil, avec un type qui le dit.
+      const type = error instanceof HttpErrorResponse && error.status === 403 ? error.error?.type : null;
+      if (type === 'urn:kiwibi:wall') this.onWall.set(true);
+      else if (type === 'urn:kiwibi:pass') this.onPass.set(true);
       else this.clear(); // serveur arrêté : la page de connexion le dira
     }
   }
@@ -108,6 +113,14 @@ export class Session {
     this.keep(await firstValueFrom(this.http.post<SignIn>('/api/auth/wall', { code })));
     this.current.set(null);
     this.onWall.set(true);
+  }
+
+  /** Un invité touche « Ouvrir » : il reçoit la session de son accès de passage, sans profil. Page « /pass » seulement. */
+  async enterPass(code: string): Promise<void> {
+    this.keep(await firstValueFrom(this.http.post<SignIn>('/api/auth/pass', { code })));
+    this.current.set(null);
+    this.onWall.set(false);
+    this.onPass.set(true);
   }
 
   async acceptInvitation(token: string, password: string): Promise<void> {
@@ -173,6 +186,7 @@ export class Session {
     const me = await firstValueFrom(this.http.get<Profile>('/api/me'));
     this.current.set(me);
     this.onWall.set(false);
+    this.onPass.set(false);
     // Choisie juste avant de se connecter, la langue devient celle du compte ; sinon celle du compte s'impose (signInLanguage).
     const keep = signInLanguage(me.language, language());
     if (keep) void firstValueFrom(this.http.put('/api/me/language', { language: keep })).catch(() => undefined);
@@ -182,5 +196,6 @@ export class Session {
     this.access = null;
     this.current.set(null);
     this.onWall.set(false);
+    this.onPass.set(false);
   }
 }

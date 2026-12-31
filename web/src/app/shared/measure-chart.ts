@@ -38,6 +38,7 @@ const ROWS = 10;
               <circle class="dot" [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" />
             }
           }
+          @if (cursor(); as x) { <line class="moment" [attr.x1]="x" [attr.x2]="x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" /> }
           @if (reading(); as r) {
             <line class="cross" [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" />
             <circle class="dot ring" [attr.cx]="r.x" [attr.cy]="r.y" r="5" />
@@ -102,6 +103,9 @@ export class MeasureChart {
   /** Vrai : la courbe seule, sans le tableau des valeurs. */
   readonly bare = input(false);
 
+  /** Un instant à montrer d'un trait : l'heure choisie dans « Revoir un moment ». */
+  readonly at = input<number | null>(null);
+
   protected readonly text = {
     loading: mark('Chargement…'), empty: mark('Aucune mesure sur cette durée.'),
     hide: mark('Masquer le tableau'), show: mark('Voir les valeurs'),
@@ -133,6 +137,7 @@ export class MeasureChart {
     // Le premier point regroupe des mesures commencées un peu avant.
     return (time: number) => PAD.left + Math.max(0, (time - from) / (to - from)) * inner;
   });
+  protected readonly cursor = computed(() => (this.at() === null ? null : this.x()(this.at()!)));
   private readonly y = computed(() => {
     const [low, high] = [this.values()[0], this.values().at(-1)!];
     return (value: number) => PAD.top + ((high - value) / (high - low)) * (HEIGHT - PAD.top - PAD.bottom);

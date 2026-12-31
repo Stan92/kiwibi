@@ -89,7 +89,7 @@ public sealed class ExportDataHandler(
             c.Title, c.CreatedAt,
             Messages = db.AiMessages.Where(m => m.ConversationId == c.Id).OrderBy(m => m.At).ThenBy(m => m.Id)
                 .Select(m => new { m.At, m.Text, AnsweredBy = m.Provider }).ToList(),
-            Proposals = db.AiProposals.Where(p => p.ConversationId == c.Id).OrderBy(p => p.CreatedAt).Select(p => new { p.CreatedAt, p.Rule, p.Command, p.Change, p.Scenario, p.State }).ToList(),
+            Proposals = db.AiProposals.Where(p => p.ConversationId == c.Id).OrderBy(p => p.CreatedAt).Select(p => new { p.CreatedAt, p.Rule, p.Command, p.Change, p.Scenario, p.Message, p.State }).ToList(),
         }), stop);
 
         await RowsAsync(zip, "demandes-d-aide.json", db.HelpThreads.Where(t => t.AuthorId == user.Id).OrderBy(t => t.CreatedAt).Select(t => new
@@ -128,7 +128,7 @@ public sealed class ExportDataHandler(
         }), stop);
         await RowsAsync(zip, "scenarios.json", db.Scenarios.OrderBy(s => s.Id).Select(s => new
         {
-            s.Id, s.Name, s.DeviceId, s.Kind, s.Signal, s.State, s.Element, s.Comparison, s.Threshold, s.Minutes, s.Days, s.From, s.To, s.Night, s.TimeZone, s.Conditions,
+            s.Id, s.Name, s.DeviceId, s.PlaceId, s.Modes, s.Kind, s.Signal, s.State, s.Element, s.Comparison, s.Threshold, s.Minutes, s.Days, s.From, s.To, s.Night, s.TimeZone, s.Conditions,
             s.Steps, s.ReturnThreshold, s.ReturnStep, s.Enabled, s.Suspended, s.CreatedAt,
             Author = db.Users.Where(u => u.Id == s.CreatedBy).Select(u => u.DisplayName).FirstOrDefault(),
         }), stop);
@@ -137,11 +137,19 @@ public sealed class ExportDataHandler(
             s.Id, s.PlaceId, s.Name, s.Icon, s.Steps, s.CreatedAt,
             Author = db.Users.Where(u => u.Id == s.CreatedBy).Select(u => u.DisplayName).FirstOrDefault(),
         }), stop);
+        await RowsAsync(zip, "modes-de-la-maison.json", db.ModeChanges.OrderBy(c => c.At).Select(c => new
+        {
+            c.PlaceId, c.At, c.From, c.To, c.Origin, Author = db.Users.Where(u => u.Id == c.By).Select(u => u.DisplayName).FirstOrDefault(),
+        }), stop);
         await RowsAsync(zip, "departs-des-scenarios.json", db.ScenarioRuns.Where(r => db.Scenarios.Any(s => s.Id == r.ScenarioId)).OrderBy(r => r.At)
             .Select(r => new { r.ScenarioId, r.At, r.Back, r.Result, r.Steps, r.NextAt, r.Why, r.Count, r.LastAt }), stop);
+        await RowsAsync(zip, "questions.json", db.Questions.OrderBy(q => q.At).Select(q => new
+        {
+            q.ScenarioId, q.At, q.ExpiresAt, q.Texts, q.Yes, q.AnsweredAt, By = db.Users.Where(u => u.Id == q.By).Select(u => u.DisplayName).FirstOrDefault(),
+        }), stop);
         await RowsAsync(zip, "regles-alertes.json", db.AlertRules.OrderBy(r => r.CreatedAt).Select(r => new
         {
-            r.Id, r.Name, r.PlaceId, r.RoomId, r.DeviceId, r.Kind, r.Signal, r.State, r.Element, r.Comparison, r.Threshold, r.Minutes, r.Urgent, r.Enabled, r.CreatedAt, r.Silence, r.AwayUntil,
+            r.Id, r.Name, r.PlaceId, r.RoomId, r.DeviceId, r.Kind, r.Signal, r.State, r.Element, r.Comparison, r.Threshold, r.Minutes, r.Urgent, r.Enabled, r.CreatedAt, r.Silence, r.AwayUntil, r.Modes,
         }), stop);
         await RowsAsync(zip, "portes-et-detecteurs.json", db.ElementChanges.OrderBy(c => c.At)
             .Select(c => new { c.DeviceId, c.Element, c.Signal, c.Value, c.At }), stop);
@@ -175,6 +183,7 @@ public sealed class ExportDataHandler(
         commandes.json         les commandes envoyées, et par qui
         programmations.json    les commandes programmées, et par qui
         scenarios.json         les scénarios « si… alors », et leurs départs dans departs-des-scenarios.json
+        modes-de-la-maison.json  quand un lieu est passé en « Présent », « Absent », « Nuit » ou « Vacances »
         regles-alertes.json    les règles d'alerte
         alertes.json           les alertes déclenchées
         historique-des-reglages.json  qui a changé quel réglage, et quand (pour les administrateurs ; « • » tient la place d'une clé)

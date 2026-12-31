@@ -67,6 +67,7 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   --bs-btn-active-color: var(--kb-text);
   --bs-btn-active-bg: var(--kb-tint);
   --bs-btn-active-border-color: var(--kb-border);
+  --bs-btn-disabled-border-color: var(--kb-border);
 }
 
 // Bouton carré des tableaux, réduit à une icône.
@@ -575,6 +576,7 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   .middle { text-anchor: middle; }
   .grid { stroke: var(--kb-border); }
   .cross { stroke: var(--kb-muted); }
+  .moment { stroke: var(--kb-text); stroke-width: 1.5; stroke-dasharray: 4 4; }
   .spread { fill: var(--kb-chart); opacity: .16; }
   // Grise : ce n'est pas une mesure, seulement un repère derrière elle.
   .usual { fill: var(--kb-muted); opacity: .2; }
@@ -627,6 +629,61 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
 }
 
 .kb-history .nav-tabs { padding: .5rem 1.125rem 0; }
+
+// « Revoir un moment » : le jour, l'heure, et une réglette avec ses repères
+.kb-moment {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.125rem;
+
+  .kb-moment-day, .kb-moment-hour { display: flex; align-items: center; justify-content: space-between; gap: .625rem; }
+  .kb-moment-day {
+    flex-wrap: wrap;
+    .day { flex: 1; text-align: center; }
+    .day::first-letter { text-transform: uppercase; }
+    .date { width: 8.5rem; }
+    // Sur téléphone, le nom du jour a sa ligne.
+    @media (max-width: 575.98px) { .day { flex: 1 0 100%; order: -1; } }
+  }
+  .hour { font: 600 1.75rem/1 var(--kb-display); font-variant-numeric: tabular-nums; }
+}
+.kb-moment-rail {
+  position: relative;
+  // La moitié du bouton de la réglette : les repères tombent juste sous lui.
+  --half: .75rem;
+
+  .marks { position: absolute; inset: 0 var(--half) auto; height: 2.75rem; pointer-events: none; }
+  .marks i { position: absolute; top: .625rem; width: 3px; height: 1.5rem; margin-left: -1.5px; border-radius: 2px; background: var(--kb-link); opacity: .55; }
+  .marks .alert { background: var(--kb-alert); opacity: .9; }
+  .ends { display: flex; justify-content: space-between; font-size: .8125rem; color: var(--kb-muted); }
+
+  input { display: block; position: relative; width: 100%; height: 2.75rem; margin: 0; background: none; appearance: none; cursor: pointer; }
+  input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--kb-border); }
+  input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--kb-border); }
+  input::-webkit-slider-thumb { appearance: none; width: 1.5rem; height: 1.5rem; margin-top: -10px; border: 3px solid var(--kb-surface); border-radius: 50%; background: var(--kb-primary); box-shadow: 0 0 0 1px var(--kb-border); }
+  input::-moz-range-thumb { box-sizing: border-box; width: 1.5rem; height: 1.5rem; border: 3px solid var(--kb-surface); border-radius: 50%; background: var(--kb-primary); box-shadow: 0 0 0 1px var(--kb-border); }
+}
+// Une valeur par case ; celles qui ont une courbe se touchent.
+.kb-moment-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: .625rem;
+  padding: 0 1.125rem 1.125rem;
+
+  .fact { min-width: 0; padding: .625rem .75rem; border: 1px solid var(--kb-border); border-radius: 6px; background: none; color: inherit; text-align: left; }
+  button.fact:hover { border-color: var(--kb-link); }
+  button.fact[aria-pressed='true'] { border-color: var(--kb-link); box-shadow: inset 0 0 0 1px var(--kb-link); }
+  small { display: block; color: var(--kb-muted); overflow-wrap: anywhere; }
+  b { font-size: 1.125rem; font-weight: 600; }
+  .none { font-size: 1rem; font-weight: 400; color: var(--kb-muted); }
+}
+.kb-moment-views {
+  display: grid;
+  gap: inherit;
+  align-items: start;
+  > * { min-width: 0; margin: 0; }
+  @media (min-width: 992px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); > :only-child { grid-column: 1 / -1; } }
+}
 
 // Filtres d'un historique : empilés sur mobile, en ligne ensuite
 // Dans une carte de filtres, sous la recherche : sans le trait qui la sépare d'une liste.
@@ -1974,6 +2031,53 @@ kiwibi-dialog > form {
 kiwibi-watch, kiwibi-unusual, kiwibi-absence, kiwibi-favorites { &:empty { display: none; } }
 
 // Une carte par pièce : son titre s'ouvre, ses lampes se commandent.
+// Les modes de la maison : quatre boutons côte à côte, le mode en cours en couleur.
+.kb-mode-list { display: grid; gap: 1rem; &:empty { display: none; } .kb-head { padding: 0; } }
+.kb-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .5rem;
+
+  button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: .25rem;
+    min-width: 0;
+    min-height: 4rem;
+    padding: .5rem .125rem;
+    border: 1px solid var(--kb-border);
+    border-radius: 8px;
+    background: var(--kb-surface);
+    color: var(--kb-text);
+    font-size: .875rem;
+
+    > .bi { font-size: 1.375rem; line-height: 1; color: var(--kb-muted); }
+    &:hover { background: var(--kb-tint); }
+    &.on { border-color: var(--kb-primary); background: var(--kb-tint); box-shadow: inset 0 0 0 1px var(--kb-primary); font-weight: 600; }
+    &.on > .bi { color: var(--kb-link); }
+  }
+}
+// Le panneau de l'éditeur est étroit : deux par ligne.
+kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+// La page d'une question : deux grands boutons, sous le pouce.
+.kb-asking {
+  display: grid;
+  gap: 1rem;
+  max-width: 30rem;
+  margin: 1.5rem auto 0;
+  text-align: center;
+
+  > .bi { font-size: 3.25rem; line-height: 1; color: var(--kb-link); }
+  h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+}
+.kb-yes-no {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+
+  .btn { display: grid; justify-items: center; gap: .25rem; min-height: 5.25rem; align-content: center; font-size: 1.25rem; font-weight: 600; }
+}
 // Les ambiances de l'accueil : deux par ligne sur téléphone, toute la tuile se touche.
 .kb-scenes {
   display: grid;

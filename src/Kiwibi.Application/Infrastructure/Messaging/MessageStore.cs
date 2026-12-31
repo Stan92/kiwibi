@@ -91,6 +91,8 @@ public sealed class MessageStore(
         IPersonDetector? detector)
     {
         private static readonly TimeSpan ResendWindow = TimeSpan.FromDays(7);
+        /// <summary>Une carte parle au moins toutes les cinq minutes : muette plus longtemps, elle est vraiment partie.</summary>
+        private static readonly TimeSpan ShortCut = TimeSpan.FromMinutes(15);
 
         private readonly Dictionary<string, Device> _backOnline = [];
         private readonly List<(string Type, string Result)> _finished = [];
@@ -123,7 +125,7 @@ public sealed class MessageStore(
                 if (!devices.TryGetValue(message.Topic.DeviceId, out var device)) continue;
                 if (message.Topic.Kind == MessageKind.Contract) ReadContract(device, message);
                 if (message.Topic.Kind == MessageKind.Elements) ReadElements(device, message);
-                if (message.Topic.Kind == MessageKind.Status) ReadStatus(device, message);
+                if (message.Topic.Kind == MessageKind.Status) await ReadStatusAsync(device, message, stop);
                 if (message.Topic.Kind == MessageKind.Reply) await ReadReplyAsync(device, message, stop);
             }
             await db.SaveChangesAsync(stop);
@@ -258,7 +260,7 @@ public sealed class MessageStore(
             }
         }
 
-        private void ReadStatus(Device device, Incoming message)
+        private async Task ReadStatusAsync(Device device, Incoming message, CancellationToken stop)
         {
             if (DeviceMessages.ReadStatus(message.Payload).Value is not { } status) return;
             // Seulement un vrai changement : une carte répète son état à chaque lampe allumée, et Mosquitto le
@@ -266,7 +268,7 @@ public sealed class MessageStore(
             // Pourquoi elle n'avait pas pu se connecter : envoyé une fois, dans le premier état de la liaison.
             // Rejoué par Mosquitto au démarrage du serveur, il a déjà été lu.
             var lastError = message.Retained ? null : status.Health?.LastError;
-            if (device.Online != status.Online)
+            if (device.Online != status.Online && !(status.Online && await NeverLeftAsync(device, message, stop)))
                 db.Events.Add(new DeviceEvent
                 {
                     DeviceId = device.Id, At = message.ReceivedAt,
@@ -304,6 +306,20 @@ public sealed class MessageStore(
             // Un message conservé peut être ancien : il ne prouve pas que l'appareil vient de parler.
             if (!message.Retained) Seen(device, message);
             Changes.Add((device.Id, device.PlaceId, "device"));
+        }
+
+        /// <summary>
+        /// En se reliant à Mosquitto, Kiwibi tient tout le monde pour hors ligne, puis relit l'état de chacun. Une carte
+        /// restée reliée pendant ce temps, ou coupée un instant avec Mosquitto, n'est pas « de retour » : ses propriétaires
+        /// seraient prévenus à chaque mise à jour de Kiwibi. Un vrai départ, lui, est au journal.
+        /// </summary>
+        private async Task<bool> NeverLeftAsync(Device device, Incoming message, CancellationToken stop)
+        {
+            if (!message.Retained && !(device.LastSeenAt >= message.ReceivedAt - ShortCut)) return false;
+            // Un départ noté dans ce même lot n'est pas encore enregistré.
+            if (db.Events.Local.Any(e => e.DeviceId == device.Id && e.Type == EventType.Offline)) return false;
+            return await db.Events.Where(e => e.DeviceId == device.Id && (e.Type == EventType.Online || e.Type == EventType.Offline))
+                .OrderByDescending(e => e.Id).Select(e => (EventType?)e.Type).FirstOrDefaultAsync(stop) == EventType.Online;
         }
 
         private void ReadContract(Device device, Incoming message)

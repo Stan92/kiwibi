@@ -56,8 +56,8 @@ internal static class AccountEraser
         await using var transaction = await db.Database.BeginTransactionAsync(stop);
         var kind = await db.Accounts.Where(a => a.Id == account).Select(a => a.Kind).SingleOrDefaultAsync(stop);
         var members = await db.Memberships.Where(m => m.AccountId == account).Select(m => m.UserId).ToListAsync(stop);
-        // Les utilisateurs des écrans muraux ne sont membres de rien : ils partent avec le compte.
-        var walls = await db.WallScreens.Select(w => w.UserId).ToListAsync(stop);
+        // Les utilisateurs des écrans muraux et des accès de passage ne sont membres de rien : ils partent avec le compte.
+        var walls = await db.WallScreens.Select(w => w.UserId).Concat(db.Passes.Select(p => p.UserId)).ToListAsync(stop);
         // Avant les appareils : la base refuse d'effacer un appareil qu'une règle d'alerte vise encore.
         await db.AlertRules.ExecuteDeleteAsync(stop);
         // Avant les lieux : la base refuse d'effacer un lieu qui contient encore un appareil.

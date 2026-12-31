@@ -59,6 +59,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/wall/wall').then((m) => m.WallPage),
   },
   {
+    path: 'pass',
+    title: mark('Accès de passage - Kiwibi'),
+    loadComponent: () => import('./pages/pass/pass').then((m) => m.PassPage),
+  },
+  {
     path: 'unsubscribe',
     title: mark('Ne plus recevoir ces e-mails - Kiwibi'),
     loadComponent: () => import('./pages/unsubscribe/unsubscribe').then((m) => m.Unsubscribe),
@@ -126,6 +131,17 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/places/places').then((m) => m.Places),
       },
       {
+        path: 'moments',
+        title: mark('Revoir un moment - Kiwibi'),
+        loadComponent: () => import('./pages/moments/moments').then((m) => m.MomentsPage),
+      },
+      {
+        path: 'modes',
+        title: mark('Modes de la maison - Kiwibi'),
+        canActivate: [manager],
+        loadComponent: () => import('./pages/modes/modes').then((m) => m.ModesPage),
+      },
+      {
         path: 'alerts',
         title: mark('Alertes - Kiwibi'),
         loadComponent: () => import('./pages/alerts/alerts').then((m) => m.Alerts),
@@ -155,6 +171,11 @@ export const routes: Routes = [
         path: 'automations',
         title: mark('Automatismes - Kiwibi'),
         loadComponent: () => import('./pages/automations/automations').then((m) => m.AutomationsPage),
+      },
+      {
+        path: 'questions/:question',
+        title: mark('Une question - Kiwibi'),
+        loadComponent: () => import('./pages/questions/question').then((m) => m.QuestionPage),
       },
       {
         path: 'automations/:scenario',

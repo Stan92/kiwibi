@@ -98,6 +98,8 @@ public sealed class CurrentAccount
     public AssistanceSession? Assistance { get; set; }
     /// <summary>Un écran mural ; null pour une personne.</summary>
     public WallSession? Wall { get; set; }
+    /// <summary>L'invité d'un accès de passage ; null pour une personne du compte.</summary>
+    public PassSession? Pass { get; set; }
     /// <summary>Ce qui s'enregistre vient d'une proposition de Kiwa que la personne vient d'accepter.</summary>
     public bool ViaAssistant { get; set; }
     /// <summary>Client, démonstration ou bac à sable.</summary>
@@ -107,6 +109,10 @@ public sealed class CurrentAccount
 /// <param name="Id">L'écran mural connecté.</param>
 /// <param name="Commands">Ses boutons peuvent envoyer des commandes.</param>
 public sealed record WallSession(Guid Id, bool Commands);
+
+/// <param name="Id">L'accès de passage ouvert sur ce téléphone.</param>
+/// <param name="Phase">Rien n'est montré ni commandé s'il n'est pas ouvert à cet instant.</param>
+public sealed record PassSession(Guid Id, Kiwibi.Core.Passes.PassPhase Phase);
 
 /// <param name="Operator">Le prénom du collaborateur, tel que l'administration le donne.</param>
 public sealed record AssistanceSession(Guid GrantId, string Operator, bool Photos, bool Changes);

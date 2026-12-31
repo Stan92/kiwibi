@@ -66,6 +66,13 @@ kiwibi-wall-page .kb-wall-scene { display: flex; flex-direction: column; gap: .5
   &:disabled { opacity: .6; }
 }
 
+// Le mode de la maison, et ses quelques secondes pour se raviser.
+kiwibi-wall-page .kb-wall-mode {
+  .kb-modes button { min-height: 5rem; font-size: clamp(1rem, 1.8vw, 1.25rem); }
+  .kb-wall-undo { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; font-size: 1.125rem; > :first-child { flex: 1; } }
+  .btn { min-height: 3.25rem; }
+}
+
 // Une caméra : son bouton, « Quelqu'un est passé », et le direct par-dessus tout l'écran.
 kiwibi-wall-page .kb-wall-touch { cursor: pointer; }
 kiwibi-wall-page .kb-wall-watch { margin-top: .75rem; min-height: 3.25rem; }

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors';
 import { latest } from '../../core/latest';
@@ -13,12 +14,14 @@ import { Face } from '../../shared/face';
 import { MenuAction, MoreMenu } from '../../shared/more-menu';
 import { Pager } from '../../shared/pager';
 import { SearchBox } from '../../shared/search-box';
+import { Tab, TabBar } from '../../shared/tab-bar';
+import { PassList } from './pass-list';
 import { InvitationDialog, UserDialog } from './user-dialogs';
 import { t } from '../../core/translation';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  imports: [Band, MoreMenu, NgTemplateOutlet, Face, Pager, SearchBox, TranslatePipe],
+  imports: [Band, MoreMenu, NgTemplateOutlet, Face, Pager, PassList, SearchBox, TabBar, TranslatePipe],
   templateUrl: './users.html',
 })
 export class Users {
@@ -27,6 +30,18 @@ export class Users {
   protected readonly park = inject(Park);
   protected readonly session = inject(Session);
   protected readonly roleNames = roleNames;
+  private readonly router = inject(Router);
+
+  /** La rubrique ouverte (« ?tab=passes »). */
+  readonly tab = input<string>();
+  protected readonly tabs = computed<readonly Tab[]>(() => [
+    { code: 'users', name: t('Utilisateurs'), icon: 'bi-people' }, { code: 'passes', name: t('Accès de passage'), icon: 'bi-person-walking' },
+  ]);
+  protected readonly active = computed(() => (this.tab() === 'passes' ? 'passes' : 'users'));
+
+  protected open(tab: string): void {
+    void this.router.navigate([], { queryParams: { tab: tab === 'users' ? null : tab }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   protected readonly search = signal('');
   /** Une nouvelle recherche ramène à la première page. */

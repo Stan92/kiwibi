@@ -11,6 +11,7 @@ import { Park } from '../../core/park';
 import { refreshOnChange, reloader } from '../../core/refresh';
 import { Rooms } from '../../core/rooms';
 import { Automations, Names, namesOf, sceneOrder, stepText, targetText } from '../../core/scenarios';
+import { Modes } from '../../core/modes';
 import { Scenes } from '../../core/scenes';
 import { Schedule, resultText, timetableText } from '../../core/schedules';
 import { Session } from '../../core/session';
@@ -57,6 +58,7 @@ export class AutomationsPage {
   private readonly park = inject(Park);
   private readonly rooms = inject(Rooms);
   private readonly scenes = inject(Scenes);
+  protected readonly modes = inject(Modes);
   private readonly actions = inject(ScheduleActions);
   protected readonly session = inject(Session);
   protected readonly dateTime = dateTime;
@@ -64,14 +66,14 @@ export class AutomationsPage {
   protected readonly resource = httpResource<Automations>(() => '/api/automations');
   protected readonly all = latest(this.resource);
   private readonly devices = computed(() => new Map(this.all()?.devices.map((d) => [d.id, d])));
-  private readonly named = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf));
+  private readonly named = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf, this.modes.nameOf));
   protected readonly names: Names = {
     words: (id) => this.named().words(id), device: (id) => this.named().device(id), person: (id, device) => this.named().person!(id, device),
-    room: (target) => this.named().room!(target), scene: (id) => this.named().scene!(id),
+    room: (target) => this.named().room!(target), scene: (id) => this.named().scene!(id), house: (id) => this.named().house!(id),
   };
 
   private readonly pauses = viewChild(PauseBand);
-  protected readonly paused = (device: string): boolean => this.pauses()?.places().has(this.devices().get(device)?.placeId ?? '') ?? false;
+  protected readonly paused = (where: string): boolean => this.pauses()?.places().has(this.devices().get(where)?.placeId ?? where) ?? false;
   /** Il reste quelque chose à mettre en pause. */
   protected readonly mayPause = computed(() => this.session.canManage() && !!(this.scenarios().length || this.schedules().length)
     && !!this.park.places()?.some((p) => !this.pauses()?.places().has(p.id)));

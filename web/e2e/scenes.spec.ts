@@ -154,6 +154,8 @@ test('une ambiance se crée des réglages du moment, se lance, et se remet comme
     await page.getByRole('button', { name: 'Mettre Dodo à la corbeille' }).click();
     await dialog.getByRole('button', { name: 'Mettre à la corbeille' }).click();
     await expect(scenes.getByRole('button', { name: 'Lancer « Dodo »' })).toHaveCount(0);
+    // La fenêtre qui se ferme a aussi son bouton « Annuler ».
+    await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(scenes.getByRole('button', { name: 'Lancer « Dodo »' })).toBeVisible();
   } finally {

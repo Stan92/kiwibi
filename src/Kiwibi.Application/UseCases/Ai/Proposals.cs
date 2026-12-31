@@ -51,10 +51,10 @@ public sealed record ProposedScenarioView(
 /// <param name="Same">Le nom d'une règle déjà active qui surveille la même chose.</param>
 public sealed record ProposalView(
     Guid Id, ProposalState State, ProposedRule? Rule, ProposedCommandView? Command, string? Target, List<WatchedDeviceView> Devices, string? Same,
-    ProposedChangeView? Change = null, ProposedScenarioView? Scenario = null);
+    ProposedChangeView? Change = null, ProposedScenarioView? Scenario = null, ProposedMessageView? Message = null);
 
 /// <summary>Ce qu'une fiche montre. Tout est relu dans la base : rien ne vient du modèle que la règle ou la commande elle-même.</summary>
-public sealed class ProposalCards(KiwibiDbContext db, CatalogCache catalogs, SceneSender scenes, TimeProvider clock)
+public sealed class ProposalCards(KiwibiDbContext db, CurrentAccount current, CatalogCache catalogs, SceneSender scenes, TimeProvider clock)
 {
     /// <summary>Retrouvée le lendemain dans l'historique, une commande ne doit plus pouvoir partir.</summary>
     public static readonly TimeSpan CommandLifetime = TimeSpan.FromMinutes(10);
@@ -134,6 +134,7 @@ public sealed class ProposalCards(KiwibiDbContext db, CatalogCache catalogs, Sce
     private Task<ProposalView> ShowAsync(AiProposal proposal, CancellationToken stop) =>
         proposal.Command is { } command ? ShowAsync(proposal, command, stop)
         : proposal.Change is { } change ? ShowAsync(proposal, change, stop)
+        : proposal.Message is { } message ? ShowAsync(proposal, message, stop)
         : proposal.Scenario is { } scenario ? ShowAsync(proposal, scenario, stop) : ShowAsync(proposal, proposal.Rule!, stop);
 
     private async Task<ProposalView> ShowAsync(AiProposal proposal, SaveScenario scenario, CancellationToken stop)
@@ -147,6 +148,13 @@ public sealed class ProposalCards(KiwibiDbContext db, CatalogCache catalogs, Sce
         var people = told.Length == 0 ? [] : (await ReadersAsync(scenario.DeviceId!, stop)).Where(p => told.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Name);
         return new(proposal.Id, proposal.State, null, null, names.GetValueOrDefault(scenario.DeviceId!),
             proposal.State == ProposalState.Pending ? await WatchedAsync(scenario.Watches(), false, stop) : [], null, null, new(scenario, names, elements, people));
+    }
+
+    /// <summary>Le message, avec ce que Kiwibi y ajoutera : la personne le lit avant de l'envoyer.</summary>
+    private async Task<ProposalView> ShowAsync(AiProposal proposal, ProposedMessage message, CancellationToken stop)
+    {
+        var author = await db.Users.AsNoTracking().Where(u => u.Id == current.UserId).Select(u => new { u.DisplayName, u.Email }).SingleAsync(stop);
+        return new(proposal.Id, proposal.State, null, null, Creator.Name, [], null, Message: new(message.Subject, message.Text, author.DisplayName, author.Email ?? ""));
     }
 
     internal sealed record Reader(Guid Id, string Name);
@@ -226,7 +234,7 @@ public sealed class ProposalCards(KiwibiDbContext db, CatalogCache catalogs, Sce
 /// <param name="Automatic">Une commande à envoyer sans attendre l'accord de la personne : voir <see cref="CommandTools"/>.</param>
 public sealed record ProposalDraft(
     ProposedRule? Rule = null, ProposedCommand? Command = null, ProposedRuleChange? Change = null, SaveScenario? Scenario = null,
-    bool Automatic = false);
+    bool Automatic = false, ProposedMessage? Message = null);
 
 /// <summary>Les fiches préparées pendant une réponse, dans l'ordre. Elles ne sont gardées qu'avec elle.</summary>
 public sealed class ProposalDrafts
@@ -331,7 +339,7 @@ internal static class ProposedRules
 {
     /// <param name="id">La règle à changer. Null : une nouvelle.</param>
     internal static SaveAlertRule ToCommand(this ProposedRule rule, Guid? id = null, bool enabled = true) =>
-        new(id, rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, enabled, rule.State, rule.Element, rule.RoomId, rule.Urgent);
+        new(id, rule.Name, rule.PlaceId, rule.DeviceId, rule.Kind, rule.Signal, rule.Comparison, rule.Threshold, rule.Minutes, enabled, rule.State, rule.Element, rule.RoomId, rule.Urgent, Modes: rule.Modes);
 }
 
 public sealed record GetProposal(Guid Id);
@@ -360,7 +368,7 @@ public sealed class AcceptProposalHandler(
 
     public async Task<Result<ProposalView>> HandleAsync(AcceptProposal command, CancellationToken stop)
     {
-        if (await db.AiProposals.AsNoTracking().SingleOrDefaultAsync(p => p.Id == command.Id, stop) is not { } proposal) return Error.NotFound;
+        if (await db.AiProposals.AsNoTracking().SingleOrDefaultAsync(p => p.Id == command.Id, stop) is not { Message: null } proposal) return Error.NotFound;   // un message s'envoie autrement : SendProposedMessage
         // L'historique des réglages dira « via Kiwa ».
         current.ViaAssistant = true;
         try { return await AcceptAsync(command, proposal, stop); }

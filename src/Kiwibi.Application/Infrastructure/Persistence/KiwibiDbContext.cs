@@ -48,7 +48,10 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<Scenario> Scenarios => Set<Scenario>();
     public DbSet<Scene> Scenes => Set<Scene>();
+    public DbSet<PlaceMode> PlaceModes => Set<PlaceMode>();
+    public DbSet<ModeChange> ModeChanges => Set<ModeChange>();
     public DbSet<ScenarioRun> ScenarioRuns => Set<ScenarioRun>();
+    public DbSet<Question> Questions => Set<Question>();
     public DbSet<ScheduleRun> ScheduleRuns => Set<ScheduleRun>();
     public DbSet<SettingChange> SettingChanges => Set<SettingChange>();
     public DbSet<ConnectionRefusal> ConnectionRefusals => Set<ConnectionRefusal>();
@@ -86,6 +89,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<SignIn> SignIns => Set<SignIn>();
     public DbSet<Webhook> Webhooks => Set<Webhook>();
     public DbSet<WallScreen> WallScreens => Set<WallScreen>();
+    public DbSet<Pass> Passes => Set<Pass>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<WebhookAttempt> WebhookAttempts => Set<WebhookAttempt>();
     public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
@@ -247,6 +251,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
                 value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
                 text => JsonSerializer.Deserialize<ProposedRuleChange>(text, JsonSerializerOptions.Web)!);
             JsonOf(e.Property(p => p.Scenario!));
+            JsonOf(e.Property(p => p.Message!));
             e.HasIndex(p => new { p.ConversationId, p.CreatedAt });
         });
 
@@ -297,6 +302,22 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             // Son utilisateur à lui : le supprimer emporte l'écran. ManagedBy n'est pas une clé : l'écran survit au
             // départ de cette personne, il ne voit simplement plus rien jusqu'à ce qu'un administrateur le reprenne.
             e.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Pass>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(p => p.AccountId == AccountId);
+            e.Property(p => p.Name).HasMaxLength(Kiwibi.Core.Passes.PassRules.MaxName);
+            e.Property(p => p.TimeZone).HasMaxLength(64);
+            e.Property(p => p.Things).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, WidgetJson),
+                text => JsonSerializer.Deserialize<List<Kiwibi.Core.Walls.WallWidget>>(text, WidgetJson)!,
+                new ValueComparer<List<Kiwibi.Core.Walls.WallWidget>>((a, b) => a!.SequenceEqual(b!), v => v.Count, v => v.ToList()));
+            e.Property(p => p.LinkHash).HasMaxLength(64);
+            e.HasIndex(p => p.LinkHash).IsUnique().HasFilter("\"LinkHash\" IS NOT NULL");
+            e.HasIndex(p => p.UserId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Webhook>(e =>
@@ -540,12 +561,41 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<PlaceMode>(e =>
+        {
+            Owned(e);
+            e.HasKey(m => m.PlaceId);
+            e.HasQueryFilter(m => m.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == m.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            e.Ignore(m => m.Night);
+            e.Property(m => m.Mode).HasConversion<string>().HasMaxLength(20);
+            e.Property(m => m.TimeZone).HasMaxLength(64);
+            JsonOf(e.Property(m => m.Scenes));
+            e.HasOne<Place>().WithOne().HasForeignKey<PlaceMode>(m => m.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ModeChange>(e =>
+        {
+            Owned(e);
+            e.HasKey(c => new { c.Id, c.At });
+            e.HasQueryFilter(c => c.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == c.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            e.Property(c => c.From).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.To).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Origin).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Place>().WithMany().HasForeignKey(c => c.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(c => new { c.PlaceId, c.At });
+        });
+
         builder.Entity<Scenario>(e =>
         {
             Owned(e);
             e.HasQueryFilter(s => s.AccountId == AccountId && (ShowTrash || s.DeletedAt == null)
-                && Set<Device>().Any(d => d.Id == s.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+                && (Set<Device>().Any(d => d.Id == s.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId)))
+                    || Set<Place>().Any(p => p.Id == s.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id)))));
             e.Ignore(s => s.Window);
+            e.Ignore(s => s.Site);
+            e.Ignore(s => s.UsesMode);
             e.Ignore(s => s.Zone);
             e.Property(s => s.Name).HasMaxLength(60);
             e.Property(s => s.Kind).HasConversion<string>().HasMaxLength(20);
@@ -559,7 +609,9 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             JsonOf(e.Property(s => s.Steps));
             JsonOf(e.Property(s => s.ReturnStep!));
             JsonOf(e.Property(s => s.Conditions)).HasDefaultValueSql("'[]'::jsonb");
-            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId);
+            JsonOf(e.Property(s => s.Modes)).HasDefaultValueSql("'[]'::jsonb");
+            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.Place).WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Découpée par mois, comme les autres journaux : la date fait partie de sa clé.
@@ -605,6 +657,19 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasIndex(r => new { r.ScenarioId, r.At });
             // Ceux dont on attend encore une réponse, ou la suite : relus à chaque passage.
             e.HasIndex(r => r.AccountId).HasFilter("\"Result\" IN ('Sent', 'Waiting')");
+        });
+
+        builder.Entity<Question>(e =>
+        {
+            Owned(e);
+            e.HasKey(q => new { q.Id, q.At });
+            e.HasQueryFilter(q => q.AccountId == AccountId
+                && Set<Place>().Any(p => p.Id == q.PlaceId && (ShowTrash || p.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(p.Id))));
+            JsonOf(e.Property(q => q.Texts));
+            e.HasOne<Place>().WithMany().HasForeignKey(q => q.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Scenario>().WithMany().HasForeignKey(q => q.ScenarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(q => new { q.AccountId, q.ExpiresAt });
+            e.HasIndex(q => q.RunId);
         });
 
         builder.Entity<ScheduleRun>(e =>
@@ -713,6 +778,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(r => r.State).HasMaxLength(100);
             e.Property(r => r.Element).HasMaxLength(40);
             JsonOf(e.Property(r => r.Silence!));
+            JsonOf(e.Property(r => r.Modes)).HasDefaultValueSql("'[]'::jsonb");
             // Supprimer le lieu ou l'appareil supprime ses règles.
             e.HasOne<Place>().WithMany().HasForeignKey(r => r.PlaceId);
             e.HasOne<Device>().WithMany().HasForeignKey(r => r.DeviceId);

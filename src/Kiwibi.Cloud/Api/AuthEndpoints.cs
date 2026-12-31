@@ -100,6 +100,11 @@ public static class AuthEndpoints
             CodeRequest r, HttpContext http, ICommandHandler<Kiwibi.Application.Walls.EnterWall, SignInOutcome> handler, CancellationToken stop) =>
             Respond(http, await handler.HandleAsync(new Kiwibi.Application.Walls.EnterWall(r.Code), stop)));
 
+        // L'invité d'un accès de passage, quand il touche « Ouvrir » : l'adresse du lien, elle, ne consomme rien.
+        auth.MapPost("/pass", async (
+            CodeRequest r, HttpContext http, ICommandHandler<Kiwibi.Application.Passes.EnterPass, SignInOutcome> handler, CancellationToken stop) =>
+            Respond(http, await handler.HandleAsync(new Kiwibi.Application.Passes.EnterPass(r.Code), stop)));
+
         auth.MapPost("/invitation/accept", async (
             AcceptInvitationRequest r, HttpContext http,
             ICommandHandler<AcceptInvitation, SignInOutcome> handler, CancellationToken stop) =>

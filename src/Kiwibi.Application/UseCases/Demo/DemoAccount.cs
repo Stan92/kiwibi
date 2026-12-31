@@ -150,9 +150,12 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         // Le filtre du compte courant s'y ajoute : chaque effacement nomme aussi le compte, au cas où une table n'en aurait pas.
         Task<int> Erase<T>(IQueryable<T> rows) where T : class, IAccountOwned => rows.Where(r => r.AccountId == account).ExecuteDeleteAsync(stop);
 
+        await Erase(db.Questions);
         await Erase(db.ScenarioRuns);
         await Erase(db.ScheduleRuns);
         await Erase(db.Favorites);
+        await Erase(db.ModeChanges);
+        await Erase(db.PlaceModes);
         await Erase(db.Scenarios);
         await Erase(db.Schedules);
         await Erase(db.Alerts);
@@ -177,6 +180,9 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         var walls = await db.WallScreens.Select(w => w.UserId).ToListAsync(stop);
         await Erase(db.WallScreens);
         await db.Users.Where(u => walls.Contains(u.Id)).ExecuteDeleteAsync(stop);
+        var passes = await db.Passes.Select(p => p.UserId).ToListAsync(stop);
+        await Erase(db.Passes);
+        await db.Users.Where(u => passes.Contains(u.Id)).ExecuteDeleteAsync(stop);
         await Erase(db.SettingChanges);
         await Erase(db.PlaceAccess);
         await Erase(db.Rooms);

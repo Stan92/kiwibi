@@ -8,7 +8,7 @@ using static Kiwibi.Core.Languages.Text;
 namespace Kiwibi.Core.History;
 
 /// <summary>Ce qui a changé. L'ordre est gardé en base : ajouter à la fin.</summary>
-public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene }
+public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene, Pass }
 
 /// <summary>Ce qui lui est arrivé. L'ordre est gardé en base : ajouter à la fin.</summary>
 public enum ChangeAction { Created, Updated, Trashed, Restored, Deleted }
@@ -77,6 +77,7 @@ public static class SettingHistory
         ["Online"] = T("Retour en ligne"),
         ["State"] = T("État qui dure"),
         ["Change"] = T("Mesure qui change vite"),
+        ["Mode"] = T("Mode de la maison"),
     };
 
     private static readonly Dictionary<string, Text> Comparisons = new()
@@ -113,6 +114,7 @@ public static class SettingHistory
     private static readonly HistoryField Comparison = new("comparison", T("Sens"), FieldKind.Choice, "Comparison", Comparisons);
     private static readonly HistoryField Kind = new("kind", T("Surveille"), FieldKind.Choice, "Kind", Kinds);
     private static readonly HistoryField Target = new("device", T("Appareil"), FieldKind.Device, "DeviceId");
+    private static readonly HistoryField Modes = new("modes", T("Seulement dans certains modes"), FieldKind.Count, "Modes");
     private static readonly HistoryField Places = new("places", T("Lieux"), FieldKind.Count, "PlaceIds");
     private static readonly HistoryField Devices = new("devices", T("Appareils"), FieldKind.Count, "DeviceIds");
 
@@ -125,7 +127,15 @@ public static class SettingHistory
             new("apps", T("Applications d'IA permises"), FieldKind.Flag, "AppsAllowed"),
             new("auto-send", T("Envoi automatique permis"), FieldKind.Flag, "AutoSendAllowed"),
         ],
-        [ChangeSubject.Place] = [Name, Position, new("pause", T("Pause des automatismes"), FieldKind.Hidden, "PausedUntil")],
+        [ChangeSubject.Place] =
+        [
+            Name, Position, new("pause", T("Pause des automatismes"), FieldKind.Hidden, "PausedUntil"),
+            // Ses réglages seulement : dans quel mode est la maison ne se lit pas ici.
+            new("mode-enabled", T("Modes de la maison"), FieldKind.Flag, "Enabled") { OffByDefault = true },
+            new("mode-night", T("Heures du mode « Nuit »"), FieldKind.Hidden, ["NightFrom", "NightTo"]),
+            new("mode-scenes", T("Ambiances des modes"), FieldKind.Hidden, "Scenes"),
+            new("mode-assistant", T("Mode montré à l'assistant"), FieldKind.Flag, "ForAssistant") { OffByDefault = true },
+        ],
         [ChangeSubject.Device] =
         [
             Name,
@@ -148,12 +158,13 @@ public static class SettingHistory
         [ChangeSubject.Rule] =
         [
             Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"), new("room", T("Pièce"), FieldKind.Room, "RoomId"), Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
-            new("urgent", T("Urgente"), FieldKind.Flag, "Urgent"),
+            new("urgent", T("Urgente"), FieldKind.Flag, "Urgent"), Modes,
             new("silence", T("Heures et signes surveillés"), FieldKind.Hidden, "Silence"), new("away", T("Personne à la maison"), FieldKind.Hidden, "AwayUntil"), Enabled,
         ],
         [ChangeSubject.Scenario] =
         [
-            Name, Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
+            Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"), Target, Kind, Signal, State, Element, Comparison, Threshold, Minutes,
+            Modes,
             new("window", T("Jours et heures"), FieldKind.Hidden, ["Days", "From", "To", "Night"]),
             new("conditions", T("Conditions sur un appareil"), FieldKind.Count, "Conditions"),
             new("steps", T("Étapes"), FieldKind.Count, "Steps"),
@@ -196,6 +207,13 @@ public static class SettingHistory
         ],
         [ChangeSubject.Room] = [Name],
         [ChangeSubject.Scene] = [Name, new("scene-steps", T("Réglages"), FieldKind.Hidden, "Steps")],
+        [ChangeSubject.Pass] =
+        [
+            Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"),
+            new("things", T("Ce qui est confié"), FieldKind.Count, "Things"),
+            new("ends", T("Fin"), FieldKind.Hidden, "EndsAt"),
+            new("hours", T("Heures permises"), FieldKind.Time, ["HourFrom", "HourTo"]),
+        ],
         [ChangeSubject.AiKey] = [],
         [ChangeSubject.Assistance] =
         [
@@ -232,6 +250,7 @@ public static class SettingHistory
         ChangeSubject.Scene => T("Ambiance"),
         ChangeSubject.Webhook => T("Webhook"),
         ChangeSubject.Wall => T("Écran mural"),
+        ChangeSubject.Pass => T("Accès de passage"),
         ChangeSubject.AiKey => T("Clé d'IA"),
         ChangeSubject.Assistance => T("Accès d'assistance"),
         _ => throw new ArgumentOutOfRangeException(nameof(subject)),
@@ -296,6 +315,7 @@ public static class SettingHistory
         string s when s.Length == 0 => null,
         // Un complément laissé à sa valeur de départ : rien à dire non plus.
         false or 0 when field.Kind == FieldKind.Hidden => null,
+        IDictionary { Count: 0 } when field.Kind == FieldKind.Hidden => null,
         _ when field.Kind is FieldKind.Place or FieldKind.Device or FieldKind.Room => name?.Invoke(field.Kind, Convert.ToString(value, CultureInfo.InvariantCulture)!)
             ?? Convert.ToString(value, CultureInfo.InvariantCulture),
         IEnumerable<WallWidget> widgets when field.Kind == FieldKind.LiveCameras =>

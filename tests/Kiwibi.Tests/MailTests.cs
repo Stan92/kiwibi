@@ -155,6 +155,17 @@ public class SmtpTests
     }
 
     [Fact]
+    public async Task Repondre_ecrit_a_la_personne_si_l_e_mail_vient_d_elle()
+    {
+        var server = new Server();
+        Assert.True(await Mailer(server).SendAsync(To("createur@example.com") with { ReplyTo = new MailPerson("camille@example.com", "Camille") }, default));
+        Assert.True(await Mailer(server).SendAsync(To("camille@example.com"), default));
+        Assert.Equal("camille@example.com", Assert.Single(server.Messages[0].ReplyTo.Mailboxes).Address);
+        Assert.Equal("kiwibi@example.com", Assert.Single(server.Messages[0].From.Mailboxes).Address);
+        Assert.Empty(server.Messages[1].ReplyTo);
+    }
+
+    [Fact]
     public void Un_nom_ne_peut_ajouter_ni_balise_ni_repere()
     {
         var html = MailDesign.Render(new MailContent(Ready("<b>Nom</b>"), [Ready("[[note]]")], Ready("Note")), Site, new Uri(Site, "mail-brand.png"), null);

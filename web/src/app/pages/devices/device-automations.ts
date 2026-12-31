@@ -8,6 +8,7 @@ import { Rooms } from '../../core/rooms';
 import { Device } from '../../core/models';
 import { refreshOnChange, reloader } from '../../core/refresh';
 import { Automations, namesOf, roleIn } from '../../core/scenarios';
+import { Modes } from '../../core/modes';
 import { Scenes } from '../../core/scenes';
 import { Session } from '../../core/session';
 import { PauseBand } from '../../shared/pause-band';
@@ -49,6 +50,7 @@ export class DeviceAutomations {
   private readonly catalog = inject(Catalog);
   private readonly rooms = inject(Rooms);
   private readonly scenes = inject(Scenes);
+  protected readonly modes = inject(Modes);
   protected readonly session = inject(Session);
   readonly planner = viewChild.required(DeviceSchedules);
   protected readonly scheduled = signal(0);
@@ -57,7 +59,7 @@ export class DeviceAutomations {
   protected readonly resource = httpResource<Automations>(() => '/api/automations');
   protected readonly all = latest(this.resource);
   protected readonly reload = reloader(this.resource);
-  protected readonly names = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf));
+  protected readonly names = computed(() => namesOf(this.all(), (id) => this.catalog.of(id), this.session.profile()?.id ?? null, (target) => this.rooms.nameOf(target), this.scenes.nameOf, this.modes.nameOf));
   private readonly deviceId = computed(() => this.device().id);
   protected readonly scenarios = computed(() => (this.all()?.scenarios ?? []).filter((one) => roleIn(one, this.deviceId())));
   protected readonly paused = computed(() => this.pauses().places().has(this.device().placeId));

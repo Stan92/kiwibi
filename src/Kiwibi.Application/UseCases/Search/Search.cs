@@ -101,10 +101,10 @@ public sealed class SearchAccountHandler(KiwibiDbContext db, CurrentAccount curr
         var scenarios = await db.Scenarios.AsNoTracking()
             .Where(s => EF.Functions.ILike(EF.Functions.Unaccent(s.Name), EF.Functions.Unaccent(like), Paging.Escape)
                 || EF.Functions.TrigramsAreWordSimilar(EF.Functions.Unaccent(q), EF.Functions.Unaccent(s.Name)))
-            .OrderBy(s => s.Name).Take(Size).Select(s => new { s.Id, s.Name, s.DeviceId }).ToListAsync(stop);
+            .OrderBy(s => s.Name).Take(Size).Select(s => new { s.Id, s.Name, s.DeviceId, Place = s.Place == null ? null : s.Place.Name }).ToListAsync(stop);
         // Seul un administrateur ouvre un scénario ; les autres voient la liste.
         results.AddRange(scenarios.Select(s => new SearchResult($"scenario:{s.Id}", T("Scénarios"), "bi-diagram-2", s.Name,
-            names.GetValueOrDefault(s.DeviceId), manager ? $"/automations/{s.Id}" : "/automations")));
+            s.DeviceId is null ? s.Place : names.GetValueOrDefault(s.DeviceId), manager ? $"/automations/{s.Id}" : "/automations")));
 
         var schedules = await db.Schedules.AsNoTracking().Where(s => s.DeviceId != null).Select(s => new { s.Id, DeviceId = s.DeviceId!, s.Type }).ToListAsync(stop);
         results.AddRange(schedules

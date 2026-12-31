@@ -1,0 +1,39 @@
+// L'accès de passage : sa liste et sa fenêtre (pages/users), et la page de l'invité (pages/pass).
+.kb-passes { margin: 0; padding: 0; list-style: none;
+  > li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: .875rem 1.25rem; border-top: 1px solid var(--kb-border); }
+  .words { flex: 1 1 12rem; min-width: 0; }
+  small { display: block; color: var(--kb-muted); }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+}
+@media (max-width: 575px) { .kb-passes .buttons { flex: 1 1 100%; .btn { flex: 1; } } }
+
+.kb-pass-group { margin: .75rem 0 .375rem; color: var(--kb-muted); font-size: .875rem; font-weight: 600; }
+.kb-pass-things { border: 1px solid var(--kb-border); border-radius: .5rem; }
+.kb-pass-thing { display: flex; align-items: center; gap: .875rem; min-height: 3.5rem; padding: .5rem .875rem; cursor: pointer;
+  + .kb-pass-thing { border-top: 1px solid var(--kb-border); }
+  > .bi { color: var(--kb-muted); font-size: 1.25rem; }
+  strong, small { display: block; overflow-wrap: anywhere; }
+  strong { font-weight: 500; }
+  small { color: var(--kb-muted); }
+  .form-check-input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; }
+}
+.kb-pass-hours { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.kb-pass-note { display: flex; gap: .625rem; padding: .75rem .875rem; border-radius: .5rem; background: var(--kb-tint); }
+
+kiwibi-pass-page { display: block; min-height: 100dvh; background: var(--kb-ground); color: var(--kb-text);
+  .kb-pass-top { display: flex; align-items: center; gap: .625rem; padding: .75rem 1rem; background: var(--kb-surface); border-bottom: 1px solid var(--kb-border);
+    kiwibi-language-picker { margin-left: auto; }
+  }
+  .kb-pass-main { display: grid; gap: 1.125rem; max-width: 40rem; margin: 0 auto; padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+  .kb-pass-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .875rem; }
+  // Les tuiles sont celles de l'écran mural, à la taille d'un téléphone.
+  .kb-wall-tile { height: 100%; padding: 1rem 1.125rem; border: 1px solid var(--kb-border); border-radius: .75rem; background: var(--kb-surface);
+    h3 { margin-bottom: .5rem; font-size: 1.0625rem; overflow-wrap: anywhere; }
+  }
+  .kb-wall-dim { opacity: .6; }
+  .kb-wall-number { display: block; font-size: 2rem; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kb-wall-metric { color: var(--kb-muted); }
+  .kb-wall-switch .form-check-input { width: 3.5rem; height: 2rem; }
+  .kb-wall-scene { display: flex; padding: .375rem; }
+  .kb-pass-said { color: var(--kb-online); font-weight: 500; &.failed { color: var(--kb-alert); } }
+}

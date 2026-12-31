@@ -97,6 +97,9 @@ public static class ServiceRegistration
         services.AddScoped<ProposalCards>();
         services.AddScoped<ProposalDrafts>();
         services.AddKiwaOutputs();
+        services.AddSingleton(configuration.GetSection("Kiwibi:Contact").Get<ContactSettings>() ?? new ContactSettings());
+        services.AddSingleton<MessageQuota>();
+        services.AddScoped<MessageTools>();
         services.AddScoped<RuleTools>();
         services.AddScoped<RuleChangeTools>();
         services.AddScoped<BulletinWriter>();
@@ -107,6 +110,8 @@ public static class ServiceRegistration
         services.AddScoped<ScenarioCheck>();
         services.AddScoped<SunSchedules>();
         services.AddScoped<Scenes.SceneSender>();
+        services.AddScoped<Modes.ModeChanger>();
+        services.AddScoped<Modes.ModeForecast>();
         services.AddScoped<Places.RoomAutomations>();
         services.AddScoped<ReadingTools>();
         services.AddScoped<ConversationThreads>();
@@ -361,6 +366,8 @@ public static class ServiceRegistration
         services.AddHostedService(provider => provider.GetRequiredService<Support.AssistanceEnder>());
         services.AddSingleton<LiveKeeper>();
         services.AddHostedService(provider => provider.GetRequiredService<LiveKeeper>());
+        services.AddSingleton<Modes.ModeClock>();
+        services.AddHostedService(provider => provider.GetRequiredService<Modes.ModeClock>());
         services.AddSingleton<ScheduleRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<ScheduleRunner>());
         services.AddSingleton<ScenarioRunner>();
@@ -390,7 +397,9 @@ public static class ServiceRegistration
                      ("public.Events", "Kiwibi:EventRetentionMonths"),
                      ("public.AiMessages", "Kiwibi:Ai:ConversationRetentionMonths"), ("public.AiCalls", "Kiwibi:Ai:CallRetentionMonths"),
                      ("public.ScenarioRuns", "Kiwibi:ScenarioRunRetentionMonths"),
+                     ("public.Questions", "Kiwibi:ScenarioRunRetentionMonths"),
                      ("public.ScheduleRuns", "Kiwibi:ScheduleRunRetentionMonths"),
+                     ("public.ModeChanges", "Kiwibi:ModeChangeRetentionMonths"),
                      ("public.ElementChanges", "Kiwibi:ElementChangeRetentionMonths"),
                      ("public.OperatorActions", "Kiwibi:OperatorActionRetentionMonths"),
                      ("public.OperatorAiCalls", "Kiwibi:OperatorAiCallRetentionMonths"),
@@ -406,7 +415,7 @@ public static class ServiceRegistration
             // accès d'assistance, l'historique des réglages : un an. Les fois des programmations : trois mois. Les connexions refusées, les portes ouvertes et fermées : un mois.
             var months = configuration.GetValue<int?>(setting) ?? table switch
             {
-                "public.OperatorActions" => 24, "public.UnansweredQuestions" or "public.OperatorAiCalls" or "public.OperatorAiMessages" or "public.SupportGrantEvents" or "public.SettingChanges" => 12,
+                "public.OperatorActions" => 24, "public.UnansweredQuestions" or "public.OperatorAiCalls" or "public.OperatorAiMessages" or "public.SupportGrantEvents" or "public.SettingChanges" or "public.ModeChanges" => 12,
                 "public.ConnectionRefusals" or "public.ElementChanges" => 1, "public.ScheduleRuns" => 3, _ => (int?)null,
             };
             var retention = months is > 0 ? $"{months} months" : null;

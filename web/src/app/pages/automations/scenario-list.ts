@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors';
 import { localPages } from '../../core/local-pages';
 import { lastText } from '../../core/scenario-runs';
-import { Names, Scenario, kindIcon, missing, sentence } from '../../core/scenarios';
+import { Names, Scenario, kindIcon, missing, sentence, whereOf } from '../../core/scenarios';
 import { Session } from '../../core/session';
 import { Toasts } from '../../core/toasts';
 import { t } from '../../core/translation';
@@ -44,8 +44,8 @@ import { Pager } from '../../shared/pager';
 export class ScenarioList {
   readonly scenarios = input.required<readonly Scenario[]>();
   readonly names = input.required<Names>();
-  /** Le lieu de cet appareil est en pause. */
-  readonly paused = input.required<(device: string) => boolean>();
+  /** Le lieu de cet appareil, ou ce lieu, est en pause. */
+  readonly paused = input.required<(where: string) => boolean>();
   /** Celui-ci vient d'être créé. */
   readonly fresh = input<(id: string) => boolean>(() => false);
   /** Un scénario a changé : à relire. */
@@ -58,7 +58,7 @@ export class ScenarioList {
   protected readonly more = (name: string) => t('Autres actions pour {{name}}', { name });
 
   protected readonly pages = localPages(computed(() => this.scenarios().map((one) => ({
-    one, paused: one.enabled && this.paused()(one.deviceId),
+    one, paused: one.enabled && this.paused()(whereOf(one)),
     icon: kindIcon(one.kind),
     // Un appareil supprimé, une commande que la carte n'a plus : la phrase serait fausse.
     text: missing(one, this.names()).length ? t('À revoir : un appareil, une commande ou une personne n’est plus là.') : sentence(one, this.names()),

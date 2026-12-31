@@ -19,11 +19,12 @@ internal static class SilenceWatcher
 
     /// <param name="open">Son alerte en cours, même pas encore annoncée.</param>
     /// <param name="fallback">Un appareil du lieu, si tous ceux choisis ont disparu.</param>
+    /// <param name="empty">Le lieu est en « Absent » ou « Vacances » : rien ne doit y bouger.</param>
     public static async Task<Step?> FollowAsync(
-        KiwibiDbContext db, AlertRule rule, Alert? open, string? fallback, DateTimeOffset now, CancellationToken stop)
+        KiwibiDbContext db, AlertRule rule, Alert? open, string? fallback, bool empty, DateTimeOffset now, CancellationToken stop)
     {
         var watch = rule.Silence!;
-        if (rule.AwayUntil > now) return open is null ? null : Close(db, open, now, told: false);
+        if (empty || rule.AwayUntil > now) return open is null ? null : Close(db, open, now, told: false);
 
         var signs = await SignReader.InScopeAsync(db, rule, now, stop);
         var last = await SignReader.LastAsync(db, signs, now, stop);

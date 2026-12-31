@@ -404,6 +404,8 @@ html { touch-action: pan-x pan-y; }
 // Le menu s'ouvre sous le drapeau, et non au bord de la barre.
 .kb-language {
   position: relative;
+  // Le drapeau au milieu du bouton, sans ombre : il est posé sur une barre.
+  > .btn { display: flex; align-items: center; justify-content: center; box-shadow: none; }
   .dropdown-item { display: flex; align-items: center; gap: .625rem; min-width: 10rem; }
 }
 // Sur les pages d'entrée : en haut à droite de la carte.

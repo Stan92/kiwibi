@@ -1,5 +1,10 @@
 <kiwibi-band [heading]="'Utilisateurs' | translate" />
 <div class="kb-content">
+  <kiwibi-tab-bar [label]="'Rubriques des utilisateurs' | translate" [tabs]="tabs()" [active]="active()" (choose)="open($event)" />
+  <div role="tabpanel" class="kb-panel" [id]="'panel-' + active()" [attr.aria-labelledby]="'tab-' + active()">
+  @if (active() === 'passes') {
+  <kiwibi-pass-list class="kb-panel" />
+  } @else {
   @if (problem(); as message) {
     <div class="kb-alert" role="alert">
       <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -78,6 +83,8 @@
       <p class="card-body text-secondary mb-0">{{ 'Chargement…' | translate }}</p>
     }
   </section>
+  }
+  </div>
 </div>
 
 <ng-template #places let-row>

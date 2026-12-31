@@ -4,7 +4,7 @@ import { dateTime } from './format';
 import { dateFormat, locale } from './locale';
 import {
   Names, ScenarioCondition, ScenarioDraft, ScenarioGate, ScenarioRun, ScenarioRunStep, WaitingRun, chainText, conditionText, isWait, limitText, lineText, lower, measured,
-  elementName, lightsOrder, lightsText, messagePreview, peopleText, sceneText, stepText, targetText, watchedName,
+  elementName, lightsOrder, modeText, modesText, whereOf, lightsText, messagePreview, peopleText, sceneText, stepText, targetText, watchedName,
 } from './scenarios';
 import { t } from './translation';
 
@@ -45,6 +45,7 @@ export function heldText(gate: ScenarioGate, names: Names): string {
     case 'night': return t('il ne faisait pas nuit');
     case 'hours': return t("ce n'était pas l'heure choisie");
     case 'day': return t("ce n'était pas un jour choisi");
+    case 'mode': return t("la maison n'était pas dans un des modes choisis");
     default: {
       const [name, value] = [checkedName(gate.condition!, names), foundText(gate, names)];
       return value ? t('« {{name}} » était à : {{value}}', { name, value }) : t('l’état de « {{name}} » n’était pas connu', { name });
@@ -60,6 +61,7 @@ function gateItem(gate: ScenarioGate, draft: ScenarioDraft, names: Names): Trail
     case 'pause': return { mark, title: t('Les automatismes sont en pause') };
     case 'night': return { mark, title: t('Il fait nuit'), detail: gate.met ? t('Oui') : t('Non : il fait encore jour') };
     case 'hours': return { mark, title: t('Entre {{from}} et {{to}}', { from: draft.only?.from, to: draft.only?.to }), detail: now };
+    case 'mode': return { mark, title: capital(modesText(draft.modes ?? [])), detail: gate.met ? t('Oui') : t('Non : elle est dans un autre mode') };
     case 'day': return { mark, title: t('Un des jours choisis'), detail: gate.met ? t('Oui') : t("Non : pas aujourd'hui") };
     default: {
       const value = foundText(gate, names);
@@ -79,6 +81,7 @@ function refusalText(gate: ScenarioGate, names: Names): string {
     case 'night': return t('Il ne fait pas nuit.');
     case 'hours': return t("Ce n'est pas l'heure choisie.");
     case 'day': return t("Aujourd'hui n'est pas un des jours choisis.");
+    case 'mode': return t("La maison n'est pas dans un des modes choisis.");
     default: {
       const [name, value] = [checkedName(gate.condition!, names), foundText(gate, names)];
       return value ? t('« {{name}} » est à : {{value}}.', { name, value }) : t('Kiwibi ne connaît pas l’état de « {{name}} » en ce moment.', { name });
@@ -107,6 +110,7 @@ export interface ScenarioTrial {
 }
 
 const telling = (who: string | null): string => (who === t('moi') ? t('Me prévenir') : capital(t('prévenir {{who}}', { who })));
+const asking = (who: string | null): string => (who === t('moi') ? t('Me demander') : t('Demander à {{who}}', { who }));
 
 /** L'essai, raconté : la réponse d'abord, puis chaque étape. */
 export function trialStory(trial: ScenarioTrial, draft: ScenarioDraft, names: Names): { leaves: boolean; title: string; reason: string; items: TrailItem[] } {
@@ -114,12 +118,19 @@ export function trialStory(trial: ScenarioTrial, draft: ScenarioDraft, names: Na
     const [found, title] = [trial.steps[i], capital(lineText(step, draft, names) ?? t('étape à revoir'))];
     const mark = trial.leaves ? 'ok' : 'idle';
     if (isWait(step)) return { mark: trial.leaves ? 'wait' : 'idle', title };
+    if (step.ask) {
+      const who = asking(peopleText(step.ask, whereOf(draft), names));
+      return found?.people?.length
+        ? { mark: trial.leaves ? 'wait' : 'idle', title: who, detail: t('Question pour {{people}} : « {{text}} ». La suite ne partirait que si la réponse est Oui', { people: list(found.people), text: found.text ?? step.ask.text }) }
+        : { mark: 'no', title: who, detail: t('Personne ne pourrait la recevoir en ce moment : heures calmes, ou messages non souhaités') };
+    }
     if (step.message) {
-      const told = telling(peopleText(step.message, draft.deviceId, names));
+      const told = telling(peopleText(step.message, whereOf(draft), names));
       return found?.people?.length
         ? { mark, title: told, detail: t('Message pour {{people}} : « {{text}} »', { people: list(found.people), text: found.text ?? messagePreview(step.message.text, draft, names) }) }
         : { mark: 'no', title: told, detail: t('Personne ne le recevrait : chacun choisit ses messages dans « Mon compte »') };
     }
+    if (step.mode) return { mark, title };
     if (step.room || step.scene) {
       const [lights, missed] = [found?.lights ?? [], found?.missed ?? []];
       return {
@@ -160,6 +171,10 @@ function commandText(step: ScenarioRunStep, names: Names): { device: string; tit
     const name = names.scene?.(step.scene!) ?? t('ambiance supprimée');
     return { device: name, title: sceneText(name) };
   }
+  if (step.mode) {
+    const house = names.house?.(step.mode.placeId) ?? t('lieu qui ne se sert plus des modes');
+    return { device: house, title: modeText(step.mode.mode, house) };
+  }
   const id = step.deviceId ?? '';
   const command = { deviceId: id, type: step.type, data: { ...step.data, ...(step.element && { [elementKey]: step.element }) } };
   const device = targetText(command, names) ?? t('appareil supprimé');
@@ -169,15 +184,35 @@ function commandText(step: ScenarioRunStep, names: Names): { device: string; tit
 
 const reason = (error: string): string => error.replace(/\.$/, '');
 
+/** Le départ s'est arrêté, ou attend, à sa question : elle. */
+const pending = (run: ScenarioRun): ScenarioRunStep | null => (run.steps.at(-1)?.ask && (run.result === 'waiting' || run.result === 'stopped') ? run.steps.at(-1)! : null);
+
+/** « Camille a répondu Oui ». */
+function answerText({ ask }: ScenarioRunStep, names: Names): string {
+  if (typeof ask!.yes !== 'boolean') return t("personne n'a répondu à temps");
+  const name = names.person?.(ask!.by ?? '', '') ?? t('une personne partie');
+  if (name === t('moi')) return ask!.yes ? t('vous avez répondu Oui') : t('vous avez répondu Non');
+  return ask!.yes ? t('{{name}} a répondu Oui', { name }) : t('{{name}} a répondu Non', { name });
+}
+
+/** Pourquoi il s'est arrêté à sa question. */
+function unaskedText(step: ScenarioRunStep, why: ScenarioGate | null | undefined, names: Names): string {
+  if (step.error) return lower(reason(step.error));
+  const answer = answerText(step, names);
+  return why ? t('{{answer}}, mais {{reason}}', { answer, reason: heldText(why, names) }) : answer;
+}
+
 /** « message préparé pour Camille et Léo » : Kiwibi ne sait pas s'il a été lu. Null si le départ n'avait pas que des messages. */
 function told(run: ScenarioRun, names: Names): string | null {
-  const steps = run.steps.filter((step) => !step.wait);
+  const steps = run.steps.filter((step) => !step.wait && !step.ask);
   if (!steps.length || steps.some((step) => !step.told)) return null;
   return t('message préparé pour {{people}}', { people: people([...new Set(steps.flatMap((step) => step.told!))], names) });
 }
 
 /** Ce qu'il en a été d'un départ : « fait », « en attente de la réponse », ou la première raison d'un échec. */
 export function runText(run: ScenarioRun, names: Names): string {
+  const question = pending(run);
+  if (question) return run.result === 'waiting' ? t('une réponse est attendue avant {{time}}', { time: at(run.nextAt!) }) : unaskedText(question, run.why, names);
   switch (run.result) {
     case 'done': return told(run, names) ?? t('fait');
     case 'sent': return t('envoyé, sans réponse pour l’instant');
@@ -226,7 +261,7 @@ export function runStory(run: ScenarioRun, names: Names): RunStory {
   }
   const titles = {
     done: told(run, names) ? capital(what) : t("Tout s'est bien passé"), sent: t('Envoyé, sans réponse pour l’instant'),
-    waiting: t('En cours : la suite à {{time}}', { time: at(run.nextAt ?? run.at) }), stopped: t("Arrêté pendant l'attente"), failed: capital(what),
+    waiting: pending(run) ? capital(what) : t('En cours : la suite à {{time}}', { time: at(run.nextAt ?? run.at) }), stopped: pending(run) ? capital(what) : t("Arrêté pendant l'attente"), failed: capital(what),
   };
   const failed = run.steps.find((step) => step.error && !step.told);
   return {
@@ -286,6 +321,13 @@ function itemOf(step: ScenarioRunStep, last: boolean, run: ScenarioRun, names: N
       ].filter(Boolean).join('. '),
     };
   }
+  if (step.ask) {
+    const [stuck, title] = [pending(run) === step, step.told?.length ? asking(people(step.told, names)) : t("Demander d'abord")];
+    if (stuck && run.result === 'waiting') return { mark: 'wait', title, detail: t('Réponse attendue avant {{time}}', { time: at(run.nextAt!) }) };
+    return stuck
+      ? { mark: step.error || run.why ? 'no' : 'idle', title, detail: `${capital(unaskedText(step, run.why, names))}. ${t("La suite n'est pas partie")}` }
+      : { mark: 'ok', title, detail: capital(answerText(step, names)) };
+  }
   if (step.told) {
     return step.error ? { mark: 'no', title: t("Prévenir quelqu'un"), detail: reason(step.error) }
       : { mark: 'ok', title: telling(people(step.told, names)), detail: t('Message préparé') };
@@ -296,9 +338,10 @@ function itemOf(step: ScenarioRunStep, last: boolean, run: ScenarioRun, names: N
 }
 
 /** « Dans 3 minutes : Lampe, désactivé ». */
-export function waitingText({ next, nextAt, scenarioId }: WaitingRun, scenarios: (ScenarioDraft & { id: string })[], names: Names, now: number): string {
+export function waitingText({ next, nextAt, scenarioId, asking }: WaitingRun, scenarios: (ScenarioDraft & { id: string })[], names: Names, now: number): string {
   const draft = scenarios.find((one) => one.id === scenarioId);
   const what = chainText(next, (step) => (draft && lineText(step, draft, names)) ?? t('étape à revoir'));
+  if (asking) return t('Attend une réponse avant {{time}}. Si Oui : {{command}}', { time: at(nextAt), command: what });
   const minutes = Math.ceil((Date.parse(nextAt) - now) / 60_000);
   return minutes < 1 ? t('Dans un instant : {{command}}', { command: what }) : t('Dans {{delay}} : {{command}}', { delay: delayText(minutes), command: what });
 }

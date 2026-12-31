@@ -36,6 +36,9 @@ public enum WidgetKind
     /// <summary>Une ambiance, à lancer d'un toucher.</summary>
     [JsonStringEnumMemberName("scene")]
     Scene,
+    /// <summary>Le mode de la maison d'un lieu, à changer d'un toucher.</summary>
+    [JsonStringEnumMemberName("mode")]
+    Mode,
 }
 
 /// <summary>Un widget, dans l'ordre de l'écran.</summary>
@@ -60,7 +63,8 @@ public static class WallWidgets
     /// <summary>Ce qu'il faut à une sorte de widget.</summary>
     public static bool NeedsDevice(WidgetKind kind) => kind is WidgetKind.Device or WidgetKind.Value or WidgetKind.Chart or WidgetKind.Photo or WidgetKind.Button;
     /// <summary>Ce qui se touche pour commander : seulement sur un écran qui le permet.</summary>
-    public static bool Commands(WidgetKind kind) => kind is WidgetKind.Button or WidgetKind.Scene;
+    public static bool Commands(WidgetKind kind) => kind is WidgetKind.Button or WidgetKind.Scene or WidgetKind.Mode;
+    public static bool NeedsPlace(WidgetKind kind) => kind is WidgetKind.Place or WidgetKind.Mode;
     public static bool NeedsMetric(WidgetKind kind) => kind is WidgetKind.Value or WidgetKind.Chart;
 
     /// <summary>Cette caméra peut être regardée en direct sur un écran qui a ces widgets.</summary>
@@ -73,13 +77,13 @@ public static class WallWidgets
         if (!Enum.IsDefined(widget.Kind) || !Sizes.Contains(widget.Size)) return null;
         string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         var device = NeedsDevice(widget.Kind) ? Text(widget.DeviceId) : null;
-        var place = widget.Kind == WidgetKind.Place ? widget.PlaceId : null;
+        var place = NeedsPlace(widget.Kind) ? widget.PlaceId : null;
         var metric = NeedsMetric(widget.Kind) ? Text(widget.Metric) : null;
         var type = widget.Kind == WidgetKind.Button ? Text(widget.Type) : null;
         var element = widget.Kind == WidgetKind.Button ? Text(widget.Element) : null;
         var scene = widget.Kind == WidgetKind.Scene ? widget.SceneId : null;
         if (NeedsDevice(widget.Kind) && device is null) return null;
-        if (widget.Kind == WidgetKind.Place && place is null) return null;
+        if (NeedsPlace(widget.Kind) && place is null) return null;
         if (NeedsMetric(widget.Kind) && metric is null) return null;
         if (widget.Kind == WidgetKind.Button && type is null) return null;
         if (widget.Kind == WidgetKind.Scene && scene is null) return null;

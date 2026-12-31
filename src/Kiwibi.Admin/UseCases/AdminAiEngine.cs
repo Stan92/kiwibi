@@ -83,7 +83,8 @@ public sealed class OperatorPseudonyms(AdminDbContext db) : IPseudonyms
             .Select(o => new Masked(o.Pseudonym, o.DisplayName, o.Email)).ToListAsync(stop);
         List<Masked> people = [.. users, .. operators];
         foreach (var person in people) known[person.Pseudonym] = person.Name;
-        return Pseudonyms.Hide(text, people);
+        // Le créateur de Kiwibi reste nommé : ses réponses sont dans les consignes.
+        return Creator.Around(text, part => Pseudonyms.Hide(part, people));
     }
 
     /// <summary>Les lectures n'ont pas de nom : seules les adresses qui s'y glisseraient sont masquées.</summary>
