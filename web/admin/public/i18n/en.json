@@ -189,6 +189,7 @@
   "Carte des clients": "Customer map",
   "Carte des clients ouverte": "Customer map opened",
   "Carte des lieux": "Map of places",
+  "Carte remplacée": "Board replaced",
   "Cartes": "Boards",
   "Cartes reliées et déjà vues, tous comptes confondus. Coupures : passages hors ligne par carte et par jour, sur 7 jours. Plantages : redémarrages subis sur 7 jours (plantage, programme bloqué, tension trop basse), cartes en SDK 0.9.0 ou plus. Une version est signalée si elle se coupe au moins deux fois plus que la précédente du même modèle, avec au moins 5 cartes de chaque côté.": "Linked boards already seen, across all accounts. Disconnections: times offline per board per day, over 7 days. Crashes: unwanted restarts over 7 days (crash, program stuck, voltage too low), boards on SDK 0.9.0 or later. A version is flagged when it disconnects at least twice as often as the previous one of the same model, with at least 5 boards on each side.",
   "Catalogue": "Catalog",

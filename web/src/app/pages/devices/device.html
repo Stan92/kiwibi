@@ -50,7 +50,11 @@
       </div>
     </section>
 
-    <kiwibi-offline-help [device]="d" (link)="run(actions.renewKey(d))" />
+    @if (d.replacing && session.canManage()) {
+      <kiwibi-card-swap [device]="d" (again)="run(actions.replaceCard(d))" (closed)="reload()" />
+    } @else {
+      <kiwibi-offline-help [device]="d" (link)="run(actions.renewKey(d))" (replace)="run(actions.replaceCard(d))" />
+    }
 
     <!-- Tout le reste de la page tient dans des onglets : plus besoin de faire défiler pour commander l'appareil. -->
     @if (liveKnown()) {

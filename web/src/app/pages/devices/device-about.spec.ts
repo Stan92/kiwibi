@@ -13,7 +13,7 @@ const contract = {
 const lamp: Device = {
   id: 'lamp', name: 'Lampe', category: null, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, linked: true, placeId: 'p1', position: null, online: true, lastSeenAt: null, version: null, sdk: null,
   capabilities: [], state: {}, latest: [], contractAt: contract.at, forAssistant: true, aboutAccepted: null, closed: ['knocked'],
-  abouts: {}, roomId: null, elementRooms: [], row: null, elements: [],
+  abouts: {}, roomId: null, elementRooms: [], replacing: false, row: null, elements: [],
 };
 
 describe('description d’un appareil', () => {

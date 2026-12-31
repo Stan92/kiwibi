@@ -39,6 +39,7 @@ import { Face } from '../../shared/face';
 import { MenuAction, MoreMenu } from '../../shared/more-menu';
 import { Pager } from '../../shared/pager';
 import { Stack } from '../../shared/stack';
+import { CardSwapPanel } from './card-swap';
 import { DeviceAbout } from './device-about';
 import { DeviceActions } from './device-actions';
 import { DeviceHealth } from './device-health';
@@ -83,7 +84,7 @@ const tabNames = {
 type TabCode = keyof typeof tabNames;
 
 @Component({
-  imports: [Band, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, HistoryFilter, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
+  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, HistoryFilter, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
   templateUrl: './device.html',
   providers: [Ideas],
 })
@@ -326,6 +327,7 @@ export class DevicePage {
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
       ...(!this.session.member() ? [] : d.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), run: () => this.run(this.actions.renewKey(d)) },
+        { icon: 'bi-arrow-repeat', name: t('Remplacer la carte'), run: () => this.run(this.actions.replaceCard(d)) },
         { icon: 'bi-plug', name: t('Délier la carte'), run: () => this.run(this.actions.unlink(d)) },
       ] : [{ icon: 'bi-link-45deg', name: t('Relier une carte'), run: () => this.run(this.actions.renewKey(d)) }]),
       { icon: 'bi-trash', name: t('Mettre à la corbeille'), danger: true, run: () => this.remove() },

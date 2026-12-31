@@ -5,6 +5,7 @@ using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Moments;
 using Kiwibi.Application.Places;
+using Kiwibi.Application.Scenes;
 using Kiwibi.Application.Schedules;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Sky;
@@ -103,6 +104,18 @@ public static class ParkEndpoints
         api.MapPost("/devices/{id}/key", async (
             string id, ICommandHandler<RenewDeviceKey, DeviceKeyView> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new RenewDeviceKey(id), stop)).ToHttp());
+        api.MapGet("/devices/{id}/replacement", async (
+            string id, IQueryHandler<GetCardSwap, CardSwapView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetCardSwap(id), stop) is { } swap ? Results.Ok(swap) : Results.NotFound()).ForAssistance(AssistanceUse.Read);
+        api.MapPost("/devices/{id}/replacement", async (
+            string id, ICommandHandler<RenewDeviceKey, DeviceKeyView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RenewDeviceKey(id, NewCard: true), stop)).ToHttp());
+        api.MapPost("/devices/{id}/replacement/settings", async (
+            string id, ICommandHandler<RestoreSettings, List<SceneLine>> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RestoreSettings(id), stop)).ToHttp());
+        api.MapDelete("/devices/{id}/replacement", async (
+            string id, ICommandHandler<CloseCardSwap, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new CloseCardSwap(id), stop)).ToHttp());
 
         api.MapGet("/devices/{id}/measurements", async (
             string id, string metric, int hours,

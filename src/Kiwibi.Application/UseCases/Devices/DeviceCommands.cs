@@ -200,10 +200,11 @@ public sealed class UnlinkDeviceHandler(
 }
 
 [AllowedFor(MemberRole.Administrator)]
-public sealed record RenewDeviceKey(string Id);
+/// <param name="NewCard">Elle est pour une autre carte, qui remplace celle-ci : voir <see cref="CardSwaps"/>.</param>
+public sealed record RenewDeviceKey(string Id, bool NewCard = false);
 
-public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections, SettingTrail trail)
-    : ICommandHandler<RenewDeviceKey, DeviceKeyView>
+public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections, SettingTrail trail,
+    CardSwaps swaps, IAccountNotifier notifier) : ICommandHandler<RenewDeviceKey, DeviceKeyView>
 {
     public async Task<Result<DeviceKeyView>> HandleAsync(RenewDeviceKey command, CancellationToken stop)
     {
@@ -216,6 +217,7 @@ public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess acce
         await db.Devices.Where(d => d.Id == command.Id).ExecuteUpdateAsync(
             s => s.SetProperty(d => d.ProtectedSecret, secret).SetProperty(d => d.Rights, Topics.DeviceRights), stop);
         await trail.NoteAsync(db, device, ChangeAction.Updated, stop, new Dictionary<string, object?> { [nameof(Device.ProtectedSecret)] = secret });
+        if (command.NewCard) await swaps.BeginAsync(command.Id, stop);
         if (linked) await access.ReplaceKeyAsync(command.Id, key, stop);
         else
         {
@@ -224,6 +226,7 @@ public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess acce
             await access.GrantAsync(command.Id, key, stop);
         }
         await transaction.CommitAsync(stop);
+        if (command.NewCard) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new DeviceKeyView(command.Id, key, connections.CodeFor(command.Id, key));
     }
 }

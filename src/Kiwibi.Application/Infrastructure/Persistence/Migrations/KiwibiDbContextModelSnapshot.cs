@@ -902,6 +902,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Swap")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTimeOffset?>("TrashWarnedAt")
                         .HasColumnType("timestamp with time zone");
 

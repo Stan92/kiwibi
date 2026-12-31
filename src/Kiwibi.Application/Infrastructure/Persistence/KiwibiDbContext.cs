@@ -474,6 +474,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             Json(e.Property(d => d.State));
             JsonOf(e.Property(d => d.Elements));
             JsonOf(e.Property(d => d.Hardware!));
+            JsonOf(e.Property(d => d.Swap!));
             JsonOf(e.Property(d => d.Sensors)).HasDefaultValueSql("'[]'::jsonb");
             JsonOf(e.Property(d => d.Abouts));
             e.Property(d => d.AboutAccepted).HasMaxLength(64);

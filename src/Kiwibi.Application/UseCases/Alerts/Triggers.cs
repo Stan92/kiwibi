@@ -10,6 +10,7 @@ public interface ITrigger
 {
     AlertKind Kind { get; }
     string? Signal { get; }
+    string? Element { get; }
     Comparison? Comparison { get; }
     double? Threshold { get; }
     int Minutes { get; }

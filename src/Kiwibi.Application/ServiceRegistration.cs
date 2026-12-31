@@ -110,6 +110,7 @@ public static class ServiceRegistration
         services.AddScoped<ScenarioCheck>();
         services.AddScoped<SunSchedules>();
         services.AddScoped<Scenes.SceneSender>();
+        services.AddScoped<Devices.CardSwaps>();
         services.AddScoped<Modes.ModeChanger>();
         services.AddScoped<Modes.ModeForecast>();
         services.AddScoped<Places.RoomAutomations>();

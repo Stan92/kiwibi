@@ -121,6 +121,8 @@ export interface Device {
   elements: DeviceElement[];
   /** Sa pièce, dans son lieu. Null : pas encore rangé. */
   roomId: string | null;
+  /** Sa carte vient d'être remplacée, et personne n'a encore refermé le résultat. */
+  replacing: boolean;
   /** Celles des objets qui ne sont pas dans la pièce de leur carte. */
   elementRooms: { element: string; roomId: string }[];
   /** Dans la liste des appareils : l'objet que cette ligne montre à la place de sa carte, rangé dans une autre pièce qu'elle. */
@@ -179,7 +181,7 @@ export interface DeviceEvent {
   deviceId: string;
   deviceName: string;
   placeId: string;
-  type: 'online' | 'offline' | 'commandDone' | 'commandFailed' | 'commandExpired' | 'reported' | 'liveWatched';
+  type: 'online' | 'offline' | 'commandDone' | 'commandFailed' | 'commandExpired' | 'reported' | 'liveWatched' | 'cardReplaced';
   /** Pour « reported » : l'événement du catalogue. */
   signal: string | null;
   data: Record<string, string>;
