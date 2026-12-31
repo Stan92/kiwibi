@@ -61,6 +61,8 @@ export interface WallSaid {
 })
 export class WallButton {
   private readonly http = inject(HttpClient);
+  /** L'adresse des boutons : un invité de passage a la sienne. */
+  readonly base = input('/api/wall/buttons');
   readonly one = input.required<WallButtonView>();
   readonly catalog = input.required<CatalogContent | null | undefined>();
   /** Une commande est partie, ou a été refusée : l'écran le dit, et relit son état. */
@@ -95,7 +97,7 @@ export class WallButton {
     const values = summary(order, data);
     const what = text ?? `${one.deviceName} · ${values ? t('{{order}} : {{values}}', { order: order.name, values }) : order.name}`;
     try {
-      await firstValueFrom(this.http.post(`/api/wall/buttons/${one.index}`, { type: order.code, data }));
+      await firstValueFrom(this.http.post(`${this.base()}/${one.index}`, { type: order.code, data }));
       this.said.emit({ text: t('Envoyé : {{what}}', { what }), failed: false });
       return true;
     } catch (error) {

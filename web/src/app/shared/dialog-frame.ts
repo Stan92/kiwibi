@@ -1,5 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, input, output, viewChild } from '@angular/core';
 
 /** Le cadre des fenêtres : titre, contenu, erreur, boutons. */
 @Component({
@@ -14,7 +14,7 @@ import { Component, input, output } from '@angular/core';
       <div class="modal-body">
         <ng-content />
         @if (error(); as message) {
-          <div class="kb-alert mt-3" role="alert">
+          <div #problem class="kb-alert mt-3" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ message }}
           </div>
         }
@@ -50,4 +50,10 @@ export class DialogFrame {
   readonly previous = output<void>();
   readonly save = output<void>();
   readonly cancel = output<void>();
+
+  private readonly problem = viewChild<ElementRef<HTMLElement>>('problem');
+  /** Dans une longue fenêtre, l'erreur est sous ce qui est affiché : elle vient en vue. */
+  private readonly showProblem = afterRenderEffect(() => {
+    if (this.error()) this.problem()?.nativeElement.scrollIntoView({ block: 'nearest' });
+  });
 }

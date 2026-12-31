@@ -34,6 +34,8 @@ import { WallSaid } from './wall-button';
 export class WallScene {
   private readonly http = inject(HttpClient);
   private readonly clock = inject(Clock);
+  /** L'adresse des ambiances : un invité de passage a la sienne. */
+  readonly base = input('/api/wall/widgets');
   /** Null : elle a été supprimée. */
   readonly one = input.required<WallSceneView | null>();
   /** Ce qui vient de se passer : l'écran le dit, et relit son état. */
@@ -52,7 +54,7 @@ export class WallScene {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      const { sent, missed } = await firstValueFrom(this.http.post<{ sent: boolean; missed: string[] }>(`/api/wall/widgets/${index}/scene`, { scene: id, undo }));
+      const { sent, missed } = await firstValueFrom(this.http.post<{ sent: boolean; missed: string[] }>(`${this.base()}/${index}/scene`, { scene: id, undo }));
       const what = undo ? t('« {{name}} » : comme avant', { name }) : name;
       const names = missed.join(', ');
       this.said.emit(missed.length ? { text: t('{{what}}, sauf : {{names}}', { what, names }), failed: true }

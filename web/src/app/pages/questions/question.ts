@@ -91,8 +91,10 @@ export class QuestionPage {
     return text.charAt(0).toUpperCase() + text.slice(1);
   });
 
+  private readonly reload = reloader(this.resource);
+
   constructor() {
-    refreshOnChange(reloader(this.resource), 500);
+    refreshOnChange(this.reload, 500);
   }
 
   protected async answer(yes: boolean): Promise<void> {
@@ -100,6 +102,8 @@ export class QuestionPage {
     this.error.set(null);
     try {
       this.resource.set(await firstValueFrom(this.http.post<Question>(`/api/questions/${this.questionId()}/answer`, { yes })));
+      // La suite a pu finir, et l'annoncer, avant cette réponse : « set » a alors arrêté la lecture qui l'apportait.
+      this.reload();
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {

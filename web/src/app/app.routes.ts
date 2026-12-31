@@ -59,6 +59,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/wall/wall').then((m) => m.WallPage),
   },
   {
+    path: 'pass',
+    title: mark('Accès de passage - Kiwibi'),
+    loadComponent: () => import('./pages/pass/pass').then((m) => m.PassPage),
+  },
+  {
     path: 'unsubscribe',
     title: mark('Ne plus recevoir ces e-mails - Kiwibi'),
     loadComponent: () => import('./pages/unsubscribe/unsubscribe').then((m) => m.Unsubscribe),

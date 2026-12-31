@@ -59,10 +59,11 @@ public sealed class GetGuestPageHandler(KiwibiDbContext db, CurrentAccount curre
         var now = clock.GetUtcNow();
         if (pass.LastSeenAt is not { } seen || now - seen >= WallRules.SeenEvery)
             await db.Passes.Where(p => p.Id == pass.Id).ExecuteUpdateAsync(p => p.SetProperty(x => x.LastSeenAt, now), stop);
+        // Son prénom suffit : l'invité le connaît, et le lien a pu être transmis.
         var host = await db.Users.Where(u => u.Id == pass.GivenBy).Select(u => u.DisplayName).SingleOrDefaultAsync(stop) ?? "";
         var place = await db.Places.Where(p => p.Id == pass.PlaceId).Select(p => p.Name).SingleOrDefaultAsync(stop);
         GuestView View(List<WallButtonView> buttons, List<WallSceneView> scenes, List<PassValueView> values) => new(
-            pass.Name, AssistanceNames.FirstName(host), place, session.Phase, pass.StartsAt, pass.EndsAt, PassScope.Say(pass.HourFrom),
+            pass.Name, host.Trim().Split(' ')[0], place, session.Phase, pass.StartsAt, pass.EndsAt, PassScope.Say(pass.HourFrom),
             PassScope.Say(pass.HourTo), buttons, scenes, values);
         if (session.Phase != PassPhase.Open) return View([], [], []);
 
