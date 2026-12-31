@@ -139,7 +139,12 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             case PlaceAccess:
             case Account when entry.State != EntityState.Modified:
             case AiKey when entry.State == EntityState.Modified:
+            case PlaceMode when entry.State == EntityState.Deleted:
                 return null;
+            // Réglés pour la première fois, les modes ne créent pas le lieu.
+            case PlaceMode:
+                action = ChangeAction.Updated;
+                break;
             case SupportGrant g when entry.State == EntityState.Modified
                 && entry.Property(nameof(SupportGrant.ClosedAt)).OriginalValue is null && g.ClosedAt is not null:
                 action = ChangeAction.Deleted;
@@ -158,6 +163,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
     {
         Account a => new(a.Id, ChangeSubject.Account, a.Id.ToString(), a.Name, []),
         Place p => new(p.AccountId, ChangeSubject.Place, p.Id.ToString(), p.Name, [p.Id]),
+        PlaceMode m => new(m.AccountId, ChangeSubject.Place, m.PlaceId.ToString(), await names.PlaceAsync(m.PlaceId, stop), [m.PlaceId]),
         Room r => new(r.AccountId, ChangeSubject.Room, r.Id.ToString(), r.Name, [r.PlaceId]),
         Device d => new(d.AccountId, ChangeSubject.Device, d.Id, d.Name, [d.PlaceId]),
         Membership m => new(m.AccountId, ChangeSubject.Member, m.UserId.ToString(), await names.UserAsync(m.UserId, stop),

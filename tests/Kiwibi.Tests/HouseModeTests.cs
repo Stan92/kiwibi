@@ -13,6 +13,7 @@ using Kiwibi.Application.Scenes;
 using Kiwibi.Application.Walls;
 using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Alerts;
+using Kiwibi.Core.History;
 using Kiwibi.Core.Modes;
 using Kiwibi.Core.Walls;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +93,25 @@ public class HouseModeTests(CloudFixture cloud)
         Assert.NotNull((await SeeAsync(guest)).Until);
         var change = Assert.Single((await ReadAsync<Page<ModeChangeView>>(owner.GetAsync($"/api/modes/{place}/changes"))).Items);
         Assert.Equal((HouseMode.Present, HouseMode.Away), (change.From, change.To));
+    }
+
+    [Fact]
+    public async Task Les_reglages_du_mode_entrent_dans_l_historique_mais_jamais_le_mode()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await PlaceAsync(user);
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, place, On()));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, place, On("23:00", "07:00") with { ForAssistant = true }));
+        await StatusAsync(HttpStatusCode.NoContent, SettleAsync(user, place, On("23:00", "07:00") with { ForAssistant = true }));
+        await ReadAsync<ModeChanged>(ChangeAsync(user, place, HouseMode.Away));
+
+        var lines = await cloud.QueryAsync(db => db.SettingChanges.IgnoreQueryFilters().Where(c => c.TargetId == place.ToString())
+            .OrderBy(c => c.Id).ToListAsync());
+        Assert.Equal([ChangeAction.Created, ChangeAction.Updated, ChangeAction.Updated], lines.Select(l => l.Action));
+        Assert.All(lines, l => Assert.Equal("Maison", l.TargetName));
+        Assert.Equal([new FieldChange("name", null, "Maison")], lines[0].Fields);
+        Assert.Equal([new FieldChange("mode-enabled", "false", "true")], lines[1].Fields);
+        Assert.Equal([new FieldChange("mode-night", null, "•"), new FieldChange("mode-assistant", "false", "true")], lines[2].Fields);
     }
 
     [Fact]
