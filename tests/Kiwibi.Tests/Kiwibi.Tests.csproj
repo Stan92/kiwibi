@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Kiwibi.Cloud\Kiwibi.Cloud.csproj" />
     <ProjectReference Include="..\..\src\Kiwibi.Core\Kiwibi.Core.csproj" />
     <ProjectReference Include="..\..\src\Kiwibi.Gateway\Kiwibi.Gateway.csproj" />
+    <ProjectReference Include="..\..\src\Kiwibi.Intake\Kiwibi.Intake.csproj" />
     <ProjectReference Include="..\..\src\Kiwibi.Sandbox\Kiwibi.Sandbox.csproj" />
     <ProjectReference Include="..\..\tools\Kiwibi.Demo\Kiwibi.Demo.csproj" />
     <ProjectReference Include="..\..\tools\Kiwibi.Simulator\Kiwibi.Simulator.csproj" />
