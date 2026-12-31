@@ -7,6 +7,8 @@ import {
 } from '../../core/elements';
 import { Dialogs } from '../../shared/dialogs';
 import { ElementNameDialog } from './element-name-dialog';
+import { ElementSwapDialog } from './element-swap';
+import { Toasts } from '../../core/toasts';
 import { OrderControl } from './order-control';
 import { TimedLine } from './timed-line';
 import { Schedule } from '../../core/schedules';
@@ -80,6 +82,7 @@ export class ElementList {
   protected readonly session = inject(Session);
 
   private readonly dialogs = inject(Dialogs);
+  private readonly toasts = inject(Toasts);
   private readonly catalog = inject(Catalog);
 
   protected readonly text = {
@@ -246,6 +249,24 @@ export class ElementList {
       max: order.parameters[0]?.max ?? 40,
       action: (value: string) => this.send()(order, { value, [elementKey]: row.element.id }),
     });
+  }
+
+  /** Une autre du même genre, derrière la même carte, qui peut prendre sa place. */
+  protected others(id: string): boolean {
+    return this.elements().some((element) => element.id !== id);
+  }
+
+  protected async replace(row: { element: DeviceElement; name: string; on: Order | null }): Promise<void> {
+    const order = row.on;
+    const dialog = await this.dialogs.open(ElementSwapDialog, {
+      device: this.deviceId(), element: row.element.id, name: row.name,
+      states: Object.fromEntries(this.elements().map((e) => [e.id, e.reachable === false ? undefined : e.state?.[lightCodes.on]])),
+      light: order && !this.disabled() ? (id: string, value: string) => this.send()(order, { value, [elementKey]: id }) : null,
+    });
+    if (!dialog.done) return;
+    this.toasts.success(dialog.renamed || !row.element.name
+      ? t('« {{name}} » : remplacement fait', { name: row.name })
+      : t('« {{name}} » : remplacement fait. La carte n\'a pas repris le nom, à donner par « Renommer ».', { name: row.name }));
   }
 
   protected async remove(row: { element: DeviceElement; name: string; remove: Order | null }): Promise<void> {

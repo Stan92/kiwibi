@@ -37,6 +37,18 @@ Si la passerelle n'arrive plus à joindre une ampoule (coupée à l'interrupteur
 
 Ces boutons sont réservés aux administrateurs et au super administrateur. Un simple utilisateur voit l'état des ampoules sans pouvoir les commander.
 
+## Remplacer une ampoule
+
+Une ampoule a grillé ? La neuve peut reprendre sa place partout, sans rien refaire.
+
+1. Ajoutez d'abord l'ampoule neuve à la passerelle.
+2. Dans le menu **⋮** de l'ancienne, choisissez **Remplacer…**.
+3. Choisissez celle qui prend sa place. Une ampoule dont rien ne se sert encore est proposée d'abord. **Faire changer 3 secondes, pour vérifier** l'allume ou l'éteint, puis la remet comme avant.
+4. La fenêtre dit **ce qui suivra** : sa pièce, ses ambiances, automatismes, commandes programmées, alertes, favoris, écrans muraux et accès de passage. Si la neuve ne sait pas tout faire (la couleur, par exemple), c'est écrit avant.
+5. Touchez **Remplacer**.
+
+La neuve reprend aussi le nom de l'ancienne, si la passerelle sait renommer. L'ancienne reste dans la liste tant que la passerelle l'annonce : retirez-la ensuite par son menu. Le journal garde ce qui s'est passé avec elle.
+
 ## Favoris et durée limitée
 
 - Dans le menu **⋮** d'une ampoule, **Ajouter aux favoris** la met sur votre accueil, avec son interrupteur.

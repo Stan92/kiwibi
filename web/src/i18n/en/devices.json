@@ -324,5 +324,18 @@
   "Rien n'est enregistré, et rien ne part tant que personne ne regarde.": "Nothing is recorded, and nothing is sent while nobody is watching.",
   "Chaque ouverture est notée : qui, quand, combien de temps.": "Each viewing is noted: who, when, for how long.",
   "Prévenez les personnes qui vivent ou travaillent dans ce lieu.": "Let the people who live or work there know.",
-  "Plus personne ne pourra regarder « {{name}} » en direct. Les photos continuent.": "Nobody will be able to watch “{{name}}” live anymore. Photos continue."
+  "Plus personne ne pourra regarder « {{name}} » en direct. Les photos continuent.": "Nobody will be able to watch “{{name}}” live anymore. Photos continue.",
+  "Qui prend sa place ?": "Which one takes its place?",
+  "Faire changer 3 secondes, pour vérifier": "Switch for 3 seconds, to check",
+  "Ce qui suivra": "What will follow",
+  "Rien ne s'en sert encore": "Nothing uses it yet",
+  "Ce que le remplaçant ne sait pas faire": "What the replacement can't do",
+  "« {{name}} » reste dans la liste tant que la carte l'annonce : vous pourrez le retirer ensuite, par son menu.": "“{{name}}” stays in the list as long as the board reports it: you can remove it afterwards, from its menu.",
+  "Sert déjà à 1 endroit": "Already used in 1 place",
+  "Sert déjà à {{count}} endroits": "Already used in {{count}} places",
+  "Remplacer « {{name}} »": "Replace “{{name}}”",
+  "Remplacer…": "Replace…",
+  "Sa pièce": "Its room",
+  "« {{name}} » : remplacement fait": "“{{name}}”: replaced",
+  "« {{name}} » : remplacement fait. La carte n'a pas repris le nom, à donner par « Renommer ».": "“{{name}}”: replaced. The board did not take the name; set it with “Rename”."
 }

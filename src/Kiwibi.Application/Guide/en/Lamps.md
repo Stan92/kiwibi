@@ -37,6 +37,18 @@ If the gateway can no longer reach a bulb (switched off at the wall, or too far 
 
 These buttons are reserved for administrators and the super administrator. A simple user sees the bulbs' state without being able to control them.
 
+## Replace a bulb
+
+A bulb burned out? The new one can take its place everywhere, with nothing to redo.
+
+1. First add the new bulb to the gateway.
+2. In the old bulb's **⋮** menu, choose **Replace…**.
+3. Choose which one takes its place. A bulb that nothing uses yet is suggested first. **Switch for 3 seconds, to check** turns it on or off, then puts it back as it was.
+4. The window says **what will follow**: its room, scenes, automations, scheduled commands, alerts, favorites, wall screens and guest access. If the new one can't do everything (color, for example), it's written there beforehand.
+5. Tap **Replace**.
+
+The new bulb also takes the old one's name, if the gateway can rename. The old one stays in the list as long as the gateway reports it: remove it afterwards from its menu. The log keeps what happened with it.
+
 ## Favorites and limited time
 
 - In a bulb's **⋮** menu, **Add to favorites** puts it on your Home page, with its switch.

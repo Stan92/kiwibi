@@ -173,6 +173,7 @@
   "Ordre inconnu.": "Unknown order.",
   "Cet appareil ne sait pas exécuter cet ordre.": "This device can't carry out this order.",
   "Cet élément n'existe plus : la carte ne l'annonce pas.": "This element no longer exists: the board doesn't announce it.",
+  "Choisissez un autre élément de la même sorte, derrière la même carte.": "Choose another item of the same kind, behind the same board.",
   "La nouvelle carte n'annonce pas cet état.": "The new board does not report this state.",
   "La nouvelle carte n'annonce pas cet événement.": "The new board does not report this event.",
   "La nouvelle carte n'a pas encore envoyé cette mesure.": "The new board has not sent this reading yet.",

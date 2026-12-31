@@ -14,7 +14,16 @@ import { t } from '../../core/translation';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
 
-type UseKind = 'rule' | 'scenario' | 'schedule' | 'scene' | 'favorite' | 'wall' | 'pass';
+export type UseKind = 'rule' | 'scenario' | 'schedule' | 'scene' | 'favorite' | 'wall' | 'pass';
+
+/** Ce qui ne marchera plus. « name » est null pour un favori. */
+export interface BrokenUse {
+  kind: UseKind;
+  id: string;
+  name: string | null;
+  what: string;
+  why: string;
+}
 
 /** Le remplacement d'une carte, vu par le serveur. */
 export interface CardSwap {
@@ -23,7 +32,7 @@ export interface CardSwap {
   at: string | null;
   /** La nouvelle carte est venue et s'est décrite. */
   ready: boolean;
-  broken: { kind: UseKind; id: string; name: string | null; what: string; why: string }[];
+  broken: BrokenUse[];
   settings: SceneStep[];
 }
 
@@ -32,7 +41,7 @@ const icons: Record<UseKind, string> = {
 };
 
 /** Ce qui se sert de l'appareil, compté : « 2 alertes ». */
-function usesOf(uses: CardSwap['uses']): { icon: string; text: string }[] {
+export function usesOf(uses: CardSwap['uses']): { icon: string; text: string }[] {
   const words = (kind: UseKind, count: number): string => {
     const one = count === 1;
     switch (kind) {
