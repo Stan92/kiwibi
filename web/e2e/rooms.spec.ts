@@ -8,7 +8,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${process.env['SHOTS']}/${name}-${test.info().project.name}.png`, fullPage: true });
 };
 
-const pieceOf = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Pièce de ${name} :`) });
+const pieceOf = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Pièce de ${name}\\s:`) });
 /** Touche la pièce d'un appareil, puis une autre dans la fenêtre. */
 const put = async (page: Page, piece: Locator, room: string) => {
   await piece.click();
@@ -94,7 +94,7 @@ test('ranger ses appareils par pièce, une ampoule ailleurs que sa passerelle', 
     expect(Math.abs(await left(line('Salon').locator('.kb-kind')) - await left(line('Passerelle').locator('strong')))).toBeLessThanOrEqual(1);
 
     // Le chevron cache les ampoules, dit ce qui reste à ranger, et s'en souvient.
-    const fold = page.getByRole('button', { name: /^Passerelle : 2 objets/ });
+    const fold = page.getByRole('button', { name: /^Passerelle\s: 2 objets/ });
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await fold.click();
     await expect(lamp).toHaveCount(0);

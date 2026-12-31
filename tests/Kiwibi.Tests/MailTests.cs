@@ -130,6 +130,8 @@ public class SmtpTests
             return answers.Length > 0 && answers[Math.Min(Messages.Count, answers.Length) - 1] is { } error
                 ? Task.FromException(error) : Task.CompletedTask;
         }
+
+        public Task<bool> AnswersAsync(CancellationToken stop) => Task.FromResult(true);
     }
 
     private static SmtpMailer Mailer(Server server, SmtpSettings? settings = null) =>

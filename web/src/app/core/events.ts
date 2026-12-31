@@ -122,6 +122,8 @@ export function describe(
       return { text: name, color, detail: event.data['error'] ?? '', icon: 'bi-x-circle', alert: true, status: t(statusNames.failed) };
     case 'commandExpired':
       return { text: name, color, detail: '', icon: 'bi-hourglass-bottom', alert: true, status: t(statusNames.expired) };
+    case 'cardReplaced':
+      return { text: t('Carte remplacée'), detail: '', icon: 'bi-arrow-repeat', alert: false, status: '' };
     case 'liveWatched':
       return { text: t('Direct regardé'), detail: watchedBy(event.data), icon: 'bi-camera-video', alert: false, status: '' };
     case 'reported': {

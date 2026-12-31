@@ -31,6 +31,10 @@ export const routes: Routes = [
       { path: 'journal', title: mark('Journal'), loadComponent: () => import('./pages/journal').then((m) => m.JournalPage) },
       { path: 'account', title: mark('Mon compte'), loadComponent: () => import('./pages/account').then((m) => m.Account) },
       {
+        path: 'service', title: mark('État du service'), canActivate: [superAdministrator],
+        loadComponent: () => import('./pages/service').then((m) => m.Service),
+      },
+      {
         path: 'settings', title: mark('@settings'), canActivate: [superAdministrator],
         loadComponent: () => import('./pages/settings').then((m) => m.Settings),
       },

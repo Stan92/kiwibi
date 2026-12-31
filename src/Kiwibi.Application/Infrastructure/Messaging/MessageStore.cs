@@ -286,6 +286,9 @@ public sealed class MessageStore(
             if (status.Online)
             {
                 device.OffExpected = false;
+                // Écrit avec la nouvelle clé : c'est bien la nouvelle carte.
+                if (device.Swap is { } swap && (!swap.Answered || swap.Describes != status.Described))
+                    device.Swap = swap with { Answered = true, Describes = status.Described };
                 device.Version = status.Version;
                 device.Sdk = status.Sdk;
                 if (device.Hardware != status.Hardware) device.Hardware = status.Hardware;
@@ -326,7 +329,17 @@ public sealed class MessageStore(
         {
             var parsed = DeviceContract.Read(message.Payload);
             if (parsed.Value is null) logger.LogWarning("Contrat de {Device} refusé : {Reason}", device.Id, parsed.Error);
-            else Describe(device, parsed.Value, message);
+            else
+            {
+                if (device.Swap is { Described: false } swap)
+                {
+                    device.Swap = swap with { Described = true };
+                    // Une mesure que seule l'ancienne carte connaissait n'a plus de nom : ses valeurs passées restent.
+                    var own = catalog.For(parsed.Value);
+                    device.Latest.RemoveAll(l => l.At < swap.At && own.Find(l.Metric, SignalKind.Measure) is null);
+                }
+                Describe(device, parsed.Value, message);
+            }
         }
 
         /// <summary>Seulement un vrai changement : la carte republie sa liste à chaque connexion.</summary>

@@ -25,6 +25,7 @@ export class AdminSearch implements SearchSource {
       { link: '/help', name: t("Demandes d'aide"), icon: 'bi-chat-dots', words: t('Support') },
       { link: '/questions', name: t('Questions sans réponse'), icon: 'bi-patch-question', words: t('Kiwa') },
       { link: '/operators', name: t('Collaborateurs'), icon: 'bi-person-badge', shown: boss },
+      { link: '/service', name: t('État du service'), icon: 'bi-hdd-rack', words: t('Sauvegardes, disque, e-mails, certificats'), shown: boss },
       { link: '/settings', name: t('@settings'), icon: 'bi-sliders', words: t('Seuils, intelligence artificielle'), shown: boss },
       { link: '/journal', name: t('Journal'), icon: 'bi-journal-text' },
       { link: '/account', name: t('Mon compte'), icon: 'bi-person-gear', words: t('Mot de passe, double authentification') },

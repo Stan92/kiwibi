@@ -6,6 +6,7 @@ import { Device, DeviceKey } from '../../core/models';
 import { Park } from '../../core/park';
 import { Dialogs } from '../../shared/dialogs';
 import { PasswordDialog } from '../../shared/password-dialog';
+import { CardSwapDialog } from './card-swap';
 import { DeviceDialog, KeyDialog } from './device-dialogs';
 import { t } from '../../core/translation';
 
@@ -37,6 +38,15 @@ export class DeviceActions {
     if (!key) return false;
     this.park.reload();
     await this.showKey(key, t('« {{name}} »', { name: device.name }));
+    return true;
+  }
+
+  /** Une autre carte à la place de celle-ci : l'appareil et tout ce qui s'en sert restent. */
+  async replaceCard(device: Device): Promise<boolean> {
+    const dialog = await this.dialogs.open(CardSwapDialog, { device });
+    if (!dialog.key) return false;
+    this.park.reload();
+    await this.showKey(dialog.key, t('« {{name}} »', { name: device.name }));
     return true;
   }
 

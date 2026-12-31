@@ -422,6 +422,7 @@ public sealed partial class ReadingTools(
                 $"En ligne ; avant de revenir, la carte n'arrivait pas à se connecter : {Kiwibi.Core.Diagnosis.Offline.Name(cause)}, {e.Data.GetValueOrDefault("count") ?? "1"} fois",
             EventType.Online => "En ligne",
             EventType.Offline => "Hors ligne",
+            EventType.CardReplaced => "Carte remplacée par une autre",
             EventType.CommandDone => $"Commande faite : {order}",
             EventType.CommandFailed => $"Commande échouée : {order}",
             EventType.CommandExpired => $"Commande sans réponse : {order}",

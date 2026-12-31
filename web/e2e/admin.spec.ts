@@ -763,3 +763,45 @@ test("un collaborateur invite un client, qui crée son compte avec le lien même
   await expect(page.getByRole('region', { name: 'Le compte' })).toBeVisible();
   await client.close();
 });
+
+test("« État du service » dit si le serveur va bien, et le menu ne le montre qu'aux super administrateurs", async ({ page }, info) => {
+  const email = await enter(page, 'Dominique Service');
+  await expect(page.getByRole('link', { name: 'État du service' })).toHaveCount(0);
+  promote(email);
+  await page.reload();
+  await goTo(page, 'État du service');
+  await expect(page.getByRole('heading', { name: 'État du service' })).toBeVisible();
+  const services = page.getByRole('region', { name: 'Ce qui fait marcher Kiwibi' });
+  // La première vérification attend les services qui n'existent pas ici.
+  await expect(services.getByText('Base de données')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Disque' }).getByText(/% libres/)).toBeVisible();
+  // Aucun serveur d'envoi pendant les parcours : la page le dit, sans proposer d'essai.
+  await expect(page.getByRole('region', { name: 'E-mails' }).getByText('Pas réglés')).toBeVisible();
+  await expect(page.getByRole('button', { name: "M'envoyer un e-mail d'essai" })).toBeHidden();
+  if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/service-vrai-${info.project.name}.png`, fullPage: true });
+
+  // Une panne, donnée par un faux serveur : la page dit quoi faire, et l'e-mail d'essai part.
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  await page.route('**/api/service', (route) => route.fulfill({ json: {
+    at: new Date().toISOString(), level: 'problem',
+    backups: { level: 'problem', doneAt: day(2), failedAt: day(0.6), bytes: 412e6, totalBytes: 6.1e9,
+      days: Array.from({ length: 14 }, (_, i) => ({ day: day(13 - i).slice(0, 10), done: i < 12, failed: i === 12 })) },
+    disk: { level: 'warning', free: 22e9, total: 240e9, fullInDays: 12, databaseBytes: 18e9, memoryUsed: 11e9, memoryTotal: 30e9, upSince: day(34) },
+    mails: { level: 'good', connects: true, sentAt: day(0.02), failedAt: null, today: { sent: 38, refused: 0, failed: 0 }, week: { sent: 214, refused: 1, failed: 0 } },
+    certificates: { level: 'good', items: [{ host: 'app.example.com', endsAt: day(-63.5) }, { host: 'cards', endsAt: day(-3300) }] },
+    services: { level: 'warning', items: [{ name: 'database', answers: true, essential: true }, { name: 'mosquitto', answers: true, essential: true }, { name: 'video', answers: false, essential: false }] },
+    incidents: [{ subject: 'backups', since: day(0.9), told: true, endedAt: null }, { subject: 'mails', since: day(6), told: true, endedAt: day(5.98) }],
+  } }));
+  await page.route('**/api/service/mail', (route) => route.fulfill({ status: 204 }));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Une action est nécessaire' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sauvegardes' }).getByText('./backup.sh')).toBeVisible();
+  // Rien ne déborde de sa carte.
+  expect(await page.locator('.kb-service > .card').evaluateAll((cards) => cards.filter((c) => c.scrollWidth > c.clientWidth).length)).toBe(0);
+  await expect(page.getByText(/plein dans 12\sjours environ/)).toBeVisible();
+  if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/service-panne-${info.project.name}.png`, fullPage: true });
+  await page.getByRole('button', { name: "M'envoyer un e-mail d'essai" }).click();
+  await expect(page.getByText("E-mail d'essai envoyé : regardez votre boîte de réception.")).toBeVisible();
+  await goTo(page, 'Tableau de bord');
+  await expect(page.getByText('Le serveur de Kiwibi demande votre attention.')).toBeVisible();
+});

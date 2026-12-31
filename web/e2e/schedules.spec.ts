@@ -105,7 +105,7 @@ test('programmer une commande au coucher du soleil', async ({ page }, info) => {
     await dialog.getByRole('button', { name: 'Au coucher du soleil' }).click();
     await expect(dialog.getByRole('group', { name: 'Heure' })).toBeHidden();
     await dialog.getByLabel('Décalage').selectOption('15 minutes avant');
-    const note = dialog.getByText(/Prochaines fois :/);
+    const note = dialog.getByText(/Prochaines fois\s:/);
     // Trois jours de suite, chacun avec son heure.
     await expect(note).toHaveText(/(\p{L}+ \d\d:\d\d, ){2}\p{L}+ \d\d:\d\d\./u);
     if (process.env['SHOTS']) await page.waitForTimeout(500);

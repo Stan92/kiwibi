@@ -30,7 +30,7 @@ test('créer une règle, voir son alerte arriver, puis la suspendre', async ({ p
     await expect(dialog.getByRole('alert')).toContainText('seuil');
     await expect(dialog.getByLabel('Seuil (°C)')).toBeVisible();
     // De quoi ne pas deviner le seuil : le lieu n'a qu'une sonde, ce sont ses valeurs.
-    await expect(dialog.getByText(/Ces 7 derniers jours : .*°C/)).toBeVisible();
+    await expect(dialog.getByText(/Ces 7 derniers jours\s: .*°C/)).toBeVisible();
     await dialog.getByLabel('Seuil (°C)').fill('5');
     if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/creer-alerte-${test.info().project.name}.png` });
     await dialog.getByRole('button', { name: 'Ajouter' }).click();

@@ -28,7 +28,7 @@ test('allumer une lampe pour une durée, prolonger, puis arrêter', async ({ pag
     await expect(dialog).toBeHidden();
 
     const line = page.getByRole('status').filter({ hasText: 'jusqu' });
-    await expect(line).toContainText(/ : Allumer jusqu'à (\p{L}+ )?\d\d:\d\d, puis Éteindre/u);
+    await expect(line).toContainText(/\s: Allumer jusqu'à (\p{L}+ )?\d\d:\d\d, puis Éteindre/u);
     await expect(on).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await shot(page, 'duree');
     const before = await line.textContent();
@@ -79,7 +79,7 @@ test("une ampoule pour une durée, et son menu ouvert sous ses trois points", as
     await dialog.getByRole('spinbutton').fill('20');
     await dialog.getByRole('button', { name: 'Envoyer' }).click();
     await expect(dialog).toBeHidden();
-    await expect(salon.getByRole('status').filter({ hasText: 'jusqu' })).toContainText(/Salon : 20 % jusqu'à (\p{L}+ )?\d\d:\d\d, puis 80 %/u);
+    await expect(salon.getByRole('status').filter({ hasText: 'jusqu' })).toContainText(/Salon\s: 20 % jusqu'à (\p{L}+ )?\d\d:\d\d, puis 80 %/u);
     await expect(salon).toContainText('Allumée · 20 %', { timeout: 15_000 });
     await shot(page, 'ampoule-duree');
     await salon.getByRole('button', { name: 'Arrêter maintenant' }).click();

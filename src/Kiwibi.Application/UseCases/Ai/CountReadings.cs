@@ -168,6 +168,7 @@ public sealed partial class ReadingTools
         {
             EventType.Online => "En ligne",
             EventType.Offline => "Hors ligne",
+            EventType.CardReplaced => "Carte remplacée",
             EventType.CommandDone => "Commande faite",
             EventType.CommandFailed => "Commande échouée",
             EventType.CommandExpired => "Commande sans réponse",

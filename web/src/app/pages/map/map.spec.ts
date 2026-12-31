@@ -11,7 +11,7 @@ import { PositionPicker } from '../../shared/position-picker';
 import { MapPage } from './map';
 
 const device = (id: string, online: boolean, position: Position | null, placeId = 'p1'): Device => ({
-  id, name: id, category: null, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, linked: true, placeId, position, online, lastSeenAt: null, version: null, sdk: null, capabilities: [], state: {}, latest: [], contractAt: null, forAssistant: true, aboutAccepted: null, closed: [], elements: [], abouts: {}, roomId: null, elementRooms: [], row: null,
+  id, name: id, category: null, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, linked: true, placeId, position, online, lastSeenAt: null, version: null, sdk: null, capabilities: [], state: {}, latest: [], contractAt: null, forAssistant: true, aboutAccepted: null, closed: [], elements: [], abouts: {}, roomId: null, elementRooms: [], replacing: false, row: null,
 });
 const paris = { latitude: 48.8583, longitude: 2.2945 };
 

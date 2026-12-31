@@ -72,6 +72,11 @@
                     <i class="bi bi-pencil me-2" aria-hidden="true"></i>{{ 'Renommer' | translate }}
                   </button></li>
                 }
+                @if (session.member() && others(id)) {
+                  <li><button type="button" class="dropdown-item" (click)="replace(row)">
+                    <i class="bi bi-arrow-repeat me-2" aria-hidden="true"></i>{{ 'Remplacer…' | translate }}
+                  </button></li>
+                }
                 @if (row.remove; as order) {
                   <li><button type="button" class="dropdown-item text-danger" [disabled]="disabled()" (click)="remove(row)">
                     <i class="bi bi-trash me-2" aria-hidden="true"></i>{{ order.name }}

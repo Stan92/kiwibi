@@ -97,6 +97,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<FleetLimits> FleetLimits => Set<FleetLimits>();
     public DbSet<WelcomeSettings> WelcomeSettings => Set<WelcomeSettings>();
     public DbSet<SandboxLimits> SandboxLimits => Set<SandboxLimits>();
+    public DbSet<MailDay> MailDays => Set<MailDay>();
+    public DbSet<BackupDay> BackupDays => Set<BackupDay>();
     public DbSet<PlatformAiKey> PlatformAiKeys => Set<PlatformAiKey>();
     public DbSet<SandboxUsage> SandboxUsage => Set<SandboxUsage>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
@@ -140,6 +142,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(w => w.Id).ValueGeneratedNever();
             e.HasData(new WelcomeSettings());
         });
+        builder.Entity<MailDay>(ServiceDays.Map);
+        builder.Entity<BackupDay>(ServiceDays.Map);
         builder.Entity<SandboxLimits>(e =>
         {
             e.Property(s => s.Id).ValueGeneratedNever();
@@ -474,6 +478,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             Json(e.Property(d => d.State));
             JsonOf(e.Property(d => d.Elements));
             JsonOf(e.Property(d => d.Hardware!));
+            JsonOf(e.Property(d => d.Swap!));
             JsonOf(e.Property(d => d.Sensors)).HasDefaultValueSql("'[]'::jsonb");
             JsonOf(e.Property(d => d.Abouts));
             e.Property(d => d.AboutAccepted).HasMaxLength(64);

@@ -49,7 +49,7 @@ test('réorganiser ses favoris, et ouvrir un message dans une fenêtre', async (
 
     await page.goto('/dashboard');
     const card = page.locator('kiwibi-favorites');
-    const names = () => card.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')));
+    const names = () => card.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')?.replaceAll('\u00a0', ' ')));
     await expect.poll(names).toEqual(['Lampe : Marche ou arrêt', 'Lampe : Message', 'Lampe : Redémarrer']);
     await shot(page, 'favoris-normal');
 
@@ -63,16 +63,16 @@ test('réorganiser ses favoris, et ouvrir un message dans une fenêtre', async (
     // Annuler remet l'ordre d'avant.
     await card.getByRole('button', { name: 'Réorganiser' }).click();
     await expect(card.getByRole('button', { name: 'Allumer', exact: true })).toBeHidden();   // cartes réduites : rien ne s'envoie
-    await card.getByRole('button', { name: /^Déplacer « Lampe : Redémarrer »/ }).press('ArrowLeft');
+    await card.getByRole('button', { name: /^Déplacer «\sLampe\s: Redémarrer\s»/ }).press('ArrowLeft');
     await expect.poll(names).toEqual(['Lampe : Marche ou arrêt', 'Lampe : Redémarrer', 'Lampe : Message']);
-    await expect(card.getByRole('button', { name: /^Déplacer « Lampe : Redémarrer », place 2 sur 3/ })).toBeFocused();
+    await expect(card.getByRole('button', { name: /^Déplacer «\sLampe\s: Redémarrer\s», place 2 sur 3/ })).toBeFocused();
     await shot(page, 'favoris-reorganiser');
     await card.getByRole('button', { name: 'Annuler' }).click();
     await expect.poll(names).toEqual(['Lampe : Marche ou arrêt', 'Lampe : Message', 'Lampe : Redémarrer']);
 
     // À la souris, par la poignée ; « Terminé » garde l'ordre, que le serveur rend ensuite.
     await card.getByRole('button', { name: 'Réorganiser' }).click();
-    const grip = card.getByRole('button', { name: /^Déplacer « Lampe : Redémarrer »/ });
+    const grip = card.getByRole('button', { name: /^Déplacer «\sLampe\s: Redémarrer\s»/ });
     const target = card.getByRole('listitem', { name: 'Lampe : Marche ou arrêt' });
     const from = (await grip.boundingBox())!, to = (await target.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);

@@ -61,6 +61,11 @@ const keyCauses: OfflineDiagnosis['cause'][] = ['notLinked', 'keyRefused', 'neve
                 }
               </button>
             }
+            @if (canReplace()) {
+              <button type="button" class="btn btn-plain" (click)="replace.emit()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>{{ 'Remplacer la carte' | translate }}
+              </button>
+            }
             @if (session.member()) {
               <button type="button" class="btn btn-plain" (click)="writeToSupport()">
                 <i class="bi bi-life-preserver me-1" aria-hidden="true"></i>{{ 'Écrire au support' | translate }}
@@ -84,6 +89,8 @@ export class OfflineHelp {
   readonly device = input.required<Device>();
   /** Demande une nouvelle clé : la page ouvre la fenêtre « Relier une carte ». */
   readonly link = output<void>();
+  /** La carte ne remarche plus : une autre prend sa place. */
+  readonly replace = output<void>();
 
   protected readonly session = inject(Session);
   private readonly dialogs = inject(Dialogs);
@@ -101,6 +108,9 @@ export class OfflineHelp {
   /** La liaison reste aux membres du compte qui la gèrent, jamais à une assistance. */
   protected readonly canLink = computed(() =>
     !!this.found() && keyCauses.includes(this.found()!.cause) && this.session.canManage() && this.session.member());
+  /** Une carte jamais venue n'a rien à remplacer : il lui faut son code. */
+  protected readonly canReplace = computed(() =>
+    this.device().linked && !!this.device().lastSeenAt && this.session.canManage() && this.session.member());
   protected readonly facts = computed(() => {
     const f = this.found();
     if (!f) return [];

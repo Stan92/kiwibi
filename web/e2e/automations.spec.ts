@@ -95,7 +95,7 @@ test('composer un scénario, le voir partir, le modifier, le suspendre puis le s
     await save.click();
 
     const row = page.getByRole('listitem', { name: 'Aérer la cave' });
-    await expect(row.getByText(/^Parti le .* : fait$/)).toBeVisible({ timeout: 30_000 });
+    await expect(row.getByText(/^Parti le .*\s: fait$/)).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('quand « Capteur »');
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await shot(page, `automatismes-${info.project.name}`);
@@ -188,7 +188,7 @@ test("allumer l'ampoule d'une passerelle par un scénario, et l'éteindre à une
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await flow.getByRole('button', { name: 'Enregistrer' }).click();
     const row = page.getByRole('listitem', { name: 'Nuit' });
-    await expect(row.getByText(/^Parti le .* : fait$/)).toBeVisible({ timeout: 40_000 });
+    await expect(row.getByText(/^Parti le .*\s: fait$/)).toBeVisible({ timeout: 40_000 });
 
     // Rouvert, le panneau retrouve l'ampoule et son geste.
     await row.getByRole('link', { name: 'Nuit' }).click();
@@ -285,7 +285,7 @@ test("une porte ouverte allume toutes les ampoules, et sa fermeture les éteint"
 
     // La porte simulée est déjà ouverte : il part, et dit quelle ampoule n'a pas répondu.
     const row = page.getByRole('listitem', { name: 'Entrée' });
-    await expect(row.getByText(/non abouti \(Ampoule cd12 \(Home\) : ampoule injoignable\)/)).toBeVisible({ timeout: 40_000 });
+    await expect(row.getByText(/non abouti \(Ampoule cd12 \(Home\)\s: ampoule injoignable\)/)).toBeVisible({ timeout: 40_000 });
     await row.getByRole('link', { name: 'Entrée' }).click();
     await flow.getByRole('button', { name: /^Alors/ }).first().click();
     await expect(then.getByLabel('Appareil', { exact: true }).locator('option:checked')).toHaveText('Toutes les ampoules');
@@ -342,7 +342,7 @@ test("prévenir quelqu'un, seulement quand il fait nuit, puis à toute heure", a
     await addStep(page, 'Seulement si…');
     const only = page.getByRole('region', { name: 'Seulement si' });
     await only.getByRole('button', { name: 'Quand il fait nuit' }).click();
-    await expect(only.getByText(/La prochaine nuit : de \d\d:\d\d à \d\d:\d\d\./)).toBeVisible();
+    await expect(only.getByText(/La prochaine nuit\s: de \d\d:\d\d à \d\d:\d\d\./)).toBeVisible();
     await shot(page, `scenario-nuit-${info.project.name}`);
     await ok.click();
     await expect(only).toBeHidden();
@@ -366,7 +366,7 @@ test("prévenir quelqu'un, seulement quand il fait nuit, puis à toute heure", a
     await expect(tell.getByRole('button', { name: 'Moi' })).toHaveAttribute('aria-pressed', 'true');
     await ok.click();
     await flow.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(row.getByText(/^Parti le .* : message préparé pour moi$/)).toBeVisible({ timeout: 30_000 });
+    await expect(row.getByText(/^Parti le .*\s: message préparé pour moi$/)).toBeVisible({ timeout: 30_000 });
 
     // Un lieu sans position : Kiwibi demande où il est.
     await page.goto('/automations/new');
@@ -375,7 +375,7 @@ test("prévenir quelqu'un, seulement quand il fait nuit, puis à toute heure", a
     await flow.getByRole('button', { name: /^Alors/ }).click();
     await addStep(page, 'Seulement si…');
     await only.getByRole('button', { name: 'Quand il fait nuit' }).click();
-    await expect(only.getByText(/ne connaît pas la position du lieu « Grenier »/)).toBeVisible();
+    await expect(only.getByText(/ne connaît pas la position du lieu «\sGrenier\s»/)).toBeVisible();
     await only.getByRole('button', { name: 'Choisir la position' }).click();
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Modifier un lieu' })).toBeVisible();
     await shot(page, `scenario-sans-position-${info.project.name}`);

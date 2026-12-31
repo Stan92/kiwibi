@@ -137,6 +137,8 @@ Tous les jours à 3 h, dans `crontab -e -u kiwibi` :
 0 3 * * * /opt/kiwibi/backup.sh >/dev/null
 ```
 
+Chaque essai, réussi ou non, est noté dans la base (une date et des tailles) : l'administration le montre dans « État du service » et écrit aux super administrateurs si la dernière sauvegarde réussie date de plus de 26 heures.
+
 `backup.sh` garde la base (`kiwibi.dump`) et, dans `files.tar.gz`, les clés de chiffrement de Kiwibi (volume `keys` : photos, accès des cartes, clés d'IA des comptes), celles de l'administration si elle est installée (volume `admin-keys` : sa clé d'IA), les accès des cartes à Mosquitto (volume `mosquitto`) et le certificat des cartes. Elles sont gardées `KIWIBI_BACKUP_DAYS` jours (dans `.env`, ou dans l'environnement ; 14 sinon).
 
 Ne sont pas sauvegardés : les clés du bac à sable (seulement des liens et des cookies de 24 heures), la base des adresses IP et le modèle d'analyse des photos (retéléchargés seuls), les journaux et mesures de la surveillance, les certificats du proxy en conteneur (redemandés seuls).

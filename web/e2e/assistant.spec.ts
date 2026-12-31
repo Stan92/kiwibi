@@ -231,7 +231,7 @@ test('changer une règle, puis la supprimer, en le demandant', async ({ page }, 
   };
   await ask('Passe la règle de la cave à 12 °C');
   const card = panel.getByRole('group', { name: 'Modification proposée : Cave chaude' });
-  await expect(card).toContainText(/Avant : Température au-dessus de 15 °C.*Après : Température au-dessus de 12 °C/, { timeout: 15_000 });
+  await expect(card).toContainText(/Avant\s: Température au-dessus de 15 °C.*Après\s: Température au-dessus de 12 °C/, { timeout: 15_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   if (process.env['SHOTS']) await card.screenshot({ path: `${process.env['SHOTS']}/regle-modifiee-${info.project.name}.png` });
   await card.getByRole('button', { name: 'Modifier la règle' }).click();
@@ -313,7 +313,7 @@ test("un fichier Excel préparé par l'assistant se télécharge sous sa répons
   await panel.getByLabel('Votre question').fill('Fais-moi un Excel de mes appareils');
   await panel.getByLabel('Votre question').press('Enter');
 
-  const card = panel.getByRole('group', { name: /^Fichier Excel : Kiwibi - Appareils - \d{4}-\d{2}-\d{2}\.xlsx$/ });
+  const card = panel.getByRole('group', { name: /^Fichier Excel\s: Kiwibi - Appareils - \d{4}-\d{2}-\d{2}\.xlsx$/ });
   await expect(card.getByText('1 ligne')).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByText('Le fichier est prêt, sous ma réponse.')).toBeVisible();
   if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/fichier-excel-${info.project.name}.png` });

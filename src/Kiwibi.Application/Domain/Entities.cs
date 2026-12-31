@@ -212,7 +212,23 @@ public sealed class Device : IAccountOwned, ITrashable
     /// <summary>La version de ses droits chez Mosquitto : voir <see cref="Topics.DeviceRights"/>.</summary>
     public int Rights { get; set; } = Topics.DeviceRights;
 
+    /// <summary>Un remplacement de carte pas encore refermé. Null : aucun.</summary>
+    public CardSwap? Swap { get; set; }
+
     public List<LatestValue> Latest { get; set; } = [];
+}
+
+/// <summary>Une carte en panne, remplacée par une autre : ce qu'il faut garder de l'ancienne jusqu'à la fin.</summary>
+/// <param name="Settings">Ses derniers réglages.</param>
+/// <param name="Contract">Son contrat, tel quel : les noms de ce que la nouvelle ne sait plus faire.</param>
+/// <param name="Answered">La nouvelle carte s'est connectée.</param>
+/// <param name="Describes">Elle se décrit elle-même : son contrat arrive à part.</param>
+/// <param name="Described">Il est arrivé.</param>
+public sealed record CardSwap(
+    DateTimeOffset At, ScenarioStep[] Settings, string? Contract, bool Answered = false, bool Describes = false, bool Described = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Ready => Answered && (!Describes || Described);
 }
 
 /// <summary>
@@ -761,6 +777,8 @@ public enum EventType
     Reported,
     /// <summary>Quelqu'un a regardé le direct de la caméra : qui, et combien de temps.</summary>
     LiveWatched,
+    /// <summary>Une autre carte a pris la place de la précédente : de quoi expliquer une marche dans une courbe.</summary>
+    CardReplaced,
 }
 
 /// <summary>

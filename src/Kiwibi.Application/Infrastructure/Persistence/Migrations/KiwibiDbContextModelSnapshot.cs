@@ -703,6 +703,28 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("Avatars");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.BackupDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("TotalBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("BackupDays", (string)null);
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.BulletinPreference", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -900,6 +922,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("State")
                         .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Swap")
                         .HasColumnType("jsonb");
 
                     b.Property<DateTimeOffset?>("TrashWarnedAt")
@@ -1304,6 +1329,34 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasIndex("AccountId");
 
                     b.ToTable("LatestValues");
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.MailDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FailingSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Refused")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Sent")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("MailDays", (string)null);
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.Measurement", b =>

@@ -5,6 +5,7 @@ using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Moments;
 using Kiwibi.Application.Places;
+using Kiwibi.Application.Scenes;
 using Kiwibi.Application.Schedules;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Sky;
@@ -17,6 +18,7 @@ public sealed record RoomRequest(Guid PlaceId, string? Name, string? Icon = null
 public sealed record LightsOutRequest(Guid PlaceId, Guid? RoomId = null);
 /// <param name="Element">Un objet derrière la carte ; null : l'appareil lui-même.</param>
 public sealed record InRoomRequest(Guid? RoomId, string? Element = null);
+public sealed record ElementSwapRequest(string? New);
 public sealed record AiViewRequest(DateTimeOffset? ContractAt, bool About, string[]? Closed, Dictionary<string, string?>? Texts = null);
 /// <param name="RoomId">À la création seulement : ensuite, « /room » le range.</param>
 public sealed record DeviceRequest(string? Name, Guid PlaceId, Position? Position, string? Category = null, bool? ForAssistant = null, Guid? RoomId = null);
@@ -103,6 +105,25 @@ public static class ParkEndpoints
         api.MapPost("/devices/{id}/key", async (
             string id, ICommandHandler<RenewDeviceKey, DeviceKeyView> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new RenewDeviceKey(id), stop)).ToHttp());
+        api.MapGet("/devices/{id}/replacement", async (
+            string id, IQueryHandler<GetCardSwap, CardSwapView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetCardSwap(id), stop) is { } swap ? Results.Ok(swap) : Results.NotFound()).ForAssistance(AssistanceUse.Read);
+        api.MapPost("/devices/{id}/replacement", async (
+            string id, ICommandHandler<RenewDeviceKey, DeviceKeyView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RenewDeviceKey(id, NewCard: true), stop)).ToHttp());
+        api.MapPost("/devices/{id}/replacement/settings", async (
+            string id, ICommandHandler<RestoreSettings, List<SceneLine>> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RestoreSettings(id), stop)).ToHttp());
+        api.MapDelete("/devices/{id}/replacement", async (
+            string id, ICommandHandler<CloseCardSwap, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new CloseCardSwap(id), stop)).ToHttp());
+
+        api.MapGet("/devices/{id}/elements/{element}/replacement", async (
+            string id, string element, IQueryHandler<GetElementSwap, ElementSwapView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetElementSwap(id, element), stop) is { } swap ? Results.Ok(swap) : Results.NotFound());
+        api.MapPost("/devices/{id}/elements/{element}/replacement", async (
+            string id, string element, ElementSwapRequest r, ICommandHandler<SwapElement, ElementSwapped> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new SwapElement(id, element, r.New), stop)).ToHttp());
 
         api.MapGet("/devices/{id}/measurements", async (
             string id, string metric, int hours,

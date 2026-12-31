@@ -11,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ActionView, Figures, Options, ReminderRow } from '../core/models';
 import { liveRequest } from '../core/live';
 import { OperatorSession } from '../core/session';
+import { ServiceState } from './service';
 import { ActionList } from './action-list';
 
 /** L'accueil : les chiffres des comptes clients, la surveillance et les dernières actions, les chiffres suivant en direct ce qu'annonce Kiwibi. */
@@ -27,6 +28,13 @@ import { ActionList } from './action-list';
             <a class="btn btn-plain" routerLink="/account">{{ 'La réactiver' | translate }}</a>
           </div>
         }
+      }
+      @if (service.hasValue() && service.value().level === 'problem') {
+        <div class="kb-alert" role="status">
+          <i class="bi bi-hdd-rack" aria-hidden="true"></i>
+          <span class="flex-grow-1">{{ 'Le serveur de Kiwibi demande votre attention.' | translate }}</span>
+          <a class="btn btn-plain" routerLink="/service">{{ 'État du service' | translate }}</a>
+        </div>
       }
       @if (figures()) {
         <div class="kb-stats">
@@ -88,6 +96,7 @@ import { ActionList } from './action-list';
 })
 export class Dashboard {
   protected readonly session = inject(OperatorSession);
+  protected readonly service = httpResource<ServiceState>(() => (this.session.isSuper() ? '/api/service' : undefined));
   protected readonly options = httpResource<Options>(() => '/api/options');
   protected readonly journal = httpResource<Page<ActionView>>(() => '/api/journal');
   protected readonly figures = latest(httpResource<Figures>(liveRequest(() => '/api/figures')));

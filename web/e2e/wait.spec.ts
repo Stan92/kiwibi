@@ -34,7 +34,7 @@ test('lumière au passage : attendre, arrêter, essayer, puis savoir pourquoi ri
     // Sans position, Kiwibi ne sait pas quand il fait nuit : pas proposé d'office.
     await expect(page.getByRole('switch', { name: 'Seulement quand il fait nuit' })).not.toBeChecked();
     await dialog.getByRole('button', { name: 'Suivant' }).click();
-    await expect(page.getByText(/alors Lampe.*; puis, 5 minutes plus tard : Lampe/)).toBeVisible();
+    await expect(page.getByText(/alors Lampe.*; puis, 5 minutes plus tard\s: Lampe/)).toBeVisible();
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await shot(page, 'recette-passage');
     await page.getByRole('button', { name: 'Activer' }).click();
@@ -43,7 +43,7 @@ test('lumière au passage : attendre, arrêter, essayer, puis savoir pourquoi ri
     await passing();
     await page.goto('/automations');
     const now = page.getByRole('region', { name: 'En ce moment' });
-    await expect(now.getByRole('listitem', { name: 'Lumière au passage' })).toContainText(/Dans [45] minutes : Lampe/, { timeout: 30_000 });
+    await expect(now.getByRole('listitem', { name: 'Lumière au passage' })).toContainText(/Dans [45] minutes\s: Lampe/, { timeout: 30_000 });
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await shot(page, 'attente-en-cours');
     await now.getByRole('button', { name: 'Arrêter Lumière au passage' }).click();
@@ -75,7 +75,7 @@ test('lumière au passage : attendre, arrêter, essayer, puis savoir pourquoi ri
     await page.getByRole('button', { name: 'Retirer' }).click();
     await expect(flow.getByText("À compléter : la suite, après l'attente.")).toBeVisible();
     await shot(page, 'attendre-sans-suite');
-    await flow.getByRole('button', { name: /^Et ensuite \?/ }).click();
+    await flow.getByRole('button', { name: /^Et ensuite\s\?/ }).click();
     await page.getByRole('region', { name: 'Ajouter une étape' }).getByRole('button', { name: "Prévenir quelqu'un" }).click();
     await page.getByLabel('Message', { exact: true }).fill('Quelqu’un est passé');
     await page.getByRole('button', { name: 'OK' }).click();
@@ -111,16 +111,16 @@ test('lumière au passage : attendre, arrêter, essayer, puis savoir pourquoi ri
     await addKey(page, 'sk-essai-valide-0123456789wxyz');
     await passing();
     await page.goto('/automations');
-    await expect(row).toContainText(/Pas parti le .* : ce n'était pas un jour choisi/, { timeout: 30_000 });
+    await expect(row).toContainText(/Pas parti le .*\s: ce n'était pas un jour choisi/, { timeout: 30_000 });
     await shot(page, 'pas-parti-liste');
     await row.getByRole('link', { name: 'Lumière au passage' }).click();
-    await runs.getByRole('button', { name: /^Pas parti : ce n'était pas un jour choisi/ }).click();
+    await runs.getByRole('button', { name: /^Pas parti\s: ce n'était pas un jour choisi/ }).click();
     await shot(page, 'journal-pas-parti');
     // Avec une clé d'IA seulement : la question est déjà écrite.
     await runs.getByRole('button', { name: 'Demander à Kiwa' }).click();
     const panel = page.getByRole('region', { name: 'Assistant' });
     await panel.getByRole('button', { name: "J'ai compris" }).click();
-    await expect(panel).toContainText(/Pourquoi le scénario « Lumière au passage » n'est-il pas parti le/);
+    await expect(panel).toContainText(/Pourquoi le scénario «\sLumière au passage\s» n'est-il pas parti le/);
   } finally {
     unplug.forEach((stop) => stop());
   }

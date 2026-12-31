@@ -37,6 +37,16 @@ The box gives the advice for the cause found: check the power supply, the Wi-Fi 
 - If the connection code was lost, **Change the key** creates a new code (the old one stops working). For a board that isn't linked, the button is called **Link a board**. These buttons and this advice are only shown to administrators and the super administrator.
 - **Write to support** opens a request with the device and subject already chosen: see My data and help.
 
+## The board is broken: replace it
+
+A new board can take the old one's place. Everything is kept: history, place, room, favorites, alerts and automations. Reserved for administrators and the super administrator.
+
+1. On the device's page, open **More actions** > **Replace the board**. The same button is in the "Why offline?" box.
+2. Read what is kept, then **Continue**. The old board will no longer be able to connect.
+3. Copy the new connection code into the new board's web page.
+4. When it connects, Kiwibi compares the two. If the new one can't do everything, the page lists what will no longer work, with a link to each item.
+5. Kiwibi also offers to put the old board's settings back. Nothing is sent without your agreement.
+
 ## Fleet status
 
 To spot fragile boards at a glance, even when online, open **Manage** > **Fleet status** in the menu.

@@ -13,7 +13,7 @@ const list = (names: string[], total = names.length, number = 1): DeviceList => 
   page: {
     items: names.map((name) => ({
       id: name, name, category: null, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, linked: true, placeId: 'p1', position: null, online: true, lastSeenAt: null, version: null, sdk: null,
-      capabilities: [], state: {}, latest: [], contractAt: null, forAssistant: true, aboutAccepted: null, closed: [], elements: [], abouts: {}, roomId: null, elementRooms: [], row: null,
+      capabilities: [], state: {}, latest: [], contractAt: null, forAssistant: true, aboutAccepted: null, closed: [], elements: [], abouts: {}, roomId: null, elementRooms: [], replacing: false, row: null,
     })),
     total, number, size: 10,
   },

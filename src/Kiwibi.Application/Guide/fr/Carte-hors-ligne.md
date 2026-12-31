@@ -37,6 +37,16 @@ L'encadré donne les conseils de la cause trouvée : vérifier l'alimentation, l
 - Si le code de connexion a été perdu, **Changer la clé** crée un nouveau code (l'ancien cesse de marcher). Pour une carte non reliée, le bouton s'appelle **Relier une carte**. Ces boutons et ces conseils ne sont montrés qu'aux administrateurs et au super administrateur.
 - **Écrire au support** ouvre une demande avec l'appareil et le sujet déjà choisis : voir Mes données et aide.
 
+## La carte est en panne : la remplacer
+
+Une carte neuve peut prendre la place de l'ancienne. Tout est gardé : historique, lieu, pièce, favoris, alertes et automatismes. Réservé aux administrateurs et au super administrateur.
+
+1. Sur la fiche de l'appareil, ouvrez **Autres actions** > **Remplacer la carte**. Le même bouton est dans l'encadré « Pourquoi hors ligne ? ».
+2. Lisez ce qui est gardé, puis **Continuer**. L'ancienne carte ne pourra plus se connecter.
+3. Copiez le nouveau code de connexion dans la page web de la carte neuve.
+4. Quand elle se connecte, Kiwibi compare les deux. Si la neuve ne sait pas tout faire, la fiche donne la liste de ce qui ne marchera plus, avec un lien vers chaque point.
+5. Kiwibi propose aussi de remettre les réglages de l'ancienne carte. Rien ne part sans votre accord.
+
 ## L'état du parc
 
 Pour voir d'un coup d'œil les cartes fragiles, même en ligne, ouvrez **Gérer** > **État du parc** dans le menu.
