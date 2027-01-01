@@ -5,14 +5,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="FluentModbus" Version="5.3.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <!-- Celle que demande FluentModbus date de .NET 5. -->
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Cameras\camera.json" LogicalName="camera.json" />
+    <EmbeddedResource Include="Machines\box.json" LogicalName="box.json" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -20,7 +24,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Annoncée à Kiwibi : l'augmenter à chaque version publiée. -->
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Les réglages locaux (mot de passe de la caméra, clé Kiwibi) pendant le développement. -->
     <UserSecretsId>kiwibi-gateway</UserSecretsId>

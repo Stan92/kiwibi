@@ -1,4 +1,5 @@
 {
+  "Réponse lente : de 1 à {0} secondes ; panne : de {1} à {2} vérifications.": "Slow answer: 1 to {0} seconds; down: {1} to {2} checks.",
   "Les messages ne peuvent pas partir d'ici.": "Messages can't be sent from here.",
   "Il faut une adresse e-mail pour recevoir une réponse.": "An email address is needed to get a reply.",
   "Vous avez déjà envoyé {0} messages aujourd'hui. Réessayez demain.": "You have already sent {0} messages today. Try again tomorrow.",
@@ -996,5 +997,20 @@
   "Kiwibi prévient de 1 à 24 heures avant la fin de la batterie.": "Kiwibi can notify you 1 to 24 hours before the battery runs out.",
   "La fin d'une batterie ne déclenche pas de scénario : créez une règle d'alerte.": "A battery running out does not trigger a scenario: create an alert rule.",
   "Batterie vide dans moins de {0}, d'après sa dernière décharge complète. Dernier niveau reçu : {1}.": "Battery empty in less than {0}, based on its last full discharge. Last level received: {1}.",
-  "Rechargée le {0}.": "Recharged on {0}."
+  "Rechargée le {0}.": "Recharged on {0}.",
+  "Cette fiche n'a pas pu être lue. Réessayez, ou décrivez la machine vous-même.": "This sheet couldn't be read. Try again, or describe the machine yourself.",
+  "C'est une machine : sa clé est dans son boîtier. « Changer de boîtier » la confie à un autre.": "This is a machine: its key is in its box. “Change box” hands it to another one.",
+  "Le boîtier n'a pas répondu. Réessayez dans un instant.": "The box didn't answer. Try again in a moment.",
+  "Choisissez un boîtier.": "Choose a box.",
+  "« {0} » est hors ligne : vérifiez qu'il est allumé et relié à Internet.": "“{0}” is offline: check that it is on and connected to the Internet.",
+  "Choisissez où la machine est branchée.": "Choose where the machine is plugged in.",
+  "Ces cases n'existent pas.": "These registers don't exist.",
+  "Tapez le numéro écrit dans la notice : 1, 30001 ou 0x0001.": "Type the number written in the manual: 1, 30001 or 0x0001.",
+  "Le boîtier a refusé cette machine : son programme est peut-être trop ancien.": "The box refused this machine: its software may be too old.",
+  "{0} machines au plus par boîtier.": "{0} machines at most per box.",
+  "L'adresse à donner aux appareils n'est pas réglée sur ce serveur.": "The address to give to devices isn't set on this server.",
+  "Donnez un rythme de {0} à {1} secondes.": "Choose a rate from {0} to {1} seconds.",
+  "L'adresse d'une machine va de 1 à {0}.": "A machine's address goes from 1 to {0}.",
+  "Ces réglages de liaison n'existent pas.": "These link settings don't exist.",
+  "Machine": "Machine"
 }

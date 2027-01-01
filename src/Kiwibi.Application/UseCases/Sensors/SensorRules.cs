@@ -15,8 +15,15 @@ namespace Kiwibi.Application.Sensors;
 /// <param name="Missing">Dans la règle, mais plus dans ses derniers messages.</param>
 public sealed record SensorValueView(ValueRule Rule, List<string> Seen, GuessTrust Trust, Text? Why, bool New, bool Missing);
 
-public sealed record MeasureChoiceView(string Code, Text Name, string[] Units);
-public sealed record StateChoiceView(ValueUse Use, Text Name);
+public sealed record MeasureChoiceView(string Code, Text Name, string[] Units)
+{
+    internal static List<MeasureChoiceView> All => [.. SensorMeasures.All.Select(m => new MeasureChoiceView(m.Code, m.Name, [.. m.Units.Select(u => u.Unit)]))];
+}
+
+public sealed record StateChoiceView(ValueUse Use, Text Name)
+{
+    internal static List<StateChoiceView> All => [.. SensorStates.All.Select(s => new StateChoiceView(s.Use, s.Name))];
+}
 
 /// <param name="Like">Le capteur déjà qualifié du compte dont la règle est proposée ici.</param>
 /// <param name="Binary">Ses messages sont des données brutes, que Kiwibi ne sait pas encore lire.</param>
@@ -58,8 +65,7 @@ public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount cu
             .Select(r => new SensorValueView(r, [], GuessTrust.Sure, null, false, true)));
         return new SensorValuesView(sensor.Name, sensor.Rule?.Model ?? like?.Rule!.Model, sensor.Rule is not null,
             seen.Count == 0 && messages.Any(m => RawText.Of(m.Payload).Form == RawForm.Binary), like?.Name, values,
-            [.. SensorMeasures.All.Select(m => new MeasureChoiceView(m.Code, m.Name, [.. m.Units.Select(u => u.Unit)]))],
-            [.. SensorStates.All.Select(s => new StateChoiceView(s.Use, s.Name))], sensor.SilentMinutes, sensor.UsualMinutes);
+            MeasureChoiceView.All, StateChoiceView.All, sensor.SilentMinutes, sensor.UsualMinutes);
     }
 
     /// <summary>
@@ -114,16 +120,19 @@ public sealed class PreviewSensorRuleHandler(KiwibiDbContext db, CurrentAccount 
             if (lines.Count == Lines) break;
             var read = SensorReading.Read(rule, message.Topic, message.Payload);
             if (read.IsEmpty) continue;
-            lines.Add(new(message.At,
-            [
-                .. read.Measures.Select(m => (Value: m.Value, Rule: rule.Values.First(v => v.Code == m.Key), Signal: words.Find(m.Key, SignalKind.Measure)))
-                    .Select(m => new PreviewItemView(Named(m.Signal?.Name ?? "", m.Rule), m.Value, m.Signal?.Unit, m.Signal?.Decimals ?? 1, null)),
-                .. read.States.Select(s => (s.Value, Rule: rule.Values.First(v => v.Code == s.Key)))
-                    .Select(s => new PreviewItemView(s.Rule.Name ?? "", null, null, 0, Say(s.Rule.Use, s.Value).ToString())),
-            ]));
+            lines.Add(new(message.At, [.. Items(words, rule, read).Select(i => i.Item)]));
         }
         return new SensorPreviewView(null, lines);
     }
+
+    /// <summary>Chaque valeur lue, comme elle se montrera ensuite.</summary>
+    internal static IEnumerable<(ValueRule Rule, PreviewItemView Item)> Items(Catalog words, SensorRule rule, SensorReadings read) =>
+    [
+        .. read.Measures.Select(m => (Value: m.Value, Rule: rule.Values.First(v => v.Code == m.Key), Signal: words.Find(m.Key, SignalKind.Measure)))
+            .Select(m => (m.Rule, new PreviewItemView(Named(m.Signal?.Name ?? "", m.Rule), m.Value, m.Signal?.Unit, m.Signal?.Decimals ?? 1, null))),
+        .. read.States.Select(s => (s.Value, Rule: rule.Values.First(v => v.Code == s.Key)))
+            .Select(s => (s.Rule, new PreviewItemView(s.Rule.Name ?? "", null, null, 0, Say(s.Rule.Use, s.Value).ToString()))),
+    ];
 
     private static string Named(string name, ValueRule rule) => rule is { Measure: not null, Name: { } own } ? $"{name} ({own})" : name;
 

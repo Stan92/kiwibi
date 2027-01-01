@@ -33,7 +33,7 @@ test('créer son compte, un lieu, un appareil, et le voir arriver en direct', as
     key: await dialog.getByLabel('Clé', { exact: true }).inputValue(),
   };
   // Selon les réglages du PC, le certificat du serveur suit, après « # ».
-  expect(code).toContain(`mqtts://${access.deviceId}:${access.key}@cartes.example:8883/kiwibi-e2e`);
+  expect(code).toContain(`mqtts://${access.deviceId}:${access.key}@127.0.0.1:8885/kiwibi-e2e`);
   await dialog.getByRole('button', { name: "J'ai copié le code" }).click();
   // La catégorie choisie donne la vignette, nommée au survol.
   await expect(page.getByRole('row').filter({ hasText: 'Salon' }).locator('.kb-kind')).toHaveAttribute('title', 'Montre et horloge');

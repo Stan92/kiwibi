@@ -56,6 +56,7 @@ export interface GuideCard {
 
 /** Où sont les fichiers que le guide fait télécharger. */
 const files = 'https://raw.githubusercontent.com/Stan92/kiwibi/main/deploy/zigbee';
+const machineFiles = 'https://raw.githubusercontent.com/Stan92/kiwibi/main/deploy/modbus';
 
 const choose: GuideStep = {
   code: 'choose', name: mark('Choisir vos appareils'), scheme: 'choose', does: 'choose',
@@ -214,6 +215,71 @@ const assistant: GuideStep[] = [
 ];
 
 const thing = { name: mark('Une ampoule, une prise ou un capteur Zigbee'), detail: mark('La mention « Zigbee » est sur la boîte') };
+
+/** Après l'ordinateur et Docker, ou sans eux pour qui les a déjà. */
+const box: GuideStep[] = [
+  {
+    code: 'wires', name: mark("Brancher l'adaptateur à la machine"),
+    text: [
+      {
+        list: [
+          mark('Coupez le courant de la machine avant de toucher à ses fils.'),
+          mark("Reliez la borne « A » de l'adaptateur à la borne « A » de la machine (ou « A+ », « D+ »), et « B » à « B » (ou « B- », « D- »)."),
+          mark("Remettez le courant, puis branchez l'adaptateur sur un port USB du petit ordinateur."),
+        ],
+      },
+      { copy: 'ls /dev/serial/by-id/', label: mark("Vérifier qu'il le voit"), see: mark('Une seule ligne, avec le nom de votre adaptateur.') },
+    ],
+    careful: mark("Dans une armoire électrique, ce branchement est l'affaire d'un électricien. Une machine reliée au réseau par un câble n'a pas besoin d'adaptateur."),
+    troubles: [
+      { seen: mark('« No such file or directory »'), answer: mark("Il ne voit pas l'adaptateur. Essayez un autre port USB.") },
+      { seen: mark('Je ne sais pas quelle borne est A ou B'), answer: mark("Essayez dans un sens, puis dans l'autre : les inverser n'abîme rien, la machine ne répond simplement pas.") },
+    ],
+  },
+  {
+    code: 'code', name: mark('Créer le boîtier dans Kiwibi'), scheme: 'code', does: 'card',
+    text: [{ say: mark('Pour Kiwibi, le boîtier est une carte. Touchez « Ajouter ma carte », donnez-lui un nom, comme « Boîtier de la cave », puis copiez son code de connexion : il sert à l\'étape suivante.') }],
+    careful: mark("Ce code contient une clé, montrée une seule fois. Ne l'envoyez à personne."),
+    troubles: [{ seen: mark("J'ai fermé la fenêtre sans copier le code"), answer: mark('Sur la page du boîtier, « Autres actions », « Nouvelle clé » en donne un autre.') }],
+  },
+  {
+    code: 'install', name: mark('Installer le programme de Kiwibi'),
+    text: [
+      { copy: 'mkdir -p ~/modbus && cd ~/modbus', label: mark('Créer son dossier, et y entrer') },
+      { copy: `curl -fsSL ${machineFiles}/compose.yaml -o compose.yaml`, label: mark('Prendre sa recette') },
+      { copy: 'echo "MODBUS_ADAPTER=\'$(ls /dev/serial/by-id/*)\'" > .env && cat .env', label: mark('Lui dire où est votre adaptateur'), see: mark('« MODBUS_ADAPTER= », suivi du nom de votre adaptateur.') },
+      { copy: 'read -r CODE && echo "KIWIBI_CODE=\'$CODE\'" >> .env', label: mark('Lui donner le code'), see: mark('Rien ne s\'affiche : collez le code de connexion, puis appuyez sur Entrée.') },
+      { copy: 'docker compose up -d', label: mark('Le démarrer'), see: mark('« Started ». Dans Kiwibi, le boîtier passe en ligne.') },
+    ],
+    troubles: [
+      { seen: mark('Le boîtier reste hors ligne'), answer: mark('Tapez « docker compose logs --tail 30 » : la raison est dans les dernières lignes.') },
+      { seen: mark('« no such device »'), answer: mark("L'adaptateur a été débranché, ou son nom a changé : refaites la commande qui dit où il est.") },
+    ],
+  },
+  {
+    code: 'describe', name: mark('Ajouter la machine'), scheme: 'values', opens: { link: '/machines/new', name: mark('Ajouter une machine') },
+    text: [
+      { say: mark("Cherchez son modèle : s'il est connu, ses valeurs sont déjà prêtes. Sinon, Kiwibi explore la machine avec vous, ou lit les numéros de sa notice.") },
+    ],
+    careful: mark('Kiwibi ne fait que lire la machine : il ne peut rien y dérégler.'),
+    troubles: [
+      { seen: mark('La machine ne répond pas'), answer: mark("Kiwibi vous montre quoi vérifier, et sait chercher son adresse et sa vitesse à votre place.") },
+      { seen: mark("Les valeurs n'ont aucun sens"), answer: mark("Ce n'est sans doute pas le bon modèle. Retirez-les, puis explorez la machine.") },
+    ],
+  },
+];
+
+const machineNeeds = [
+  { name: mark('Un adaptateur USB vers RS485'), detail: mark('Inutile si la machine est sur votre réseau') },
+  { name: mark('La machine et, si possible, sa notice'), detail: mark('« Modbus » ou « RS485 » y est écrit') },
+];
+const machineWays: GuideWay[] = [
+  {
+    code: 'none', icon: 'bi-x-circle', name: mark('Non'), detail: mark('On part de zéro'),
+    needs: [{ name: mark('Un petit ordinateur'), detail: mark('Un Raspberry Pi 4 ou 5, avec sa carte mémoire et son alimentation') }, ...machineNeeds], steps: [...none.slice(0, 2), ...box],
+  },
+  { code: 'alone', icon: 'bi-check-circle', name: mark('Oui, avec Docker'), detail: mark('Un Raspberry Pi 64 bits, ou un ordinateur sous Linux'), needs: machineNeeds, steps: box },
+];
 
 /** Un guide pas à pas. */
 export interface Guide {
@@ -528,6 +594,11 @@ export const guides: Guide[] = [
     intro: mark("Une carte ESP32 mesure ou commande quelque chose, et parle à Kiwibi par votre Wi-Fi. Elle se présente toute seule : ses mesures et ses réglages apparaissent sans rien à décrire."),
   },
   {
+    code: 'machine', name: mark('Machine Modbus'), scheme: 'computer', ways: machineWays,
+    intro: mark("Chambre froide, pompe, compteur, onduleur : beaucoup de machines parlent Modbus. Un petit ordinateur branché à côté lit leurs valeurs et les envoie à Kiwibi, sans jamais rien y changer."),
+    question: mark('Avez-vous déjà un petit ordinateur toujours allumé ?'),
+  },
+  {
     code: 'wall', name: mark('Tablette au mur'), scheme: 'wall', ways: wallWays,
     end: '/walls',
     intro: mark("La tablette montre un tableau de bord que vous composez. Elle a son propre accès : depuis elle, rien d'autre de votre compte ne s'ouvre."),
@@ -551,6 +622,10 @@ export const guideCards: GuideCard[] = [
   {
     code: 'card', icon: 'bi-cpu', color: 'other', name: mark('Carte ESP32 avec Kiwibi'), detail: mark('Code de connexion et QR code'),
     words: mark('Arduino, électronique, programme, SDK, montre, compagnon'),
+  },
+  {
+    code: 'machine', icon: 'bi-gear-wide-connected', color: 'heat', name: mark('Machine Modbus'), detail: mark('Chambre froide, pompe, compteur, onduleur'),
+    words: mark('RS485, industrie, automate, registre, chaudière, énergie'),
   },
   {
     code: 'camera', icon: 'bi-camera-video', color: 'switch', name: mark('Caméra IP'), detail: mark('Photos à chaque passage, direct à la demande'),

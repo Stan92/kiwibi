@@ -1,6 +1,9 @@
 import { CDPSession, Locator, Page, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { intakePort } from '../playwright.config';
 
 export const password = 'Mot-de-passe-2-test';
@@ -9,6 +12,7 @@ export const newEmail = () => `${randomUUID()}@example.com`;
 interface DeviceKey {
   deviceId: string;
   key: string;
+  connection: string | null;
 }
 
 /** Un compte neuf, créé sans passer par les écrans : chaque essai a le sien et ne gêne pas les autres. */
@@ -139,7 +143,7 @@ export function plugIn({ deviceId, key }: DeviceKey, contract?: string, person =
 }
 
 /** « Ajouter », puis ce que l'on ajoute. */
-export async function addThing(page: Page, name: 'Une carte Kiwibi' | 'Un capteur du commerce' | 'Zigbee2MQTT') {
+export async function addThing(page: Page, name: 'Une carte Kiwibi' | 'Un capteur du commerce' | 'Zigbee2MQTT' | 'Une machine Modbus') {
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await page.getByRole('dialog', { name: 'Que voulez-vous ajouter ?' }).getByRole('button', { name }).click();
 }
@@ -159,6 +163,25 @@ export function startPlug(user: string, password: string) {
     '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--plug', user, '--key', password, '--port', `${intakePort}`,
   ], { stdio: 'ignore' });
   return () => void plug.kill();
+}
+
+/** Un vrai boîtier, relié par le code de connexion de sa carte, et une fausse machine Modbus sur son réseau. */
+export function startBox(connection: string, port: number) {
+  const machine = spawn('dotnet', ['../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--modbus', `${port}`], { stdio: 'ignore' });
+  const folder = mkdtempSync(join(tmpdir(), 'kiwibi-box-'));
+  const box = spawn('dotnet', ['bin/Debug/net10.0/Kiwibi.Gateway.dll'], {
+    cwd: '../src/Kiwibi.Gateway', stdio: 'ignore',
+    env: { ...process.env, Kiwibi__DataDirectory: folder, Kiwibi__Machines__Code: connection, Kiwibi__Machines__Hosts__0: `127.0.0.1:${port}` },
+  });
+  return {
+    /** Ses fils débranchés. */
+    unplug: () => void machine.kill(),
+    stop: () => {
+      machine.kill();
+      box.once('exit', () => rmSync(folder, { recursive: true, force: true }));
+      box.kill();
+    },
+  };
 }
 
 /** Le code à six chiffres que montrerait l'application du téléphone (RFC 6238). */

@@ -3,3 +3,5 @@ docker/** text eol=lf
 *.sh text eol=lf
 deploy/** text eol=lf
 Dockerfile text eol=lf
+# Leur empreinte est vérifiée, octet par octet.
+*.mbmap.json text eol=lf

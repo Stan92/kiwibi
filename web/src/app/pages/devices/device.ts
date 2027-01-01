@@ -34,12 +34,14 @@ import { Band } from '../../shared/band';
 import { TabBar } from '../../shared/tab-bar';
 import { Dialogs } from '../../shared/dialogs';
 import { Homes } from '../../core/homes';
+import { MachineView } from '../../core/machines';
 import { Sensor, SensorValues } from '../../core/sensors';
 import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
 import { RuleActions } from '../alerts/rule-actions';
 import { EventList } from '../../shared/event-list';
 import { LiveView } from './live-view';
+import { MachineMoveDialog } from '../machines/machine-move';
 import { MeasureChart } from '../../shared/measure-chart';
 import { Face } from '../../shared/face';
 import { MenuAction, MoreMenu } from '../../shared/more-menu';
@@ -268,7 +270,7 @@ export class DevicePage {
     return (Object.keys(tabNames) as TabCode[]).filter((code) => shown[code])
       .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }))
       // Un simple capteur ne se commande pas : cette rubrique montre seulement ce qu'il dit.
-      .map((tab) => (tab.code === 'orders' && this.device()!.bought && !answers(this.device()!) ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
+      .map((tab) => (tab.code === 'orders' && (this.device()!.bought || this.device()!.machine) && !answers(this.device()!) ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
   });
   // Un direct éteint n'est pas ce qu'on vient voir, ni les automatismes : la page s'ouvre alors sur la rubrique suivante.
   protected readonly active = computed(() => (this.tabs().find((t) => t.code === this.tab())
@@ -370,7 +372,10 @@ export class DevicePage {
         icon: orderIcons[order.code], name: order.name, disabled: !d.online || this.sending(), run: () => this.maintain(order),
       })),
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
-      ...(!this.session.member() ? [] : d.linked ? [
+      ...(!this.session.member() ? [] : d.machine ? [
+        { icon: 'bi-tags', name: t('Ses valeurs'), run: () => this.router.navigate(['/machines', d.id]) },
+        { icon: 'bi-hdd-network', name: t('Changer de boîtier'), run: () => this.moveMachine() },
+      ] : d.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), run: () => this.run(this.actions.renewKey(d)) },
         { icon: 'bi-arrow-repeat', name: t('Remplacer la carte'), run: () => this.run(this.actions.replaceCard(d)) },
         { icon: 'bi-plug', name: t('Délier la carte'), run: () => this.run(this.actions.unlink(d)) },
@@ -410,6 +415,25 @@ export class DevicePage {
     if (!from.home.online) return t("{{home}} ne répond plus : ses appareils ne peuvent rien recevoir. Vérifiez que l'ordinateur où il tourne est allumé et relié à Internet.", { home: from.home.name });
     return t('Zigbee2MQTT ne le joint plus. Vérifiez sa pile ou sa prise.');
   });
+
+  // Une machine Modbus : son boîtier, et pourquoi elle se tait.
+  private readonly machineResource = httpResource<MachineView>(() =>
+    this.device()?.machine && !this.device()!.online && this.session.canManage() && this.session.member() ? `/api/machines/${encodeURIComponent(this.id())}` : undefined);
+  private readonly machine = latest(this.machineResource, this.id);
+  /** Le boîtier d'abord : sans lui, la machine n'y est pour rien. */
+  protected readonly machineHint = computed(() => {
+    const box = this.machine();
+    if (box && !box.boxName) return t("Son boîtier n'est plus dans Kiwibi. Branchez-la à un autre, puis ouvrez « Autres actions » et « Changer de boîtier ».");
+    if (box && !box.boxOnline) return t("« {{name}} », qui la lit, est hors ligne. Vérifiez qu'il est allumé et relié à Internet.", { name: box.boxName! });
+    return t("Elle ne répond plus au boîtier qui la lit. Vérifiez qu'elle est allumée, puis les fils qui vont jusqu'à lui.");
+  });
+
+  private async moveMachine(): Promise<void> {
+    if (!(await this.dialogs.open(MachineMoveDialog, { machine: this.device()! })).done) return;
+    this.toasts.success(t('Enregistré.'));
+    this.machineResource.reload();
+    this.reload();
+  }
 
   private sensorMenu(d: Device): MenuAction[] {
     const access = {

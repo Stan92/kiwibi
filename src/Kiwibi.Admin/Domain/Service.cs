@@ -29,3 +29,22 @@ public sealed class DiskDay
     public DateOnly Day { get; set; }
     public long Free { get; set; }
 }
+
+/// <summary>Un jour d'un service de la page d'état publique : ses vérifications, celles sans réponse, et son pire état.</summary>
+public sealed class StatusDay
+{
+    public PublicService Service { get; set; }
+    public DateOnly Day { get; set; }
+    public int Checks { get; set; }
+    public int Failed { get; set; }
+    public StatusLevel Worst { get; set; }
+}
+
+/// <summary>Les seuils de la page d'état publique : une seule ligne, absente tant que personne ne les a changés.</summary>
+public sealed class StatusSettings
+{
+    public int Id { get; set; } = 1;
+    public int SlowSeconds { get; set; }
+    public int Failures { get; set; }
+    public StatusRules Rules => new(SlowSeconds, Failures);
+}

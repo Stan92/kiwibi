@@ -9,7 +9,7 @@ namespace Kiwibi.Admin.UseCases;
 
 public sealed record MeView(
     Guid Id, string DisplayName, string Email, OperatorRole Role, bool TwoFactorEnabled, int RecoveryCodesLeft, string? Language,
-    bool HelpMails);
+    bool HelpMails, bool ServiceMails);
 
 public sealed record GetMe;
 
@@ -19,7 +19,7 @@ public sealed class GetMeHandler(UserManager<Operator> users, CurrentOperator cu
     {
         var person = (await users.FindByIdAsync(current.Id.ToString()))!;
         return new MeView(person.Id, person.DisplayName, person.Email!, person.Role, person.TwoFactorEnabled,
-            await users.CountRecoveryCodesAsync(person), person.Language, person.HelpMails);
+            await users.CountRecoveryCodesAsync(person), person.Language, person.HelpMails, person.ServiceMails);
     }
 }
 

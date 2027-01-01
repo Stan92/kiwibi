@@ -117,6 +117,7 @@ public sealed class ExportDataHandler(
         {
             d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
         }), stop);
+        await RowsAsync(zip, "machines-modbus.json", db.Machines.OrderBy(m => m.DeviceId).Select(m => new { m.DeviceId, m.BoxId, m.Sheet }), stop);
         await RowsAsync(zip, "evenements.json", db.Events.OrderBy(e => e.Id)
             .Select(e => new { e.Id, e.DeviceId, e.At, e.Type, e.Signal, e.Data }), stop);
         await RowsAsync(zip, "commandes.json", db.Commands.OrderBy(c => c.Id).Select(c => new
@@ -180,6 +181,7 @@ public sealed class ExportDataHandler(
         utilisateurs.json      les personnes du compte (pour le super administrateur seulement)
         lieux.json             les lieux
         appareils.json         les appareils, avec leurs derniers réglages connus
+        machines-modbus.json   la description des machines lues par un boîtier
         mesures.csv            toutes les mesures : appareil, mesure, date, valeur
         evenements.json        passages en ligne et hors ligne, événements signalés, fin des commandes
         portes-et-detecteurs.json  portes ouvertes ou fermées, détecteurs d'une passerelle, sur un mois

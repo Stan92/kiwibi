@@ -39,6 +39,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<ElementRoom> ElementRooms => Set<ElementRoom>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<Sensor> Sensors => Set<Sensor>();
     public DbSet<SensorMessage> SensorMessages => Set<SensorMessage>();
     public DbSet<ZigbeeThing> ZigbeeThings => Set<ZigbeeThing>();
@@ -495,6 +496,18 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             // Supprimer une pièce ne supprime rien d'autre.
             e.HasOne<Room>().WithMany().HasForeignKey(d => d.RoomId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(d => d.Latest).WithOne().HasForeignKey(l => l.DeviceId);
+        });
+
+        builder.Entity<Machine>(e =>
+        {
+            Owned(e);
+            e.HasKey(m => m.DeviceId);
+            e.HasQueryFilter(m => m.AccountId == AccountId && Set<Device>().Any(d => d.Id == m.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+            e.Property(m => m.DeviceId).HasMaxLength(20);
+            e.Property(m => m.BoxId).HasMaxLength(20);
+            JsonOf(e.Property(m => m.Sheet));
+            e.HasOne<Device>().WithOne(d => d.Machine).HasForeignKey<Machine>(m => m.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Device>().WithMany().HasForeignKey(m => m.BoxId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Sensor>(e =>

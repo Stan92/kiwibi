@@ -1,5 +1,6 @@
 // De faux services d'IA pour les essais : ils acceptent toute clé, sauf celles qui contiennent « refusee ». Une clé
 // « perdue » est acceptée à l'enregistrement, puis refusée à la première question.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const json = { 'content-type': 'application/json' };
@@ -92,7 +93,11 @@ async function answer(body, response) {
   response.end();
 }
 
+// La fiche du XY-MD02, telle que la bibliothèque des machines la publie : son empreinte est vérifiée.
+const machine = readFileSync(new URL('../../tests/Kiwibi.Tests/Machines/xy-md02.mbmap.json', import.meta.url));
+
 createServer(async (request, response) => {
+  if (request.url.startsWith('/mbmap/')) return request.url.includes('xy-md02') ? response.writeHead(200, json).end(machine) : response.writeHead(404).end();
   const key = String(request.headers['x-api-key'] ?? request.headers['authorization'] ?? '');
   const asking = request.url.startsWith('/v1/messages');
   if (key.includes(asking ? 'perdue' : 'refusee')) return response.writeHead(401, json).end(refusal);

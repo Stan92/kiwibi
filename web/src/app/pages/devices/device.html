@@ -52,6 +52,8 @@
 
     @if (d.replacing && session.canManage()) {
       <kiwibi-card-swap [device]="d" (again)="run(actions.replaceCard(d))" (closed)="reload()" />
+    } @else if (d.machine) {
+      @if (!d.online) { <p class="kb-well mb-0" role="status"><i class="bi bi-plug me-2" aria-hidden="true"></i>{{ machineHint() }}</p> }
     } @else if (d.bought) {
       @if (suspended()) {
         <div class="kb-alert" role="status">
@@ -123,7 +125,7 @@
           <kiwibi-home-things [home]="zigbee()!.home" />
         }
         @case ('orders') {
-          @if (!d.online && !d.bought && session.canManage()) {
+          @if (!d.online && !d.bought && !d.machine && session.canManage()) {
             <p class="kb-well mb-0" role="status">
               <i class="bi bi-plug me-2" aria-hidden="true"></i>
               @if (d.linked) {

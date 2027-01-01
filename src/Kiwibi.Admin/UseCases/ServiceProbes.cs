@@ -27,7 +27,7 @@ public interface IServiceProbes
 
 public sealed class ServiceProbes : IServiceProbes
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
     private static readonly HttpClient Http = new() { Timeout = Limit };
     private readonly IMailTransport? _mails;
 

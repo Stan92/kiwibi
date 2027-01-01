@@ -22,9 +22,11 @@ using Kiwibi.Application.Infrastructure.Mailing;
 using Kiwibi.Application.Infrastructure.Messaging;
 using Kiwibi.Application.Infrastructure.Monitoring;
 using Kiwibi.Application.Infrastructure.Persistence;
+using Kiwibi.Application.Infrastructure.Machines;
 using Kiwibi.Application.Infrastructure.Radio;
 using Kiwibi.Application.Infrastructure.Weather;
 using Kiwibi.Application.Infrastructure.Security;
+using Kiwibi.Application.Machines;
 using Kiwibi.Application.Mails;
 using Kiwibi.Application.Maps;
 using Kiwibi.Application.Radio;
@@ -164,6 +166,9 @@ public static class ServiceRegistration
         services.AddScoped<Invitations>();
         services.AddMails(configuration);
         services.AddScoped<TrashBin>();
+        services.AddScoped<Machines.MachineQuestions>();
+        services.AddScoped<Machines.MachineBoxes>();
+        services.AddScoped<Machines.MachineKeeper>();
         services.AddScoped<TrashReader>();
         services.AddHostedService<Cleaner>();
         services.AddSingleton<Support.SupportDesk>();
@@ -241,6 +246,16 @@ public static class ServiceRegistration
             services.AddHttpClient<IRadioDirectory, RadioBrowser>(http =>
             {
                 http.BaseAddress = new Uri(directory.Trim().TrimEnd('/') + "/");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Kiwibi");
+            });
+        }
+
+        if (configuration["Kiwibi:Machines:ModelsUrl"] is { } models && !string.IsNullOrWhiteSpace(models))
+        {
+            services.AddSingleton<ModelLibrary.Guard>();
+            services.AddHttpClient<IModelLibrary, ModelLibrary>(http =>
+            {
+                http.BaseAddress = new Uri(models.Trim().TrimEnd('/') + "/");
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Kiwibi");
             });
         }
@@ -350,6 +365,7 @@ public static class ServiceRegistration
         services.AddMetrics();
         services.AddSingleton<KiwibiMetrics>();
         services.AddHostedService<DeviceCounter>();
+        services.AddSingleton<Machines.OpenQuestions>();
         services.AddSingleton<MessageStore>();
         services.AddSingleton<ConnectionRefusals>();
         services.AddHostedService(provider => provider.GetRequiredService<ConnectionRefusals>());

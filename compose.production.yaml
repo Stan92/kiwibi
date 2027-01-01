@@ -18,6 +18,8 @@ services:
       Kiwibi__RedisPassword: ${KIWIBI_REDIS_PASSWORD}
       Kiwibi__Jwt__SigningKey: ${KIWIBI_JWT_KEY:?à définir dans .env}
       Kiwibi__PublicUrl: ${KIWIBI_PUBLIC_URL:?à définir dans .env}
+      # Le lien vers la page d'état publique ; vide, aucun lien.
+      Kiwibi__StatusUrl: ${KIWIBI_STATUS_URL:-}
       Kiwibi__OpenRegistration: ${KIWIBI_OPEN_REGISTRATION:-false}
       Kiwibi__Mqtt__Host: mosquitto
       Kiwibi__Mqtt__Password: ${KIWIBI_MQTT_PASSWORD}
@@ -196,6 +198,7 @@ services:
       KIWIBI_PROXY_APP: ${KIWIBI_PUBLIC_URL:?à définir dans .env}
       KIWIBI_PROXY_ADMIN: ${KIWIBI_ADMIN_PUBLIC_URL:-http://admin.invalid}
       KIWIBI_PROXY_SANDBOX: ${KIWIBI_SANDBOX_PUBLIC_URL:-http://sandbox.invalid}
+      KIWIBI_PROXY_STATUS: ${KIWIBI_STATUS_URL:-http://status.invalid}
     ports:
       - "80:80"
       - "443:443"

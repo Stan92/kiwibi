@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 const port = 5141;
 const aiPort = 5142;
 const adminPort = 5144;
+export const adminUrl = `http://localhost:${adminPort}`;
 const sandboxPort = 5145;
 /** Les capteurs du commerce et Zigbee2MQTT, avec leur propre rôle de base : même mot de passe que pour les essais du serveur. */
 export const intakePort = 5146;
@@ -83,9 +84,11 @@ const settings = {
   'Kiwibi:OpenRegistration': 'true',
   // Là où une application extérieure peut demander un accès.
   'Kiwibi:PublicUrl': `http://localhost:${port}`,
+  'Kiwibi:StatusUrl': `http://localhost:${adminPort}/status/`,
   'Kiwibi:Mqtt:Port': '1885',
-  // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Aucune carte ne s'y connecte.
-  'Kiwibi:Mqtt:DeviceUrl': 'mqtts://cartes.example:8883',
+  // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Le boîtier de e2e/machines.spec.ts s'y connecte.
+  'Kiwibi:Mqtt:DeviceUrl': 'mqtts://127.0.0.1:8885',
+  'Kiwibi:Mqtt:DeviceCertificate': '../../docker/mosquitto/certificates/ca.crt',
   'Kiwibi:Mqtt:Root': 'kiwibi-e2e',
   // Les capteurs du commerce sont proposés. Seul le faux Zigbee2MQTT (e2e/zigbee.spec.ts) se connecte, sur ce PC.
   'Kiwibi:Intake:Host': 'capteurs.example',
@@ -95,6 +98,7 @@ const settings = {
   'Kiwibi:Monitoring:PrometheusUrl': '',
   'Kiwibi:Geocoding:Url': '',
   'Kiwibi:Radio:DirectoryUrl': '',
+  'Kiwibi:Machines:ModelsUrl': `http://127.0.0.1:${aiPort}/mbmap`,
   'Kiwibi:Weather:Url': '',
   // Le direct est proposé, mais personne ne répond ici : e2e/live.spec.ts joue la caméra.
   'Kiwibi:Live:VideoUrl': 'http://127.0.0.1:9',

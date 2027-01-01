@@ -197,6 +197,9 @@ namespace Kiwibi.Admin.Persistence.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ServiceMails")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("TwoFactorChosen")
                         .HasColumnType("boolean");
 
@@ -533,6 +536,47 @@ namespace Kiwibi.Admin.Persistence.Migrations
                     b.HasKey("Name");
 
                     b.ToTable("ServicesSeen", "admin");
+                });
+
+            modelBuilder.Entity("Kiwibi.Admin.Domain.StatusDay", b =>
+                {
+                    b.Property<string>("Service")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Checks")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Worst")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Service", "Day");
+
+                    b.ToTable("StatusDays", "admin");
+                });
+
+            modelBuilder.Entity("Kiwibi.Admin.Domain.StatusSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SlowSeconds")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StatusSettings", "admin");
                 });
 
             modelBuilder.Entity("Kiwibi.Admin.Domain.SupportAccount", b =>

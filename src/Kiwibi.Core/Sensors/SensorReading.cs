@@ -102,14 +102,19 @@ public static partial class SensorReading
         }
         foreach (var value in wanted)
         {
-            if (!found.TryGetValue(value.Path, out var given)) continue;
-            if (value.Use == ValueUse.Measure)
-            {
-                if (given.Number is { } number && Convert(value, number) is { } measured) read.Measures[value.Code!] = measured;
-            }
-            else if (StateOf(value, given.Text) is { } state) read.States[value.Code!] = state;
+            if (found.TryGetValue(value.Path, out var given)) Take(read, value, given);
         }
         return read;
+    }
+
+    /// <summary>Range cette valeur d'après sa règle, qui a un code ; sans effet si elle ne dit rien.</summary>
+    public static void Take(SensorReadings read, ValueRule value, FoundValue given)
+    {
+        if (value.Use == ValueUse.Measure)
+        {
+            if (given.Number is { } number && Convert(value, number) is { } measured) read.Measures[value.Code!] = measured;
+        }
+        else if (StateOf(value, given.Text) is { } state) read.States[value.Code!] = state;
     }
 
     /// <summary>Dans l'unité de Kiwibi ; null si le capteur n'avait rien mesuré, ou se trompe.</summary>

@@ -1,0 +1,37 @@
+# De quoi essayer Kiwibi sur une machine neuve : les outils et, s'il le faut, les vrais PostgreSQL, Mosquitto et Redis.
+name: Préparer un essai
+description: Outils et services pour essayer Kiwibi
+inputs:
+  services:
+    description: Démarrer PostgreSQL, Mosquitto et Redis
+    default: 'true'
+  web:
+    description: Installer les paquets du front
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v6
+      if: inputs.services == 'true'
+      with: { global-json-file: global.json }
+    - uses: actions/setup-node@v7
+      if: inputs.web == 'true'
+      with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+    - name: Mots de passe de cet essai
+      if: inputs.services == 'true'
+      shell: bash
+      run: |
+        db=$(openssl rand -hex 24); mqtt=$(openssl rand -hex 24); redis=$(openssl rand -hex 24)
+        printf 'KIWIBI_DB_PASSWORD=%s\nKIWIBI_MQTT_PASSWORD=%s\nKIWIBI_REDIS_PASSWORD=%s\nKIWIBI_GRAFANA_PASSWORD=%s\n' \
+          "$db" "$mqtt" "$redis" "$(openssl rand -hex 24)" > .env
+        printf 'Kiwibi__DatabasePassword=%s\nKiwibi__Mqtt__Password=%s\nKiwibi__RedisPassword=%s\nKiwibi__Jwt__SigningKey=%s\n' \
+          "$db" "$mqtt" "$redis" "$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+    - name: PostgreSQL, Mosquitto et Redis
+      if: inputs.services == 'true'
+      shell: bash
+      run: docker compose -f compose.infrastructure.yaml up -d --build --wait postgres mosquitto redis
+    - name: Paquets du front
+      if: inputs.web == 'true'
+      shell: bash
+      working-directory: web
+      run: npm ci

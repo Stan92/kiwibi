@@ -1,13 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { MachineBoxes } from '../../core/machines';
+import { Sensors } from '../../core/sensors';
 import { mark } from '../../core/translation';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
 
-export type Addition = 'card' | 'sensor' | 'zigbee';
+export type Addition = 'card' | 'sensor' | 'zigbee' | 'machine';
 
-/** Ce que l'on ajoute. Ne s'ouvre que si cette installation reçoit aussi les capteurs du commerce. */
+/** Ce que l'on ajoute. Ne s'ouvre que s'il y a autre chose à proposer qu'une carte. */
 @Component({
   imports: [DialogFrame, RouterLink, TranslatePipe],
   template: `
@@ -28,9 +30,14 @@ export class AddChoice extends DialogBase {
   /** Null : fermée sans choisir. */
   choice: Addition | null = null;
 
+  private readonly open = inject(Sensors).open;
+  private readonly boxes = inject(MachineBoxes);
   protected readonly choices: { code: Addition; icon: string; color: string; name: string; detail: string }[] = [
     { code: 'card', icon: 'bi-cpu', color: 'other', name: mark('Une carte Kiwibi'), detail: mark('Un appareil qui utilise notre programme') },
-    { code: 'sensor', icon: 'bi-broadcast', color: 'temperature', name: mark('Un capteur du commerce'), detail: mark('Il envoie ses mesures en MQTT') },
-    { code: 'zigbee', icon: 'bi-diagram-3', color: 'gateway', name: mark('Zigbee2MQTT'), detail: mark("Tous ses appareils Zigbee d'un coup") },
+    ...(!this.open() ? [] : [
+      { code: 'sensor' as const, icon: 'bi-broadcast', color: 'temperature', name: mark('Un capteur du commerce'), detail: mark('Il envoie ses mesures en MQTT') },
+      { code: 'zigbee' as const, icon: 'bi-diagram-3', color: 'gateway', name: mark('Zigbee2MQTT'), detail: mark("Tous ses appareils Zigbee d'un coup") },
+    ]),
+    ...(this.boxes.allowed() ? [{ code: 'machine' as const, icon: 'bi-gear-wide-connected', color: 'heat', name: mark('Une machine Modbus'), detail: mark('Chambre froide, pompe, compteur : lue par un boîtier') }] : []),
   ];
 }

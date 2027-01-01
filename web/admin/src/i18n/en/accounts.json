@@ -269,5 +269,13 @@
   "Le lien sert une seule fois, pendant 7 jours, pour cette adresse seulement. Il marche même si les inscriptions sont fermées. Vous serez prévenu par e-mail quand le compte sera créé.": "The link works only once, for 7 days, for this address only. It works even when sign-ups are closed. You'll get an email when the account is created.",
   "Message personnel (facultatif)": "Personal message (optional)",
   "Nom du compte proposé (facultatif)": "Suggested account name (optional)",
-  "invitations": "invitations"
+  "invitations": "invitations",
+  "Chaque service est vérifié toutes les minutes. Une seule mauvaise réponse ne compte pas ; deux sur trois, il est dit « perturbé ». Vos annonces d'incident et de maintenance y paraissent aussi.": "Each service is checked every minute. A single bad answer does not count; two out of three, and it is shown as “degraded”. Your incident and maintenance announcements appear there too.",
+  "En panne après (vérifications de suite sans réponse)": "Down after (checks in a row without an answer)",
+  "Page d'état publique": "Public status page",
+  "Recevoir un e-mail quand le serveur de Kiwibi a un souci": "Get an email when the Kiwibi server has a problem",
+  "Réponse lente au-delà de (secondes)": "Slow answer above (seconds)",
+  "Seuils de la page d'état changés": "Status page thresholds changed",
+  "Seuils de la page d'état enregistrés.": "Status page thresholds saved.",
+  "Voir la page": "See the page"
 }

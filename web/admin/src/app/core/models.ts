@@ -25,6 +25,8 @@ export interface Me {
   language: Language | null;
   /** Reçoit un e-mail quand un client écrit au support. */
   helpMails: boolean;
+  /** Reçoit, s'il est super administrateur, les e-mails d'« État du service ». */
+  serviceMails: boolean;
 }
 
 /** « done » : connecté ; « two-factor » : second code ; « setup » : double authentification à régler. */
@@ -298,6 +300,7 @@ export const actionNames: Record<string, string> = {
   'fleet-thresholds-changed': mark("Seuils de l'état du parc changés"),
   'welcome-delay-changed': mark("Délai de l'accueil des nouveaux comptes changé"),
   'sandbox-limits-changed': mark('Limites du bac à sable changées'),
+  'status-rules-changed': mark("Seuils de la page d'état changés"),
   'assistant-question': mark("Question à l'assistant"),
   'need-reopened': mark('Question rouverte'),
   'support-suspend': mark('Suspension demandée'),

@@ -99,6 +99,8 @@ export interface Device {
   linked: boolean;
   /** Un capteur du commerce : rien à lui envoyer, et il se tait entre deux messages. */
   bought?: boolean;
+  /** Une machine Modbus, lue par un boîtier : rien à lui envoyer, et sa clé ne se montre pas. */
+  machine?: boolean;
   placeId: string;
   position: Position | null;
   online: boolean;
