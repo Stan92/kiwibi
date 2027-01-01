@@ -10,6 +10,9 @@ RUN dotnet publish src/Kiwibi.Intake -c Release -o /published
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /published .
+# Aucune autorité connue ici : .NET envoie alors toute la chaîne du certificat. Sinon il retire le maillon dont il connaît déjà
+# l'autorité, et un capteur ancien, qui ne connaît que la précédente, refuse la liaison. Ce programme n'appelle personne en TLS.
+ENV SSL_CERT_FILE=/aucune SSL_CERT_DIR=/aucune
 USER $APP_UID
 EXPOSE 8884
 ENTRYPOINT ["dotnet", "Kiwibi.Intake.dll"]
