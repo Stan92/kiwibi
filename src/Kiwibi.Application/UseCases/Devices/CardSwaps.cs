@@ -148,7 +148,7 @@ public sealed class CardSwaps(KiwibiDbContext db, CatalogCache catalogs, TimePro
         if (device.Contract?.Signals.Any(s => s.Code == signal) == true) return null;
         // Un événement du vocabulaire commun n'est connu qu'à son premier passage : son absence ne prouve rien.
         if (watched.Kind == AlertKind.Event) return own.Find(signal, SignalKind.Event) is null ? T("La nouvelle carte n'annonce pas cet événement.") : null;
-        if (watched.Kind is not (AlertKind.Measure or AlertKind.Change)) return null;
+        if (watched.Kind is not (AlertKind.Measure or AlertKind.Change or AlertKind.Battery)) return null;
         return device.Latest.Any(l => l.At >= device.Swap!.At && (l.Metric == signal || l.Metric.StartsWith(signal + ".", StringComparison.Ordinal)))
             ? null : T("La nouvelle carte n'a pas encore envoyé cette mesure.");
     }

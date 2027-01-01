@@ -3,6 +3,7 @@ using System.Globalization;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
@@ -119,6 +120,7 @@ public sealed class AlertRuleCheck(KiwibiDbContext db, CatalogCache catalogs, Si
             AlertKind.Change when rule.Comparison is null || rule.Threshold is not > 0 || !double.IsFinite(rule.Threshold.Value) => T("Dites de combien la mesure doit changer."),
             AlertKind.Change => rule.Minutes is >= Variations.Shortest and <= Variations.Longest ? null : T("Une variation se mesure sur 15 minutes à 24 heures."),
             AlertKind.Event => rule.Signal is not null && catalog.Find(rule.Signal, SignalKind.Event) is not null ? null : T("Cet événement n'existe pas."),
+            AlertKind.Battery => rule.Minutes is >= BatteryNotice.Shortest and <= BatteryNotice.Longest ? null : T("Kiwibi prévient de 1 à 24 heures avant la fin de la batterie."),
             // Le reste est vérifié à part : SilenceCheck.
             AlertKind.Silence => null,
             AlertKind.Online => delay ? null : T("La durée d'absence va de 0 à 24 heures."),
@@ -155,7 +157,8 @@ public sealed class SaveAlertRuleHandler(KiwibiDbContext db, AlertRuleCheck chec
         (rule.RoomId, rule.Urgent) = (command.RoomId, command.Urgent);
         HouseMode[] modes = [.. (command.Modes ?? []).Distinct().Order()];
         if (!modes.SequenceEqual(rule.Modes)) rule.Modes = modes;
-        rule.Signal = command.Kind is AlertKind.Offline or AlertKind.Online or AlertKind.Silence ? null : command.Signal;
+        rule.Signal = command.Kind is AlertKind.Offline or AlertKind.Online or AlertKind.Silence ? null
+            : command.Kind == AlertKind.Battery ? BatteryReader.Metric : command.Signal;
         (rule.Comparison, rule.Threshold) = measured ? (command.Comparison, command.Threshold) : (null, null);
         (rule.State, rule.Element) = command.Kind == AlertKind.State ? (command.State, command.Element) : (null, null);
         rule.Minutes = command.Kind == AlertKind.Event ? 0 : command.Minutes;

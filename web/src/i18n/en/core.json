@@ -253,5 +253,20 @@
   "pendant {{delay}}": "for {{delay}}",
   "{{count}} fois, la dernière : {{date}}": "{{count}} times, last: {{date}}",
   "« {{name}} » n'a pas abouti": "“{{name}}” did not go through",
-  "{{count}} min": "{{count}} min"
+  "{{count}} min": "{{count}} min",
+  "moins d'une heure": "less than an hour",
+  "environ 1 heure": "about 1 hour",
+  "environ {{count}} heures": "about {{count}} hours",
+  "environ {{count}} jours": "about {{count}} days",
+  "plus de 2 mois": "more than 2 months",
+  "Pas encore de prévision": "No forecast yet",
+  "Kiwibi attend d'avoir vu cette batterie se vider une fois entièrement, jusqu'à 5 %.": "Kiwibi needs to see this battery run all the way down once, to 5%.",
+  "Pas de prévision en ce moment": "No forecast right now",
+  "Le niveau ne baisse pas assez pour en dire la fin.": "The level is not dropping enough to tell when it will run out.",
+  "Batterie presque vide": "Battery almost empty",
+  "L'appareil peut s'éteindre d'un moment à l'autre.": "The device may turn off at any moment.",
+  "Vide dans {{left}}": "Empty in {{left}}",
+  "D'après sa dernière décharge complète, le {{day}}. Une estimation : elle change avec l'usage.": "Based on its last full discharge, on {{day}}. An estimate: it changes with use.",
+  "Batterie vide dans moins de {{delay}}": "Battery empty in less than {{delay}}",
+  "{{text}} ({{level}})": "{{text}} ({{level}})"
 }

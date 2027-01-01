@@ -3,7 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors';
-import { Home, Homes } from '../../core/homes';
+import { HomeWay } from '../../core/guides';
+import { Home, Homes, addable } from '../../core/homes';
 import { Park } from '../../core/park';
 import { Sensor, SensorAccess, Sensors } from '../../core/sensors';
 import { Toasts } from '../../core/toasts';
@@ -32,14 +33,16 @@ export class SensorActions {
     return (await this.dialogs.open(AddChoice, {})).choice;
   }
 
-  /** Relie un Zigbee2MQTT, puis propose ses appareils dès qu'il se connecte. Rend vrai s'il a été ajouté. */
-  async addHome(): Promise<boolean> {
-    const { access } = await this.dialogs.open(HomeDialog, {});
+  /** Relie un Zigbee2MQTT, puis propose ses appareils dès qu'il se connecte. « way » : depuis le guide, qui sait ce que la personne a déjà. */
+  async addHome(way?: HomeWay): Promise<boolean> {
+    const { access } = await this.dialogs.open(HomeDialog, { guided: !!way });
     if (!access) return false;
     this.homes.reload();
-    const { arrived } = await this.dialogs.open(HomeAccessDialog, { access });
+    const { arrived } = await this.dialogs.open(HomeAccessDialog, { access, way });
     const home = arrived ? this.homes.all()?.find((h) => h.id === access.id) : undefined;
-    if (home) await this.admitThings(home);
+    // Tout neuf, il n'a encore aucun appareil : rien à choisir.
+    if (home && addable(home).length) await this.admitThings(home);
+    else if (home) this.toasts.success(t('« {{name}} » est relié à Kiwibi.', { name: home.name }));
     return true;
   }
 
@@ -50,6 +53,13 @@ export class SensorActions {
     this.park.reload();
     this.toasts.success(t('Ajoutés.'));
     return true;
+  }
+
+  /** Crée un capteur, sans montrer son mot de passe : c'est à l'appelant de le faire. Null : abandonné. */
+  async create(): Promise<SensorAccess | null> {
+    const { access } = await this.dialogs.open(SensorDialog, {});
+    if (access) this.sensors.reload();
+    return access;
   }
 
   /** En ajoute un, ou plusieurs à la suite. Rend vrai si au moins un a été ajouté. */
@@ -83,10 +93,15 @@ export class SensorActions {
   /** La première fois : il devient un appareil, et sa page s'ouvre. */
   async admit(sensor: Sensor): Promise<void> {
     if (!(await this.qualify(sensor))) return;
+    this.settled(sensor);
+    await this.router.navigate(['/devices', sensor.id]);
+  }
+
+  /** Il vient de devenir un appareil. */
+  settled(sensor: Pick<Sensor, 'name'>): void {
     this.sensors.reload();
     this.park.reload();
     this.toasts.success(t('« {{name}} » est prêt.', { name: sensor.name }));
-    await this.router.navigate(['/devices', sensor.id]);
   }
 
   async silence(sensor: Pick<Sensor, 'id' | 'name'>): Promise<boolean> {
@@ -99,8 +114,15 @@ export class SensorActions {
     await this.admit(sensor);
   }
 
-  /** « zigbee » : un Zigbee2MQTT, dont tous les appareils seront coupés en attendant. */
-  async renew(sensor: Pick<Sensor, 'id' | 'name'>, zigbee = false): Promise<void> {
+  async renew(sensor: Pick<Sensor, 'id' | 'name'>, zigbee = false, way?: HomeWay): Promise<void> {
+    const access = await this.newPassword(sensor, zigbee);
+    if (!access) return;
+    if (zigbee) await this.dialogs.open(HomeAccessDialog, { access, way, renewed: true });
+    else await this.dialogs.open(SensorAccessDialog, { access, renewed: true });
+  }
+
+  /** « zigbee » : un Zigbee2MQTT, dont tous les appareils seront coupés en attendant. Null : abandonné. */
+  async newPassword(sensor: Pick<Sensor, 'id' | 'name'>, zigbee = false): Promise<SensorAccess | null> {
     let access: SensorAccess | null = null;
     await this.dialogs.confirm(
       t('Changer le mot de passe'),
@@ -109,7 +131,7 @@ export class SensorActions {
       t('Changer le mot de passe'),
       async () => { access = await firstValueFrom(this.http.post<SensorAccess>(`/api/sensors/${sensor.id}/password`, null)); },
     );
-    if (access) await this.dialogs.open<SensorAccessDialog | HomeAccessDialog>(zigbee ? HomeAccessDialog : SensorAccessDialog, { access, renewed: true });
+    return access;
   }
 
   /** Permettre de commander une prise, ou l'interdire de nouveau. Rend vrai si c'est fait. */

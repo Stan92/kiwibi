@@ -4,7 +4,7 @@ Une **règle d'alerte** dit à Kiwibi quand vous prévenir : une carte qui ne r�
 
 > Seuls le **super administrateur** et les **administrateurs** créent et modifient les règles. Un simple utilisateur voit les règles et les alertes de ses lieux.
 
-## Les sept sortes de règles
+## Les huit sortes de règles
 
 | De quoi voulez-vous être prévenu ? | Ce qui ouvre l'alerte |
 |---|---|
@@ -14,6 +14,7 @@ Une **règle d'alerte** dit à Kiwibi quand vous prévenir : une carte qui ne r�
 | **Quelque chose dure trop** | Une porte reste ouverte, une ampoule reste allumée… pendant plus de N minutes. |
 | **Un appareil ne répond plus** | La carte ne s'est plus manifestée depuis plus de N minutes (10 par défaut). |
 | **Un appareil revient** | La carte revient après une absence de plus de N minutes (0 : à chaque retour). Une toute première connexion prévient toujours. |
+| **Une batterie sera bientôt vide** | La batterie d'un appareil sera vide dans moins de 2, 6 ou 24 heures. |
 | **Aucun signe** | Rien ne bouge dans un lieu pendant plusieurs heures : ni mouvement, ni porte. |
 
 Les mesures et les événements proposés sont ceux que vos cartes annoncent.
@@ -37,6 +38,15 @@ Si vous n'avez encore aucune règle, la page propose des exemples tout prêts : 
 Choisissez la mesure, **Monte** ou **Baisse**, **De combien** et **En combien de temps**. Kiwibi relit les sept derniers jours : la plus grande variation habituelle, et combien de fois la règle aurait prévenu. Avec moins d'un jour de mesures, il dit qu'il ne peut pas encore répondre.
 
 L'alerte se termine quand la mesure ne monte (ou ne baisse) plus aussi vite ; cela ne veut pas dire qu'elle est revenue à la normale.
+
+### Une batterie bientôt vide
+
+Kiwibi retient comment la batterie de chaque appareil s'est vidée la dernière fois, et s'en sert pour dire quand elle le sera de nouveau. Choisissez d'être prévenu **2 heures**, **6 heures** ou **24 heures avant**.
+
+- Il faut que Kiwibi ait vu cette batterie se vider une fois entièrement, jusqu'à 5 %. Avant, il ne peut pas prévenir : gardez une règle **Une mesure dépasse une valeur**, batterie au-dessous de 20 % par exemple.
+- C'est une estimation : elle change avec l'usage.
+- L'alerte se termine quand la batterie est rechargée.
+- Un capteur à pile met des mois à se vider : Kiwibi ne sait pas en prévoir la fin. Pour lui aussi, préférez un seuil.
 
 ### « Aucun signe » : veiller sur un proche
 

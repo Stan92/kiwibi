@@ -3,7 +3,7 @@ import { Component, OnInit, computed, effect, inject, linkedSignal, signal, untr
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom, map } from 'rxjs';
-import { AlertKind, AlertRule, Comparison, RuleDraft, changeSpans, delayText, ruleText } from '../../core/alerts';
+import { AlertKind, AlertRule, Comparison, RuleDraft, batteryNotice, batteryNotices, changeSpans, delayText, ruleText } from '../../core/alerts';
 import { Catalog, DeviceReports, Signal } from '../../core/catalog';
 import { label } from '../../core/elements';
 import { PageError } from '../../core/errors';
@@ -39,6 +39,7 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
   { code: 'state', name: mark('Quelque chose dure trop'), example: mark('La porte reste ouverte'), icon: 'bi-hourglass-split' },
   { code: 'offline', name: mark('Un appareil ne répond plus'), example: mark('Depuis plus de 10 minutes'), icon: 'bi-wifi-off' },
   { code: 'online', name: mark('Un appareil revient'), example: mark('Après une absence'), icon: 'bi-wifi' },
+  { code: 'battery', name: mark('Une batterie sera bientôt vide'), example: mark('La montre, 2 heures avant'), icon: 'bi-battery-half' },
   { code: 'silence', name: mark('Aucun signe'), example: mark('Rien ne bouge chez un proche'), icon: 'bi-person-heart' },
 ];
 
@@ -241,6 +242,20 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
               [minutes]="current().minutes" (minutesChange)="form.controls.minutes.setValue($event)" [(value)]="silence"
             />
           }
+          @case ('battery') {
+            <div class="form-label" id="rule-notice-title">{{ 'Me prévenir' | translate }}</div>
+            <div class="btn-group w-100" role="group" aria-labelledby="rule-notice-title" aria-describedby="rule-notice-help">
+              @for (one of notices(); track one) {
+                <button
+                  type="button" class="btn btn-plain" [class.active]="current().minutes === one" [attr.aria-pressed]="current().minutes === one"
+                  (click)="form.controls.minutes.setValue(one)"
+                >{{ '{{delay}} avant' | translate: { delay: delayText(one) } }}</button>
+              }
+            </div>
+            <div class="form-text" id="rule-notice-help">
+              {{ "Kiwibi se fie à la dernière décharge complète de chaque appareil. Tant qu'il n'en a pas vu une, jusqu'à 5 %, il ne peut pas prévenir." | translate }}
+            </div>
+          }
           @case ('online') {
             <label class="form-label" for="rule-minutes">{{ 'Après une absence de plus de (minutes)' | translate }}</label>
             <input id="rule-minutes" type="number" min="0" max="1440" class="form-control" formControlName="minutes" aria-describedby="rule-minutes-help" />
@@ -383,6 +398,7 @@ export class RuleDialog extends DialogBase implements OnInit {
   }
 
   protected possible(kind: AlertKind): boolean {
+    if (kind === 'battery') return this.measures().some((s) => s.code === 'battery');
     return kind === 'measure' || kind === 'change' ? this.measures().length > 0 : kind === 'event' ? this.events().length > 0 : true;
   }
 
@@ -453,7 +469,7 @@ export class RuleDialog extends DialogBase implements OnInit {
     // Une panne ou un état se juge après un délai ; un dépassement, par défaut, dès qu'il arrive.
     // Un appareil d'un autre lieu n'est plus dans la liste.
     this.form.controls.placeId.valueChanges.subscribe(() => this.form.controls.deviceId.setValue(''));
-    this.form.controls.kind.valueChanges.subscribe((kind) => this.form.controls.minutes.setValue(kind === 'offline' || kind === 'state' ? 10 : kind === 'change' ? 60 : kind === 'silence' ? firstSilenceMinutes : 0));
+    this.form.controls.kind.valueChanges.subscribe((kind) => this.form.controls.minutes.setValue(kind === 'offline' || kind === 'state' ? 10 : kind === 'change' ? 60 : kind === 'silence' ? firstSilenceMinutes : kind === 'battery' ? batteryNotice : 0));
   }
 
   /** La règle, telle que la fenêtre la décrit en ce moment. */
@@ -462,7 +478,7 @@ export class RuleDialog extends DialogBase implements OnInit {
     const [deviceId, measured] = [this.target(), kind === 'measure' || kind === 'change'];
     return {
       name: name.trim(), kind, placeId: deviceId ? null : placeId, roomId: this.roomId(), deviceId,
-      signal: measured ? measure : kind === 'event' ? event : kind === 'state' ? signal : null,
+      signal: measured ? measure : kind === 'event' ? event : kind === 'state' ? signal : kind === 'battery' ? 'battery' : null,
       state: kind === 'state' ? state : null,
       element: (kind === 'state' && deviceId && element) || null,
       comparison: measured ? comparison : null,
@@ -485,6 +501,9 @@ export class RuleDialog extends DialogBase implements OnInit {
   protected readonly placeName = computed(() => this.park.placeName(this.watchedPlace()));
   /** Une règle créée avec une autre durée la garde dans la liste. */
   protected readonly spans = computed(() => [...new Set([...changeSpans, this.current().kind === 'change' ? this.current().minutes : 60])].sort((a, b) => a - b));
+
+  /** Les délais proposés, et celui que la règle a déjà. */
+  protected readonly notices = computed(() => [...new Set([...batteryNotices, this.current().kind === 'battery' ? this.current().minutes : batteryNotice])].sort((a, b) => a - b));
 
   private holderName(): string {
     const { deviceId, roomId } = this.current();

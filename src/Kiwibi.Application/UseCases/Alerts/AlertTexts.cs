@@ -66,6 +66,7 @@ internal static class AlertTexts
         var at = LocalTimes.Say(end, zone);
         if (alert.Rule.Kind == AlertKind.Silence && alert.Unsure) return T($"Un détecteur au moins répond de nouveau depuis le {at} : Kiwibi surveille.");
         if (alert.Rule.Kind == AlertKind.Silence && alert.LastAt > alert.Since) return T($"Un signe le {LocalTimes.Say(alert.LastAt, zone)}.");
+        if (alert.Rule.Kind == AlertKind.Battery) return T($"Rechargée le {at}.");
         if (alert.Rule.Kind != AlertKind.Change) return T($"Le problème a pris fin le {at}.");
         var value = Quantity(alert, catalog)(alert.Value ?? 0);
         return alert.Rule.Comparison == Comparison.Above
@@ -80,6 +81,7 @@ internal static class AlertTexts
         if (rule.Kind == AlertKind.Online) return T($"Cet appareil est en ligne depuis le {since}.");
         if (rule.Kind == AlertKind.Silence) return DescribeSilence(alert, since);
         if (rule.Kind == AlertKind.State) return DescribeState(alert, rule, catalog, since);
+        if (rule.Kind == AlertKind.Battery) return T($"Batterie vide dans moins de {Span(rule.Minutes)}, d'après sa dernière décharge complète. Dernier niveau reçu : {Quantity(alert, catalog)(alert.Value ?? 0)}.");
         var name = Find(alert, catalog)?.Name ?? rule.Signal!;
         if (rule.Kind == AlertKind.Event) return T($"{name} : signalé le {since}.");
         var number = Quantity(alert, catalog);
@@ -106,7 +108,7 @@ internal static class AlertTexts
     }
 
     private static Signal? Find(Alert alert, Catalog catalog) => catalog.For(alert.Device!.Contract)
-        .Find(alert.Rule!.Signal!, alert.Rule.Kind.IsMeasured() ? SignalKind.Measure : SignalKind.Event);
+        .Find(alert.Rule!.Signal!, alert.Rule.Kind.IsMeasured() || alert.Rule.Kind == AlertKind.Battery ? SignalKind.Measure : SignalKind.Event);
 
     private static Func<double, Quantity> Quantity(Alert alert, Catalog catalog)
     {

@@ -10,7 +10,7 @@ import { Session } from './session';
 import { Silence, SilenceDraft, silenceText } from './silence';
 import { t } from './translation';
 
-export type AlertKind = 'offline' | 'measure' | 'event' | 'online' | 'state' | 'change' | 'silence' | 'mode';
+export type AlertKind = 'offline' | 'measure' | 'event' | 'online' | 'state' | 'change' | 'silence' | 'mode' | 'battery';
 export type Comparison = 'above' | 'below';
 
 /** Ce qu'une règle surveille. */
@@ -105,6 +105,10 @@ export interface AlertPreference {
 /** Les durées sur lesquelles une variation se mesure, en minutes. */
 export const changeSpans = [15, 30, 60, 180, 360, 720, 1440];
 
+/** Combien de temps avant la fin d'une batterie être prévenu, en minutes ; le premier est proposé d'office. */
+export const batteryNotices = [120, 360, 1440];
+export const batteryNotice = batteryNotices[0];
+
 /** « 5 minutes », « 1 heure », « 1 h 30 ». */
 export function delayText(minutes: number): string {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
@@ -136,6 +140,7 @@ function watchText(rule: Watch, words: Vocabulary): string {
   if (rule.kind === 'online') {
     return rule.minutes ? t('De retour en ligne après plus de {{delay}} d\'absence', { delay: delayText(rule.minutes) }) : t('Dès son arrivée en ligne');
   }
+  if (rule.kind === 'battery') return t('Batterie vide dans moins de {{delay}}', { delay: delayText(rule.minutes) });
   if (rule.kind === 'state') {
     const text = stateText(rule, words);
     return rule.minutes ? t('{{text}} pendant plus de {{delay}}', { text, delay: delayText(rule.minutes) }) : text;
@@ -178,6 +183,10 @@ export function alertText(alert: Alert, words: Vocabulary): string {
   }
   if (alert.kind === 'online') return alert.count > 1 ? t('En ligne, {{count}} fois', { count: alert.count }) : t('En ligne');
   if (alert.kind === 'state') return stateText(alert, words);
+  if (alert.kind === 'battery') {
+    const text = t('Batterie vide dans moins de {{delay}}', { delay: delayText(alert.minutes ?? batteryNotice) });
+    return alert.value === null ? text : t('{{text}} ({{level}})', { text, level: words.measure({ metric: 'battery', value: alert.value }) });
+  }
   const name = words.name(alert.signal ?? '');
   if (alert.kind === 'event') return alert.count > 1 ? t('{{name}}, {{count}} fois', { name, count: alert.count }) : name;
   const metric = alert.signal ?? '';

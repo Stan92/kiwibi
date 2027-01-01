@@ -262,6 +262,7 @@ export class Shell {
     { link: '/automations', icon: 'bi-diagram-2', name: t('Automatismes') },
     { link: '/alerts', icon: 'bi-bell', name: t('Alertes'), count: this.alerts.count() ?? 0, unit: t(' en cours'), urgent: true },
     { link: '/places', also: ['/map'], icon: 'bi-geo-alt', name: t('Lieux et carte') },
+    { link: '/help', icon: 'bi-question-circle', name: t('Aide') },
   ]);
   /** Ce que l'on ouvre de temps en temps. Vide pour un simple utilisateur : « Gérer » n'apparaît pas. */
   protected readonly managePages = computed<MenuPage[]>(() => {

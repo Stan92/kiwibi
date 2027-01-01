@@ -78,6 +78,8 @@ The device's readings, with their chart.
 
 The gray band behind temperature or humidity shows what is **usual** in your home at that time of day. It appears after two weeks of readings, on charts of up to 7 days.
 
+For a **battery** that is running down, Kiwibi tells how long until it is empty, based on the same device's last full discharge. The forecast is dotted on the chart, and **Notify me before** prepares the alert rule. Until it has seen a full discharge, down to 5%, it says so.
+
 **Show values** shows the same figures as a table. The chart updates by itself.
 
 Below the readings, **Status** sums up the board's health when it reports it: disconnections, time online, Wi-Fi signal, last start.

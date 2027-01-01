@@ -16,7 +16,8 @@ namespace Kiwibi.Application.Dashboard;
 public sealed record SilentDeviceView(string Id, string Name, Guid PlaceId, Guid? RoomId, DateTimeOffset LastSeenAt);
 
 /// <param name="Name">L'appareil, ou l'objet derrière lui.</param>
-public sealed record LowBatteryView(string DeviceId, string Name, Guid PlaceId, double Percent);
+/// <param name="Hours">Dans combien d'heures elle sera vide, si Kiwibi le sait.</param>
+public sealed record LowBatteryView(string DeviceId, string Name, Guid PlaceId, double Percent, double? Hours = null);
 
 /// <param name="Reason">Pourquoi Kiwibi l'a suspendu de lui-même.</param>
 public sealed record StoppedScenarioView(Guid Id, string Name, string Reason);
@@ -71,13 +72,13 @@ public sealed record GetDashboard;
 
 public sealed class GetDashboardHandler(
     KiwibiDbContext db, Problems problems, CurrentAccount current, FleetCache fleet, CatalogCache catalogs, TimeProvider clock,
-    IQueryHandler<ListAlerts, Page<AlertView>> alerts, IQueryHandler<ListUnusual, List<UnusualView>> unusual) : IQueryHandler<GetDashboard, DashboardView>
+    IQueryHandler<ListAlerts, Page<AlertView>> alerts, IQueryHandler<ListUnusual, List<UnusualView>> unusual, BatteryReader batteries) : IQueryHandler<GetDashboard, DashboardView>
 {
     /// <summary>L'accueil montre l'essentiel : au-delà, chaque sujet a sa page.</summary>
     public const int MaxWatched = 50;
     public const int ThingsPerRoom = 4;
     public const int MaxUnusual = 3;
-    private const string Battery = "battery";
+    private const string Battery = BatteryReader.Metric;
     /// <summary>Ce qui se comprend par la dernière chose annoncée : « Porte fermée, il y a 3 h ».</summary>
     private static readonly string[] Watchers = ["contact", Categories.Motion, Categories.Camera];
     /// <summary>Plus vieux, un événement ne dit plus rien du présent, et le journal n'a pas à être relu en entier.</summary>
@@ -117,6 +118,8 @@ public sealed class GetDashboardHandler(
         var open = (await alerts.HandleAsync(new ListAlerts(OnlyOpen: true, 1, Size: MaxWatched, Grouped: true), stop)).Items;
         var since = clock.GetUtcNow() - Silence;
         var limit = (await fleet.GetAsync(stop)).BatteryPercent;
+        string[] powered = [.. devices.Where(d => d.Online && d.Latest.Any(l => l.Metric == Battery)).Select(d => d.Id)];
+        var ends = powered.Length == 0 ? [] : await batteries.ReadAsync(powered, clock.GetUtcNow(), stop);
         bool Cited(string device, string signal) => open.Any(a => a.DeviceId == device && a.Signal?.Split('.')[^1] == signal);
 
         return new WatchView(
@@ -124,7 +127,7 @@ public sealed class GetDashboardHandler(
             [.. expected.Where(d => !d.Online && d.LastSeenAt < since && open.All(a => a.DeviceId != d.Id && a.Outage?.Devices.Any(o => o.Id == d.Id) != true))
                 .OrderByDescending(d => d.LastSeenAt).Take(MaxWatched)
                 .Select(d => new SilentDeviceView(d.Id, d.Name, d.PlaceId, d.RoomId, d.LastSeenAt!.Value))],
-            [.. devices.Where(d => !Cited(d.Id, Battery)).SelectMany(d => Batteries(d, language)).Where(b => b.Percent < limit)
+            [.. devices.Where(d => !Cited(d.Id, Battery)).SelectMany(d => Batteries(d, ends.GetValueOrDefault(d.Id), language)).Where(b => b.Percent < limit || b.Hours is not null)
                 .OrderBy(b => b.Percent).Take(MaxWatched)],
             // Seuls ceux qui peuvent le reprendre en sont prévenus.
             current.Role == MemberRole.User ? [] : await db.Scenarios.Where(s => !s.Enabled && s.Suspended != null)
@@ -146,10 +149,10 @@ public sealed class GetDashboardHandler(
         return reports.Where(r => r.Last is not null).ToDictionary(r => r.Id, r => r.Last!);
     }
 
-    private static IEnumerable<LowBatteryView> Batteries(Seen device, string language)
+    private static IEnumerable<LowBatteryView> Batteries(Seen device, BatteryForecast? end, string language)
     {
         foreach (var latest in device.Latest.Where(l => l.Metric == Battery))
-            yield return new LowBatteryView(device.Id, device.Name, device.PlaceId, latest.Value);
+            yield return new LowBatteryView(device.Id, device.Name, device.PlaceId, latest.Value, end is { IsSoon: true } ? end.Left!.Value.TotalHours : null);
         foreach (var element in device.Elements)
             if (Number(element, Battery) is { } percent)
                 yield return new LowBatteryView(device.Id, NameOf(device, element, language), device.PlaceId, percent);

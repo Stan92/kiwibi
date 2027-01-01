@@ -1,0 +1,22 @@
+# Zigbee2MQTT, dans la maison : un Raspberry Pi 64 bits, ou tout ordinateur sous Linux avec Docker.
+# Aucun port n'est ouvert sur la box. Sa page web ne s'ouvre que depuis cet ordinateur.
+name: zigbee
+
+services:
+  zigbee2mqtt:
+    image: ghcr.io/koenkk/zigbee2mqtt:2
+    restart: unless-stopped
+    # Le temps d'enregistrer la liste des appareils en s'arrêtant.
+    stop_grace_period: 60s
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/app/data
+      - /run/udev:/run/udev:ro
+    devices:
+      # L'antenne : son chemin dans /dev/serial/by-id, écrit dans .env.
+      - "${STICK:?Antenne absente de .env}:/dev/ttyACM0"
+    logging:
+      options: { max-size: 10m, max-file: "3" }

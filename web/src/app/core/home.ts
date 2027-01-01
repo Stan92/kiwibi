@@ -8,7 +8,8 @@ export interface Watch {
   alerts: Alert[];
   /** Muets depuis plus d'une heure, et cités par aucune alerte. */
   offline: { id: string; name: string; placeId: string; roomId: string | null; lastSeenAt: string }[];
-  batteries: { deviceId: string; name: string; placeId: string; percent: number }[];
+  /** Faibles, ou bientôt vides : « hours » dit alors dans combien d'heures. */
+  batteries: { deviceId: string; name: string; placeId: string; percent: number; hours?: number | null }[];
   /** Ceux que Kiwibi a suspendus de lui-même. */
   scenarios: { id: string; name: string; reason: string }[];
 }

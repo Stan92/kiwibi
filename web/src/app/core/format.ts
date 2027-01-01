@@ -13,6 +13,9 @@ export const time = (date: string): string => clock().format(new Date(date));
 
 const dayFormat = dateFormat({ dateStyle: 'medium' });
 
+/** « 24 déc. 2026 » pour un instant, à l'heure de ce navigateur. */
+export const dateOnly = (date: string): string => dayFormat().format(new Date(date));
+
 /** « 24 déc. 2026 » pour le jour « 2026-12-24 ». */
 export const day = (date: string): string => dayFormat().format(new Date(`${date}T00:00`));
 

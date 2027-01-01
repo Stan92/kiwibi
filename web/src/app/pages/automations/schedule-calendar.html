@@ -56,7 +56,7 @@
 
   <!-- Une fois sur toute la largeur : le jour, et la semaine sur téléphone. -->
   <ng-template #wide let-s>
-    <button type="button" class="kb-cal-time" [class]="'tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" (click)="choose(s, $any($event.currentTarget))">
+    <button type="button" class="kb-cal-time" [class]="'tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" [attr.data-key]="s.key" (click)="choose(s, $any($event.currentTarget))">
       <i class="bi" [class]="s.icon" aria-hidden="true"></i>
       <span class="flex-grow-1">
         <span class="kb-cal-name">{{ s.name }}, {{ s.what }}</span>
@@ -117,7 +117,7 @@
               @for (day of row.days; track day.key) {
                 <div class="kb-cal-cell" [class.today]="day.today">
                   @for (s of day.times; track s.key) {
-                    <button type="button" class="kb-cal-time" [class]="'kb-kind-' + s.color + ' tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" (click)="choose(s, $any($event.currentTarget))">
+                    <button type="button" class="kb-cal-time" [class]="'kb-kind-' + s.color + ' tone-' + s.tone" [class.past]="s.past" [class.chosen]="s.key === chosenKey()" [attr.aria-label]="label(s)" [attr.data-key]="s.key" (click)="choose(s, $any($event.currentTarget))">
                       <span class="kb-cal-hour">
                         <i class="bi" [class]="s.icon" aria-hidden="true"></i>{{ s.hour }}
                         @if (s.conflict) { <i class="bi bi-exclamation-triangle-fill kb-cal-warn sign" [title]="'En même temps que {{other}}' | translate: { other: s.conflict }" aria-hidden="true"></i> }

@@ -1,0 +1,21 @@
+# Collez le texte de Kiwibi juste en dessous de cette ligne.
+
+
+# Ne changez rien à partir d'ici, sauf « adapter » si votre antenne n'est pas une SONOFF ZBDongle-P :
+# https://www.zigbee2mqtt.io/guide/adapters/
+version: 5
+serial:
+  port: /dev/ttyACM0
+  adapter: zstack
+frontend:
+  enabled: true
+homeassistant:
+  enabled: false
+# Au premier démarrage, Zigbee2MQTT remplace GENERATE par la clé de votre réseau. Gardez ce fichier :
+# sans elle, il faut ajouter de nouveau tous les appareils.
+advanced:
+  log_level: info
+  log_output: [console]
+  network_key: GENERATE
+  pan_id: GENERATE
+  ext_pan_id: GENERATE

@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { guideCards } from '../core/guides';
 import { Session } from '../core/session';
 import { Theme } from '../core/theme';
 import { t } from '../core/translation';
@@ -31,6 +32,8 @@ export class KiwibiSearch implements SearchSource {
       { link: '/fleet', name: t('État du parc'), icon: 'bi-heart-pulse' },
       { link: '/history', name: t('Historique'), icon: 'bi-clock-history', words: t('Réglages changés'), shown: this.manager },
       { link: '/account', name: t('Mon compte'), icon: 'bi-person-gear', words: t('Mot de passe, double authentification, e-mails, notifications, taille du texte, contraste'), shown: () => this.session.member() },
+      { link: '/help', name: t('Aide'), icon: 'bi-question-circle', words: t('Installer, brancher, guide, mode d\'emploi') },
+      ...guideCards.filter((card) => !card.page).map((card) => ({ link: `/help/${card.code}`, name: t(card.name), icon: card.icon, words: `${t(card.detail)} ${t(card.words)}` })),
       { link: '/support', name: t('Aide et support'), icon: 'bi-life-preserver', words: t('Écrire au support'), shown: () => this.session.member() },
     ];
   }

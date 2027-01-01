@@ -95,6 +95,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/fleet/fleet').then((m) => m.FleetPage),
       },
       {
+        path: 'help',
+        title: mark('Aide - Kiwibi'),
+        loadComponent: () => import('./pages/guides/guides').then((m) => m.GuidesPage),
+      },
+      {
+        path: 'help/:guide',
+        title: mark('Guide - Kiwibi'),
+        loadComponent: () => import('./pages/guides/guide').then((m) => m.GuidePage),
+      },
+      {
         path: 'problems',
         title: mark('Problèmes - Kiwibi'),
         loadComponent: () => import('./pages/problems/problems').then((m) => m.Problems),

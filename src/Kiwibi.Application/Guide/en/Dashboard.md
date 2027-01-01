@@ -21,7 +21,7 @@ It includes:
 
 - open alerts;
 - devices that **have not responded for more than an hour**;
-- **low batteries**;
+- **low batteries**, or batteries running out;
 - scenarios that Kiwibi suspended by itself (for administrators).
 
 Beyond five, **Show all** reveals the rest.

@@ -345,9 +345,13 @@ export class ScheduleCalendarView {
   }
 
   protected close(): void {
-    if (!this.chosenKey()) return;
+    const key = this.chosenKey();
+    if (!key) return;
     this.chosenKey.set(null);
-    if (this.opener?.isConnected) this.opener.focus({ preventScroll: true });
+    // Le calendrier relu entre-temps a pu redessiner la fois touchée : c'est alors la nouvelle qui reprend la main.
+    const opener = this.opener?.isConnected ? this.opener
+      : [...this.body()!.nativeElement.querySelectorAll<HTMLElement>('[data-key]')].find((one) => one.dataset['key'] === key);
+    opener?.focus({ preventScroll: true });
   }
 
   /** Toucher ailleurs ferme la fiche, sauf dans ce qu'elle a elle-même ouvert. */

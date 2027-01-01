@@ -19,9 +19,17 @@ public enum AlertKind
     Silence,
     /// <summary>La maison entre dans un mode : « Absent ». Pour un scénario seulement, et sans appareil.</summary>
     Mode,
+    /// <summary>La batterie sera vide dans moins de tant de minutes, d'après sa dernière décharge complète.</summary>
+    Battery,
 }
 
 public enum Comparison { Above, Below }
+
+/// <summary>Combien de temps avant la fin d'une batterie on peut être prévenu, en minutes.</summary>
+public static class BatteryNotice
+{
+    public const int Shortest = 60, Usual = 120, Longest = 24 * 60;
+}
 
 /// <summary>De combien une mesure a bougé dans le sens surveillé, depuis son point le plus éloigné de la période.</summary>
 public static class Variations

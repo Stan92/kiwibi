@@ -78,6 +78,8 @@ Les mesures de l'appareil, avec leur courbe.
 
 La bande grise, derrière la température ou l'humidité, montre ce qui est **habituel** à cette heure-là chez vous. Elle apparaît après deux semaines de mesures, sur les courbes de 7 jours au plus.
 
+Pour une **batterie** qui se vide, Kiwibi dit dans combien de temps elle sera vide, d'après la dernière décharge complète du même appareil. La suite prévue est en pointillés sur la courbe, et **Me prévenir avant** prépare la règle d'alerte. Tant qu'il n'a pas vu une décharge complète, jusqu'à 5 %, il le dit.
+
 **Voir les valeurs** montre les mêmes chiffres en tableau. La courbe se met à jour seule.
 
 Sous les mesures, **État** résume la santé de la carte quand elle la donne : coupures, temps en ligne, signal Wi-Fi, dernier démarrage.

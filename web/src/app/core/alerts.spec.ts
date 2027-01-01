@@ -22,6 +22,11 @@ describe('alertes', () => {
     expect(alertText({ ...open, closedAt: '2026-12-30T15:10:00Z', value: -13.8 }, words)).toBe('Température : ne monte plus, -13,8 °C à la fin');
   });
 
+  it("dit la fin d'une batterie", () => {
+    expect(ruleText({ kind: 'battery', signal: 'battery', comparison: null, threshold: null, minutes: 120 }, words)).toBe('Batterie vide dans moins de 2 heures');
+    expect(alertText(alert({ kind: 'battery', signal: 'battery', minutes: 1440 }), words)).toBe('Batterie vide dans moins de 24 heures');
+  });
+
   it('ne donne une cause à une coupure que si les cartes la laissent penser', () => {
     const cut: Outage = { id: 'o', since: '', endedAt: null, devices: [1, 2, 3].map((n) => ({ id: `${n}`, name: `${n}` })), total: 3, whole: true, cause: 'unknown' };
     expect(outageTitle(cut, 'Maison')).toBe('Maison : 3 appareils ne répondent plus');

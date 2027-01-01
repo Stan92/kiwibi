@@ -78,6 +78,7 @@ public static class SettingHistory
         ["State"] = T("État qui dure"),
         ["Change"] = T("Mesure qui change vite"),
         ["Mode"] = T("Mode de la maison"),
+        ["Battery"] = T("Batterie bientôt vide"),
     };
 
     private static readonly Dictionary<string, Text> Comparisons = new()

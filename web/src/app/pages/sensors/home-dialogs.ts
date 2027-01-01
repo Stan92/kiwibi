@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { Catalog } from '../../core/catalog';
+import { HomeWay } from '../../core/guides';
 import { Home, Homes, ZigbeeThing, addable, guessRoom } from '../../core/homes';
 import { Park } from '../../core/park';
 import { refreshOnChange } from '../../core/refresh';
@@ -16,10 +18,13 @@ import { DialogFrame } from '../../shared/dialog-frame';
 
 /** Relier un Zigbee2MQTT. Après l'ajout, « access » contient ce qu'il faut y recopier. */
 @Component({
-  imports: [ReactiveFormsModule, DialogFrame, TranslatePipe],
+  imports: [ReactiveFormsModule, DialogFrame, RouterLink, TranslatePipe],
   template: `
     <kiwibi-dialog [heading]="'Relier Zigbee2MQTT' | translate" [label]="'Continuer' | translate" [busy]="busy()" [error]="error()" (save)="save()" (cancel)="close()">
-      <p>{{ "Vous avez déjà Zigbee2MQTT chez vous ? Ses appareils entrent dans Kiwibi, et se commandent d'ici." | translate }}</p>
+      @if (!guided) {
+        <p>{{ "Vous avez déjà Zigbee2MQTT chez vous ? Ses appareils entrent dans Kiwibi, et se commandent d'ici." | translate }}
+          <a routerLink="/help/zigbee" (click)="close()">{{ "Pas encore ? Comment l'installer" | translate }}</a></p>
+      }
       <div [formGroup]="form">
         <label class="form-label" for="home-name">{{ 'Son nom' | translate }}</label>
         <input id="home-name" class="form-control mb-3" formControlName="name" maxlength="60" />
@@ -35,6 +40,8 @@ import { DialogFrame } from '../../shared/dialog-frame';
 })
 export class HomeDialog extends DialogBase implements OnInit {
   access: SensorAccess | null = null;
+  /** Ouverte depuis le guide : il a déjà tout expliqué. */
+  guided = false;
 
   private readonly http = inject(HttpClient);
   protected readonly park = inject(Park);
@@ -56,12 +63,28 @@ export class HomeDialog extends DialogBase implements OnInit {
     <kiwibi-dialog
       [heading]="access.name" [label]="renewed ? ('Terminé' | translate) : ('Plus tard' | translate)" [closeOnly]="true" (save)="close()" (cancel)="close()"
     >
+      @if (!way) {
       <div class="kb-segments mb-3" role="group" [attr.aria-label]="'Votre installation' | translate">
         <button type="button" class="btn btn-plain" [class.active]="!shared()" [attr.aria-pressed]="!shared()" (click)="shared.set(false)">{{ 'Zigbee2MQTT seul' | translate }}</button>
         <button type="button" class="btn btn-plain" [class.active]="shared()" [attr.aria-pressed]="shared()" (click)="shared.set(true)">{{ 'Avec Home Assistant' | translate }}</button>
       </div>
+      }
       <ol class="ps-3 d-grid gap-3">
-        @if (shared()) {
+        @if (way === 'none') {
+          <li>
+            {{ 'Dans la fenêtre du petit ordinateur, ouvrez le fichier des réglages.' | translate }}
+            <div class="mt-2"><kiwibi-copy fieldId="home-open" [label]="'À recopier' | translate" value="cd ~/zigbee && nano data/configuration.yaml" /></div>
+          </li>
+          <li>
+            {{ "Collez ce texte tout en haut du fichier. S'il en contient déjà un, effacez d'abord l'ancien." | translate }}
+            <div class="mt-2"><kiwibi-copy fieldId="home-settings" [label]="'Votre texte' | translate" [value]="settings()" [lines]="6" /></div>
+          </li>
+          <li>{{ 'Enregistrez avec Ctrl + O, puis Entrée. Sortez avec Ctrl + X.' | translate }}</li>
+          <li>
+            {{ 'Démarrez Zigbee2MQTT. La première fois, il se télécharge.' | translate }}
+            <div class="mt-2"><kiwibi-copy fieldId="home-start" [label]="'À recopier, pour démarrer' | translate" value="chmod 600 data/configuration.yaml && docker compose up -d --force-recreate" [lines]="2" [wrap]="true" /></div>
+          </li>
+        } @else if (shared()) {
           <li>
             {{ 'Dans Home Assistant, créez le fichier /share/mosquitto/kiwibi.conf avec ce texte. Rien ne change dans Zigbee2MQTT.' | translate }}
             <div class="mt-2"><kiwibi-copy fieldId="home-settings" [label]="'À recopier' | translate" [value]="bridge()" [lines]="9" /></div>
@@ -94,10 +117,12 @@ export class HomeDialog extends DialogBase implements OnInit {
     </kiwibi-dialog>
   `,
 })
-export class HomeAccessDialog extends DialogBase {
+export class HomeAccessDialog extends DialogBase implements OnInit {
   access: SensorAccess = { id: '', name: '', host: '', port: 0, userName: '', password: '' };
   /** Un nouveau mot de passe, pas un nouveau Zigbee2MQTT. */
   renewed = false;
+  /** Son installation, si le guide l'a déjà demandée. */
+  way?: HomeWay;
   /** Il s'est connecté pendant que cette fenêtre était ouverte. */
   arrived = false;
 
@@ -128,6 +153,10 @@ export class HomeAccessDialog extends DialogBase {
       this.arrived = true;
       this.close();
     });
+  }
+
+  ngOnInit(): void {
+    this.shared.set(this.way === 'assistant');
   }
 }
 

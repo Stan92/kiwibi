@@ -581,6 +581,7 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   // Grise : ce n'est pas une mesure, seulement un repère derrière elle.
   .usual { fill: var(--kb-muted); opacity: .2; }
   .line { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ahead { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-dasharray: 5 5; }
   .dot { fill: var(--kb-chart); }
   .ring { stroke: var(--kb-inset); stroke-width: 2; }
 }
@@ -596,8 +597,20 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   li { display: flex; align-items: center; gap: .5rem; }
   span { width: 1.25rem; }
   .line { border-top: 2px solid var(--kb-chart); }
+  .ahead { border-top: 2px dashed var(--kb-chart); }
   .usual { height: .75rem; background: var(--kb-muted); opacity: .3; }
 }
+.kb-outlook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin-bottom: .75rem;
+
+  > .bi { font-size: 1.25rem; color: var(--kb-muted); }
+  > .kb-shrink { flex: 1 1 14rem; }
+}
+
 .kb-tip {
   position: absolute;
   top: 1.25rem;
@@ -2278,4 +2291,69 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .5rem .75rem;
   align-items: end;
   label > span { display: block; margin-bottom: .25rem; }
+}
+
+// L'aide : une colonne lisible, des schémas aux couleurs de la charte
+.kb-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 54rem;
+  margin-inline: auto;
+}
+.kb-guide-none { grid-column: 1 / -1; margin: 0; }
+.kb-guide-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
+.kb-guide-care { background: var(--kb-warn-tint); .bi { color: var(--kb-warn); } }
+.kb-guide .kb-guide-rail { margin: 0; }
+.kb-guide .kb-ways a { text-decoration: none; }
+// Une commande se voit en entier, sur autant de lignes qu'il faut.
+.kb-grow { field-sizing: content; }
+.kb-guide-rail a { display: block; color: inherit; text-decoration: none; }
+.kb-guide-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .625rem; > * { flex: 1 1 9rem; max-width: 18rem; } }
+.kb-guide-ways {
+  display: grid;
+  gap: .5rem;
+
+  @media (min-width: 768px) { grid-template-columns: repeat(3, 1fr); }
+  .btn { display: flex; align-items: center; gap: .75rem; padding: .75rem; text-align: left; }
+  .bi { font-size: 1.375rem; }
+  strong, small { display: block; }
+  small { font-weight: 400; color: var(--kb-muted); }
+}
+.kb-needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li { border-top: 1px solid var(--kb-border); }
+  label { display: flex; gap: .75rem; padding: .625rem 0; cursor: pointer; }
+  .form-check-input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
+  small { display: block; color: var(--kb-muted); }
+}
+.kb-tech .kb-troubles { grid-template-columns: minmax(0, 1fr); gap: .125rem; dt { font-weight: 600; color: var(--kb-text); } dd { margin-bottom: .75rem; color: var(--kb-muted); } }
+.kb-scheme {
+  display: block;
+  padding: .75rem;
+  background: var(--kb-inset);
+  border: 1px solid var(--kb-border);
+  border-radius: 8px;
+
+  svg { display: block; width: 100%; max-width: 24rem; height: auto; margin: auto; }
+  .wide { display: none; max-width: none; }
+  .tall { max-width: 20rem; }
+  @media (min-width: 768px) { .wide { display: block; } .tall { display: none; } }
+  text { fill: var(--kb-text); font-size: 13px; font-weight: 500; text-anchor: middle; }
+  .soft { fill: var(--kb-muted); font-size: 12px; font-weight: 400; }
+  .left { text-anchor: start; }
+  .box, .part, .ours { fill: var(--kb-surface); stroke: var(--kb-muted); stroke-width: 2; }
+  .part { fill: var(--kb-inset); }
+  .ours { fill: var(--kb-tint); stroke: var(--kb-primary); }
+  .line, .air, .good, .bad, .tick { fill: none; stroke: var(--kb-muted); stroke-width: 2.5; stroke-linejoin: round; }
+  .air { stroke: var(--kb-link); stroke-dasharray: 2 7; stroke-linecap: round; }
+  .good { stroke: var(--kb-online); stroke-width: 3; }
+  .bad { stroke: var(--kb-alert); stroke-width: 3; }
+  .tick { stroke: var(--kb-surface); }
+  .dark { fill: var(--kb-text); }
+  .blue { fill: var(--kb-link); }
+  .knob { fill: var(--kb-surface); }
 }

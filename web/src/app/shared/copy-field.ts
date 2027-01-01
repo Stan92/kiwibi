@@ -9,7 +9,7 @@ import { mark } from '../core/translation';
   template: `
     <label class="form-label" [for]="fieldId()">{{ label() }}</label>
     @if (lines()) {
-      <textarea #field class="form-control kb-code mb-2" readonly wrap="off" spellcheck="false" [rows]="lines()" [id]="fieldId()" [value]="value()"></textarea>
+      <textarea #field class="form-control kb-code mb-2" [class.kb-grow]="wrap()" readonly [attr.wrap]="wrap() ? 'soft' : 'off'" spellcheck="false" [rows]="lines()" [id]="fieldId()" [value]="value()"></textarea>
     }
     <div [class.input-group]="!lines()">
       @if (!lines()) {
@@ -31,6 +31,8 @@ export class CopyField {
   readonly value = input.required<string>();
   /** Un texte de plusieurs lignes, et combien en montrer. */
   readonly lines = input(0);
+  /** Une longue commande va à la ligne ; un fichier garde les siennes. */
+  readonly wrap = input(false);
 
   private readonly field = viewChild.required<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('field');
   protected readonly copied = signal(false);

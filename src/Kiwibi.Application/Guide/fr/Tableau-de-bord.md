@@ -21,7 +21,7 @@ On y trouve :
 
 - les alertes en cours ;
 - les appareils qui **ne répondent plus depuis plus d'une heure** ;
-- les **batteries faibles** ;
+- les **batteries faibles**, ou bientôt vides ;
 - les scénarios que Kiwibi a suspendus de lui-même (pour les administrateurs).
 
 Au-delà de cinq, **Voir tout** montre le reste.

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { mark } from '../../core/translation';
 import { DialogBase } from '../../shared/dialog-base';
@@ -8,7 +9,7 @@ export type Addition = 'card' | 'sensor' | 'zigbee';
 
 /** Ce que l'on ajoute. Ne s'ouvre que si cette installation reçoit aussi les capteurs du commerce. */
 @Component({
-  imports: [DialogFrame, TranslatePipe],
+  imports: [DialogFrame, RouterLink, TranslatePipe],
   template: `
     <kiwibi-dialog [heading]="'Que voulez-vous ajouter ?' | translate" [bare]="true" (cancel)="close()">
       <div class="kb-choices">
@@ -19,6 +20,7 @@ export type Addition = 'card' | 'sensor' | 'zigbee';
           </button>
         }
       </div>
+      <p class="mt-3 mb-0"><a routerLink="/help" (click)="close()"><i class="bi bi-question-circle me-1" aria-hidden="true"></i>{{ "Comment installer mon matériel ?" | translate }}</a></p>
     </kiwibi-dialog>
   `,
 })

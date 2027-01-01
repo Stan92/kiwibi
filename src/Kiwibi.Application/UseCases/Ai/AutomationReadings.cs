@@ -53,7 +53,7 @@ public sealed partial class ReadingTools
                     // « Aucun signe » vaut pour un lieu : dire quel détecteur a parlé en dernier suivrait la personne de pièce en pièce.
                     rule = a.RuleName, a.Kind, device = a.Kind == AlertKind.Silence ? null : a.DeviceName, detectorsNotAnswering = a.Blind ? true : (bool?)null, place = a.PlaceName, signal = signal?.Name ?? a.Signal,
                     a.State, a.Comparison, a.Threshold, before = a.Before is { } b ? Round(b, signal) : (double?)null, value = a.Value is { } v ? Round(v, signal) : (double?)null, signal?.Unit, a.Urgent,
-                    overMinutes = a.Kind == AlertKind.Change ? a.Minutes : (int?)null,
+                    overMinutes = a.Kind is AlertKind.Change or AlertKind.Battery ? a.Minutes : (int?)null,
                     openedAt = Local(a.OpenedAt), closedAt = Local(a.ClosedAt), stillOpen = a.ClosedAt is null,
                     duration = Length(((a.ClosedAt ?? clock.GetUtcNow()) - a.OpenedAt).TotalMinutes),
                     repeated = a.Count > 1 ? a.Count : (int?)null,

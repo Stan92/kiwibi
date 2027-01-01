@@ -157,6 +157,12 @@ describe('accueil', () => {
     http.expectOne('/api/dashboard');
   });
 
+  it("dit quand une batterie sera vide, si Kiwibi le sait", async () => {
+    const battery = (name: string, hours: number | null) => ({ deviceId: name, name, placeId: 'p1', percent: 12, hours });
+    await answer([place('p1', 'Maison')], { expected: 3, answering: 3, watch: { ...nothing, batteries: [battery('Porte', null), battery('Montre', 1.8), battery('Radio', 0)] } });
+    expect(texts('.kb-state-card li strong')).toEqual(['Batterie faible : Porte', 'Montre : batterie vide dans environ 2 heures', 'Radio : batterie presque vide']);
+  });
+
   it('propose de ranger, une fois', async () => {
     await answer([place('p1', 'Maison')], { expected: 1, answering: 1 });
     expect(page.querySelector('.kb-arrange')).not.toBeNull();
