@@ -22,16 +22,17 @@ public sealed record IntakeSettings
 /// <param name="Examples">Des exemples collés encore gardés.</param>
 /// <param name="Unused">Aucun message depuis sa création, il y a plus de 30 jours : son accès traîne.</param>
 /// <param name="Full">Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain.</param>
+/// <param name="Commanded">Une prise que l'on a permis de commander. Null : pas un modèle que Kiwibi sait commander.</param>
 public sealed record SensorView(
     string Id, string Name, Guid PlaceId, string UserName, bool Suspended, DateTimeOffset CreatedAt,
-    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full)
+    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null)
 {
     internal static Expression<Func<Sensor, SensorView>> Of(KiwibiDbContext db, DateTimeOffset now)
     {
         var (old, today) = (now - Sensor.Unused, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero));
         return s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
             db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
-            s.LastMessageAt == null && s.CreatedAt < old, s.SkippedAt >= today);
+            s.LastMessageAt == null && s.CreatedAt < old, s.SkippedAt >= today, null);
     }
 }
 
@@ -48,8 +49,13 @@ public sealed record GetSensor(string Id);
 
 public sealed class GetSensorHandler(KiwibiDbContext db, CurrentAccount current, TimeProvider clock) : IQueryHandler<GetSensor, SensorView?>
 {
-    public async Task<SensorView?> HandleAsync(GetSensor query, CancellationToken stop) => current.Role > MemberRole.Administrator ? null
-        : await db.Sensors.AsNoTracking().Where(s => s.Id == query.Id).Select(SensorView.Of(db, clock.GetUtcNow())).SingleOrDefaultAsync(stop);
+    public async Task<SensorView?> HandleAsync(GetSensor query, CancellationToken stop)
+    {
+        if (current.Role > MemberRole.Administrator
+            || await db.Sensors.AsNoTracking().Where(s => s.Id == query.Id).Select(SensorView.Of(db, clock.GetUtcNow())).SingleOrDefaultAsync(stop) is not { } view) return null;
+        var sensor = await db.Sensors.AsNoTracking().Where(s => s.Id == query.Id).Select(s => new { s.Rule, s.Commanded }).SingleOrDefaultAsync(stop);
+        return sensor?.Rule?.Values.Any(v => PlugOutputs.Of(v) is not null) == true ? view with { Commanded = sensor.Commanded } : view;
+    }
 }
 
 /// <summary>Les capteurs à qualifier des lieux que gère la personne. Null : elle ne gère rien.</summary>
@@ -200,7 +206,7 @@ public sealed class PasteSensorMessageHandler(KiwibiDbContext db, TimeProvider c
         var payload = Encoding.UTF8.GetBytes(text);
         if (payload.Length > MaxBytes) return Error.Invalid(T("Ce message est trop long : 16 Ko au plus."));
         if (topic.Length > SensorMessage.MaxTopic) return Error.Invalid(T($"L'adresse MQTT fait {SensorMessage.MaxTopic} caractères au plus."));
-        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId, stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId && !s.Home, stop) is not { } sensor) return Error.NotFound;
         if (await db.SensorMessages.CountAsync(m => m.SensorId == sensor.Id && m.Pasted, stop) >= MaxExamples)
             return new Error(ErrorKind.Conflict, T($"{MaxExamples} exemples au plus par capteur."));
         db.SensorMessages.Add(new SensorMessage { SensorId = sensor.Id, At = clock.GetUtcNow(), Topic = topic, Payload = payload, Pasted = true });
@@ -217,12 +223,13 @@ internal static class SensorDoorBell
 }
 
 /// <summary>Un message vient d'arriver par la porte : les pages ouvertes le montrent, et celui d'un capteur qualifié est lu.</summary>
-public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, SensorReader reader, ILogger<SensorMessageListener> logger)
+public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, SensorReader reader, HomeReader homes, ILogger<SensorMessageListener> logger)
     : DatabaseListener(connection, SensorChannels.Messages, logger)
 {
     protected override Task OnSignalAsync(string payload, CancellationToken stop)
     {
         reader.Wake();
+        homes.Wake();
         return payload.Split('/') is [var account, var place, var sensor] && Guid.TryParse(account, out var accountId) && Guid.TryParse(place, out var placeId)
             ? notifier.NotifyAsync(accountId, placeId, "sensor", sensor) : Task.CompletedTask;
     }
@@ -231,6 +238,7 @@ public sealed class SensorMessageListener(DatabaseConnection connection, IAccoun
     protected override Task CatchUpAsync(CancellationToken stop)
     {
         reader.Wake();
+        homes.Wake();
         return Task.CompletedTask;
     }
 }

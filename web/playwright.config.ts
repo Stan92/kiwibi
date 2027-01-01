@@ -9,6 +9,10 @@ const port = 5141;
 const aiPort = 5142;
 const adminPort = 5144;
 const sandboxPort = 5145;
+/** Les capteurs du commerce et Zigbee2MQTT, avec leur propre rôle de base : même mot de passe que pour les essais du serveur. */
+export const intakePort = 5146;
+const intakeRolePassword = 'Role-porte-3-essais';
+const intakeFiles = resolve('node_modules/.cache/kiwibi-intake');
 /** Le rôle de la base réservé à l'administration : même mot de passe que pour les essais du serveur. */
 const adminRolePassword = 'Role-admin-2-essais';
 /** Kiwibi lui-même, pour créer des comptes clients depuis les parcours de l'administration. */
@@ -39,6 +43,13 @@ const sandboxSettings = {
   'Kiwibi:Monitoring:PrometheusUrl': '',
   'Kiwibi:Security:EntryRequestsPerMinute': '100000',
 };
+const intakeSettings = {
+  'ConnectionStrings:Intake': `${e2eDatabase};Username=kiwibi_intake`,
+  'Kiwibi:IntakeDatabasePassword': intakeRolePassword,
+  'Kiwibi:Intake:Port': intakePort,
+  'Kiwibi:Intake:Certificate': `${intakeFiles}/fullchain.pem`,
+  'Kiwibi:Intake:Key': `${intakeFiles}/privkey.pem`,
+};
 /** L'administration, avec son propre rôle de base. Aussi pour la commande « lien » (e2e/admin.ts). */
 export const adminSettings = {
   urls: `http://localhost:${adminPort}`,
@@ -65,6 +76,7 @@ const settings = {
   'Kiwibi:AdminDatabasePassword': adminRolePassword,
   // De même pour le rôle du bac à sable, et son adresse interne.
   'Kiwibi:SandboxDatabasePassword': sandboxRolePassword,
+  'Kiwibi:IntakeDatabasePassword': intakeRolePassword,
   'Kiwibi:Sandbox:Secret': sandboxSecret,
   'Kiwibi:Sandbox:Url': sandboxUrl,
   'ConnectionStrings:Redis': '127.0.0.1:6381,defaultDatabase=2',
@@ -75,7 +87,7 @@ const settings = {
   // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Aucune carte ne s'y connecte.
   'Kiwibi:Mqtt:DeviceUrl': 'mqtts://cartes.example:8883',
   'Kiwibi:Mqtt:Root': 'kiwibi-e2e',
-  // Les capteurs du commerce sont proposés ; aucun ne s'y connecte.
+  // Les capteurs du commerce sont proposés. Seul le faux Zigbee2MQTT (e2e/zigbee.spec.ts) se connecte, sur ce PC.
   'Kiwibi:Intake:Host': 'capteurs.example',
   // Rien ne sort de ce PC : ni e-mail, ni journal, ni recherche d'adresse, ni fond de carte.
   'Smtp:Serveur': '',
@@ -135,6 +147,11 @@ export default defineConfig({
     cwd: '../src/Kiwibi.Sandbox',
     env: { ASPNETCORE_ENVIRONMENT: 'Development' },
     url: `${sandboxUrl}/api/health`,
+    reuseExistingServer: false,
+  }, {
+    command: `dotnet ../../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll --certificate "${intakeFiles}" && dotnet bin/Debug/net10.0/Kiwibi.Intake.dll ${Object.entries(intakeSettings).map(([name, value]) => `"--${name}=${value}"`).join(' ')}`,
+    cwd: '../src/Kiwibi.Intake',
+    port: intakePort,
     reuseExistingServer: false,
   }],
 });

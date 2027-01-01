@@ -41,6 +41,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Sensor> Sensors => Set<Sensor>();
     public DbSet<SensorMessage> SensorMessages => Set<SensorMessage>();
+    public DbSet<ZigbeeThing> ZigbeeThings => Set<ZigbeeThing>();
+    public DbSet<HomeOrder> HomeOrders => Set<HomeOrder>();
     public DbSet<Measurement> Measurements => Set<Measurement>();
     public DbSet<LatestValue> LatestValues => Set<LatestValue>();
     public DbSet<UsualRange> UsualRanges => Set<UsualRange>();
@@ -502,9 +504,34 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(s => s.Id).HasMaxLength(20);
             e.Property(s => s.Name).HasMaxLength(100);
             e.Property(s => s.UserName).HasMaxLength(Kiwibi.Core.Sensors.SensorCredentials.MaxUserName);
+            e.Property(s => s.HomeTopic).HasMaxLength(200);
             e.HasIndex(s => s.UserName).IsUnique();
             JsonOf(e.Property(s => s.Rule!));
             e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ZigbeeThing>(e =>
+        {
+            e.HasKey(t => new { t.HomeId, t.Ieee });
+            e.HasQueryFilter(t => t.AccountId == AccountId && Set<Sensor>().Any(s => s.Id == t.HomeId));
+            e.Property(t => t.HomeId).HasMaxLength(20);
+            e.Property(t => t.Ieee).HasMaxLength(18);
+            e.Property(t => t.Name).HasMaxLength(Kiwibi.Core.Zigbee.ZigbeeList.MaxName);
+            e.Property(t => t.DeviceId).HasMaxLength(20);
+            JsonOf(e.Property(t => t.Said));
+            JsonOf(e.Property(t => t.Rule!));
+            e.HasOne<Sensor>().WithMany().HasForeignKey(t => t.HomeId).OnDelete(DeleteBehavior.Cascade);
+            // Son appareil effacé, il attend de nouveau dans la liste.
+            e.HasOne<Device>().WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(t => t.DeviceId).IsUnique();
+        });
+
+        builder.Entity<HomeOrder>(e =>
+        {
+            e.HasQueryFilter(o => o.AccountId == AccountId);
+            e.Property(o => o.HomeId).HasMaxLength(20);
+            e.HasOne<Sensor>().WithMany().HasForeignKey(o => o.HomeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(o => o.HomeId);
         });
 
         builder.Entity<SensorMessage>(e =>

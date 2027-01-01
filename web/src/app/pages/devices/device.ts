@@ -12,7 +12,7 @@ import { Clock } from '../../core/clock';
 import { errorMessage } from '../../core/errors';
 import { DeviceElement, ElementKind, allName, countText, label, lightCodes, elementKey, orderCode, split } from '../../core/elements';
 import { describeOrder, orderIcons, progress, statusNames } from '../../core/events';
-import { ago, dateTime, periodOf, stateOf } from '../../core/format';
+import { ago, answers, dateTime, periodOf, stateOf } from '../../core/format';
 import { latest } from '../../core/latest';
 import { locale } from '../../core/locale';
 import { Live } from '../../core/live';
@@ -31,6 +31,7 @@ import { Toasts } from '../../core/toasts';
 import { Band } from '../../shared/band';
 import { TabBar } from '../../shared/tab-bar';
 import { Dialogs } from '../../shared/dialogs';
+import { Homes } from '../../core/homes';
 import { Sensor, SensorValues } from '../../core/sensors';
 import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
@@ -48,6 +49,7 @@ import { DeviceHealth } from './device-health';
 import { Fleet, fleetStates } from '../../core/fleet';
 import { Ideas } from '../ideas/ideas';
 import { DeviceAutomations } from './device-automations';
+import { HomeThings } from './home-things';
 import { ElementAction, ElementList, ElementOutcome } from './element-list';
 import { Swatch } from '../../shared/swatch';
 import { HistoryChoice, HistoryFilter, everything } from './history-filter';
@@ -75,6 +77,7 @@ const groupOf = (kind: ElementKind) => kind.group ?? kind.name;
 
 const tabNames = {
   live: { name: mark('Direct'), icon: 'bi-camera-video' },
+  things: { name: mark('Ses appareils'), icon: 'bi-diagram-3' },
   orders: { name: mark('Commandes'), icon: 'bi-sliders' },
   automations: { name: mark('Automatismes'), icon: 'bi-diagram-2' },
   measures: { name: mark('Mesures'), icon: 'bi-graph-up' },
@@ -86,7 +89,7 @@ const tabNames = {
 type TabCode = keyof typeof tabNames;
 
 @Component({
-  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, HistoryFilter, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
+  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, HistoryFilter, HomeThings, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
   templateUrl: './device.html',
   providers: [Ideas],
 })
@@ -230,15 +233,16 @@ export class DevicePage {
     const counts: Partial<Record<TabCode, number>> = { photos: this.photoTotal(), automations: this.automationTotal() };
     const shown: Record<TabCode, boolean> = {
       live: !!this.live(),
+      things: this.isHome(),
       // Un capteur ne se commande pas, mais il peut déclencher : qui gère peut toujours en créer un.
       automations: this.automationTotal() > 0 || this.session.canManage(),
       // Une carte sans mesure a quand même son état (Wi-Fi, démarrages, coupures) dans cette rubrique.
-      orders, measures: !!this.metric() || !orders || this.healthKnown(), photos: this.photoTotal() > 0, journal: true, alerts: true, about: this.describable(),
+      orders, measures: !!this.metric() || (!orders && !this.isHome()) || this.healthKnown(), photos: this.photoTotal() > 0, journal: true, alerts: true, about: this.describable(),
     };
     return (Object.keys(tabNames) as TabCode[]).filter((code) => shown[code])
       .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }))
-      // Un capteur du commerce ne se commande pas : cette rubrique montre seulement ce qu'il dit.
-      .map((tab) => (tab.code === 'orders' && this.device()!.bought ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
+      // Un simple capteur ne se commande pas : cette rubrique montre seulement ce qu'il dit.
+      .map((tab) => (tab.code === 'orders' && this.device()!.bought && !answers(this.device()!) ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
   });
   // Un direct éteint n'est pas ce qu'on vient voir, ni les automatismes : la page s'ouvre alors sur la rubrique suivante.
   protected readonly active = computed(() => (this.tabs().find((t) => t.code === this.tab())
@@ -351,10 +355,16 @@ export class DevicePage {
 
   // Un capteur du commerce : son accès, et ce que veulent dire ses messages. Jamais pendant une assistance.
   private readonly sensorActions = inject(SensorActions);
+  private readonly homes = inject(Homes);
+  /** Son Zigbee2MQTT, s'il en vient ou s'il en est un. Pour qui gère seulement. */
+  protected readonly zigbee = computed(() => this.homes.of(this.id()));
+  /** C'est Zigbee2MQTT lui-même : ses appareils ont chacun leur page. */
+  protected readonly isHome = computed(() => !!this.zigbee() && !this.zigbee()!.thing);
+  /** Un capteur du commerce qui a son propre accès. « homes » d'abord : un appareil Zigbee n'en a pas. */
   private readonly sensorResource = httpResource<Sensor>(() =>
-    this.device()?.bought && this.session.canManage() && this.session.member() ? `/api/sensors/${encodeURIComponent(this.id())}` : undefined);
+    this.device()?.bought && this.homes.all() && !this.zigbee() && this.session.canManage() && this.session.member() ? `/api/sensors/${encodeURIComponent(this.id())}` : undefined);
   private readonly sensor = latest(this.sensorResource, this.id);
-  protected readonly suspended = computed(() => !!this.sensor()?.suspended);
+  protected readonly suspended = computed(() => !!(this.isHome() ? this.zigbee()!.home : this.sensor())?.suspended);
   private readonly valuesResource = httpResource<SensorValues>(() => (this.sensor() ? `/api/sensors/${encodeURIComponent(this.id())}/values` : undefined));
   /** Ce que le capteur s'est mis à envoyer et que Kiwibi croit reconnaître. Le reste ne vaut pas de déranger quelqu'un. */
   protected readonly freshValues = computed(() =>
@@ -366,16 +376,31 @@ export class DevicePage {
     return d.latest.filter((l) => Date.parse(d.lastSeenAt!) - Date.parse(l.at) > 72 * HOUR).map((l) => this.words().name(l.metric));
   });
 
+  /** Pourquoi il ne dit plus rien. D'abord la maison : si elle est coupée, l'appareil n'y est pour rien. */
+  protected readonly offlineHint = computed(() => {
+    const from = this.zigbee();
+    if (!from) return t("Il n'envoie plus rien depuis plus longtemps que d'habitude. Vérifiez sa pile ou sa prise, puis le Wi-Fi à cet endroit.");
+    if (!from.home.online) return t("{{home}} ne répond plus : ses appareils ne peuvent rien recevoir. Vérifiez que l'ordinateur où il tourne est allumé et relié à Internet.", { home: from.home.name });
+    return t('Zigbee2MQTT ne le joint plus. Vérifiez sa pile ou sa prise.');
+  });
+
   private sensorMenu(d: Device): MenuAction[] {
+    const access = {
+      icon: this.suspended() ? 'bi-play-circle' : 'bi-pause-circle', name: this.suspended() ? t("Rétablir l'accès") : t("Suspendre l'accès"),
+      run: () => this.suspend(),
+    };
+    if (this.isHome()) return [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d, true) }, access];
+    // Un appareil Zigbee n'a pas d'accès à lui : tout passe par son Zigbee2MQTT. Pas encore lu : rien à proposer.
+    if (!this.sensor()) return [];
     return [
       { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
+      ...(this.sensor()!.commanded === null ? [] : [this.commandable()
+        ? { icon: 'bi-toggle-on', name: t('Permettre de commander'), run: () => this.command() }
+        : { icon: 'bi-toggle-off', name: t('Ne plus commander'), run: () => this.command() }]),
       { icon: 'bi-envelope', name: t('Voir ses messages'), run: () => this.sensorActions.read(d) },
       { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
       { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) },
-      ...(this.sensor() ? [{
-        icon: this.suspended() ? 'bi-play-circle' : 'bi-pause-circle', name: this.suspended() ? t("Rétablir l'accès") : t("Suspendre l'accès"),
-        run: () => this.suspend(),
-      }] : []),
+      access,
     ];
   }
 
@@ -388,8 +413,17 @@ export class DevicePage {
     this.measures.reload();
   }
 
+  /** Une prise que Kiwibi sait commander, et que personne n'a encore permis de commander. */
+  protected readonly commandable = computed(() => this.sensor()?.commanded === false);
+
+  protected async command(): Promise<void> {
+    if (!(await this.sensorActions.command(this.sensor()!))) return;
+    this.sensorResource.reload();
+    this.reload();
+  }
+
   protected async suspend(): Promise<void> {
-    await this.sensorActions.suspend(this.sensor()!);
+    await this.sensorActions.suspend(this.isHome() ? this.zigbee()!.home : this.sensor()!);
     this.sensorResource.reload();
   }
 
@@ -544,7 +578,10 @@ export class DevicePage {
     });
     const live = inject(Live);
     effect(() => {
-      if (live.changes() > 0) untracked(() => this.reload());
+      if (live.changes() > 0) untracked(() => {
+        this.reload();
+        if (this.device()?.bought) this.homes.reload();
+      });
     });
     // Une carte mise à jour a pu changer ce qu'elle annonce.
     effect(() => {

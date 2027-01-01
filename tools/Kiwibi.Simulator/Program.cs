@@ -13,6 +13,35 @@ if (options.TryGetValue("--clear", out var testRoot))
     Console.WriteLine($"{testRoot} : {removed} accès d'essai retirés");
     return 0;
 }
+// De même pour la base des parcours : ce que surveillent les comptes des séries précédentes est mis au repos.
+if (options.TryGetValue("--rest", out var testDatabase))
+{
+    var rested = await TestDatabase.RestAsync(options.GetValueOrDefault("--host", "127.0.0.1"), int.Parse(options.GetValueOrDefault("--port", "5430")),
+        "kiwibi", Environment.GetEnvironmentVariable("Kiwibi__DatabasePassword") ?? "", testDatabase);
+    Console.WriteLine($"{testDatabase} : {rested} règles, scénarios et programmations d'essai mis au repos");
+    return 0;
+}
+if (options.TryGetValue("--certificate", out var folder))
+{
+    ZigbeeHome.WriteCertificate(folder);
+    return 0;
+}
+if (options.TryGetValue("--zigbee", out var zigbee))
+{
+    using var end = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; end.Cancel(); };
+    await ZigbeeHome.RunAsync(zigbee, options.GetValueOrDefault("--key", ""), int.Parse(options.GetValueOrDefault("--port", "8884")),
+        File.ReadAllText(options["--list"]), text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
+    return 0;
+}
+if (options.TryGetValue("--plug", out var plug))
+{
+    using var end = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; end.Cancel(); };
+    await ShellyPlug.RunAsync(plug, options.GetValueOrDefault("--key", ""), int.Parse(options.GetValueOrDefault("--port", "8884")),
+        text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
+    return 0;
+}
 if (!options.TryGetValue("--device", out var id) || !options.TryGetValue("--key", out var key)
     || key.Length != DeviceKey.Length)
 {
@@ -27,7 +56,10 @@ if (!options.TryGetValue("--device", out var id) || !options.TryGetValue("--key"
                   --person oui (la photo demandée arrive comme une personne détectée)
                   --live oui (elle dit savoir donner le direct ; aucune vidéo ne part)
 
+        Un Zigbee2MQTT : --zigbee <nom d'utilisateur> --key <mot de passe> --port 8884 --list liste.json
+        Un certificat d'essai pour Kiwibi.Intake : --certificate <dossier>
         Ménage d'une racine d'essai : --clear kiwibi-e2e (mot de passe du serveur dans Kiwibi__Mqtt__Password)
+        Ménage d'une base d'essai : --rest kiwibi_e2e (mot de passe de la base dans Kiwibi__DatabasePassword)
         """);
     return 1;
 }

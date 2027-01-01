@@ -88,10 +88,18 @@ public static partial class SensorReading
     {
         var read = new SensorReadings([], []);
         var wanted = rule.Values.Where(v => v.Use != ValueUse.Ignore && v.Topic == topic).ToList();
-        if (wanted.Count == 0) return read;
+        // Une prise dit l'état de sa sortie dans plusieurs messages : tous comptent, pas seulement celui qui a été choisi.
+        var outputs = rule.Values.Where(v => v.Topic != topic).Select(v => (v.Code, Output: PlugOutputs.Of(v))).Where(v => v.Output is not null).ToList();
+        if (wanted.Count == 0 && outputs.Count == 0) return read;
         // Deux fois la même clé dans un objet : la dernière, comme presque partout.
         var found = new Dictionary<string, FoundValue>();
         foreach (var one in Find(payload)) found[one.Path] = one;
+        if (outputs.Count > 0)
+        {
+            var said = PlugOutputs.Read(topic, found.Values);
+            foreach (var (code, output) in outputs)
+                if (said.TryGetValue(output!.Topic, out var on)) read.States[code!] = on ? "on" : "off";
+        }
         foreach (var value in wanted)
         {
             if (!found.TryGetValue(value.Path, out var given)) continue;

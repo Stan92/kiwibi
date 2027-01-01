@@ -1,8 +1,10 @@
 namespace Kiwibi.Intake;
 
 /// <summary>Un accès : un capteur, ou un lot qui partage le même. <c>MaxConnections</c> : au-delà, la plus ancienne est fermée.</summary>
-/// <param name="Stamp">Change avec le mot de passe : une liaison ouverte avec l'ancien n'est plus la bonne.</param>
-public sealed record SensorAccess(string Id, int MaxConnections = 3, string Stamp = "");
+/// <param name="Stamp">Change avec le mot de passe et avec ses droits : une liaison ouverte avant n'est plus la bonne.</param>
+/// <param name="Home">Un Zigbee2MQTT : il parle pour toute une maison.</param>
+/// <param name="Commanded">Il peut recevoir, seulement ses commandes : un Zigbee2MQTT, ou une prise que l'on a permis de commander.</param>
+public sealed record SensorAccess(string Id, int MaxConnections = 3, string Stamp = "", bool Home = false, bool Commanded = false);
 
 /// <summary>
 /// Ce qu'un capteur a envoyé, tel quel. Seul <c>AccessId</c> est prouvé, par le mot de passe : l'adresse et le nom que

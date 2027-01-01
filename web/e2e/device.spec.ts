@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { described, goTo, newEmail, openJournal, openOrders, openTab, password, plugIn, signUp } from './kiwibi';
+import { addThing, described, goTo, newEmail, openJournal, openOrders, openTab, password, plugIn, signUp } from './kiwibi';
 
 test('créer son compte, un lieu, un appareil, et le voir arriver en direct', async ({ page }) => {
   await page.goto('/register');
@@ -20,7 +20,7 @@ test('créer son compte, un lieu, un appareil, et le voir arriver en direct', as
   await expect(page.getByRole('listitem').filter({ hasText: 'Maison' })).toContainText('Aucun appareil');
 
   await goTo(page, 'Appareils');
-  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await addThing(page, 'Une carte Kiwibi');
   await dialog.getByLabel('Nom').fill('Salon');
   await dialog.getByLabel('Catégorie').selectOption({ label: 'Montre et horloge' });
   await dialog.getByRole('button', { name: 'Ajouter' }).click();

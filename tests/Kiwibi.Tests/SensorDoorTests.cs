@@ -127,6 +127,69 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
     }
 
     [Fact]
+    public async Task Une_maison_ne_recoit_que_ses_commandes()
+    {
+        var (mine, other) = (await HomeAsync("maison"), await HomeAsync("voisin"));
+        var heard = new ConcurrentQueue<string>();
+        mine.ApplicationMessageReceivedAsync += m => { heard.Enqueue($"maison {m.ApplicationMessage.Topic}"); return Task.CompletedTask; };
+        other.ApplicationMessageReceivedAsync += m => { heard.Enqueue($"voisin {m.ApplicationMessage.Topic}"); return Task.CompletedTask; };
+        Assert.False(await _door.SendAsync("maison", "z/a/set", [1], default));   // pas encore abonnée
+        foreach (var client in new[] { mine, other }) Assert.All((await client.SubscribeAsync("#")).Items, i => Assert.True((int)i.ResultCode < 128));
+
+        // Le même nom d'appareil dans les deux maisons, et un message de chacune : rien ne passe de l'une à l'autre.
+        await SendAsync(other, "zigbee2mqtt/Lampe", "{}");
+        await SendAsync(other, "zigbee2mqtt/Lampe/set", "{}");
+        Assert.True(await _door.SendAsync("maison", "zigbee2mqtt/0xa4c1380000000001/set", "{}"u8.ToArray(), default));
+        Assert.False(await _door.SendAsync("inconnue", "x", [1], default));
+        await UntilAsync(() => heard.Count > 0);
+        await Task.Delay(200);
+        Assert.Equal(["maison zigbee2mqtt/0xa4c1380000000001/set"], heard);
+        Assert.Equal(["zigbee2mqtt/Lampe"], _kept.Select(k => k.Topic));
+    }
+
+    [Fact]
+    public async Task Des_commandes_et_des_reponses_ne_se_melangent_pas()
+    {
+        var home = await HomeAsync("maison");
+        var heard = 0;
+        home.ApplicationMessageReceivedAsync += _ => { Interlocked.Increment(ref heard); return Task.CompletedTask; };
+        await home.SubscribeAsync("#");
+        await Task.WhenAll(Enumerable.Range(0, 100).Select(i => i % 2 == 0
+            ? _door.SendAsync("maison", $"z/{i}/set", new byte[500], default) : SendAsync(home, $"z/{i}", "1")));
+        await UntilAsync(() => heard == 50 && _kept.Count == 50);
+        Assert.True(home.IsConnected);
+    }
+
+    [Theory]
+    [InlineData("zigbee2mqtt/bridge/devices", 200_000, true)]
+    [InlineData("zigbee2mqtt/bridge/state", 20, true)]
+    [InlineData("zigbee2mqtt/porte/entree", 90, true)]
+    [InlineData("zigbee2mqtt/porte/entree/availability", 20, true)]
+    [InlineData("zigbee2mqtt/bridge/definitions", 245_000, false)]
+    [InlineData("zigbee2mqtt/bridge/info", 28_000, false)]
+    [InlineData("zigbee2mqtt/bridge/logging", 150, false)]
+    [InlineData("zigbee2mqtt/Lampe", 20_000, false)]
+    [InlineData("zigbee2mqtt/Lampe/set", 20, false)]
+    [InlineData("zigbee2mqtt/Lampe/set/state", 20, false)]
+    public async Task D_une_maison_on_ne_garde_que_l_utile_sans_jamais_fermer(string topic, int length, bool kept)
+    {
+        var home = await HomeAsync("maison");
+        await SendAsync(home, topic, new string('x', length));
+        await SendAsync(home, "zigbee2mqtt/fin", "1");
+        await UntilAsync(() => _kept.Any(k => k.Topic == "zigbee2mqtt/fin"));
+        Assert.Equal(kept, _kept.Any(k => k.Topic == topic));
+        Assert.True(home.IsConnected);
+    }
+
+    private async Task<IMqttClient> HomeAsync(string name)
+    {
+        _accesses[name] = new SensorAccess(name, 1, Home: true, Commanded: true);
+        var (code, client) = await TryAsync(name, "bon-" + name, "mqttjs_1", MqttProtocolVersion.V311);
+        Assert.Equal(MqttClientConnectResultCode.Success, code);
+        return client;
+    }
+
+    [Fact]
     public async Task Un_abonnement_est_refuse_sans_fermer_la_liaison()
     {
         var spy = await ConnectAsync("a");

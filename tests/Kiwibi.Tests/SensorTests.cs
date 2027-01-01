@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Security;
@@ -44,7 +45,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         var desk = new SensorDesk(_database);
         _door = new SensorDoor(new DoorSettings { Listen = new IPEndPoint(IPAddress.Loopback, 0) }, () => Certificate, desk, desk, NullLogger<SensorDoor>.Instance);
         _door.Start();
-        _watching = new AccessWatcher(_database, _door, NullLogger<AccessWatcher>.Instance).RunAsync(_stop.Token);
+        _watching = new AccessWatcher(_database, desk, _door, NullLogger<AccessWatcher>.Instance).RunAsync(_stop.Token);
         return Task.CompletedTask;
     }
 
@@ -205,6 +206,9 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
     [InlineData("SELECT * FROM public.\"AspNetUsers\"")]
     [InlineData("INSERT INTO public.\"Accounts\" DEFAULT VALUES")]
     [InlineData("DELETE FROM public.\"Sensors\"")]
+    [InlineData("SELECT * FROM public.\"ZigbeeThings\"")]
+    [InlineData("SELECT * FROM public.\"HomeOrders\"")]
+    [InlineData("INSERT INTO public.\"HomeOrders\" DEFAULT VALUES")]
     [InlineData("CREATE TABLE intake.t (a int)")]
     public async Task Le_role_de_la_porte_ne_peut_rien_d_autre(string sql)
     {
@@ -383,7 +387,106 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
             var expected = other == member ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
             Assert.Equal(expected, (await other.PutAsJsonAsync($"/api/sensors/{access.Id}/rule", new SensorRuleRequest(null, [Temperature]), Json)).StatusCode);
             Assert.Equal(expected, (await other.PutAsJsonAsync($"/api/sensors/{access.Id}/silence", new SensorSilenceRequest(60))).StatusCode);
+            Assert.Equal(expected, (await other.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(true))).StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task Une_prise_ne_se_commande_qu_une_fois_permise_et_plus_des_que_c_est_interdit()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "Prise du bureau");
+        var (plug, heard) = (await ConnectAsync(access), new ConcurrentQueue<string>());
+        // Un Shelly s'abonne d'office au démarrage ; sans permission, il n'est pas écouté.
+        await ListenAsync();
+        await SayAsync(false);
+        await QualifyAsync(user, access.Id, new ValueRule("prise/events/rpc", "params.switch:0.output", ValueUse.Running, Name: "Prise", On: "true", Off: "false"));
+        await ReadMessagesAsync();
+        Assert.Equal((false, "off"), ((await SensorAsync()).Commanded, (await DeviceAsync(user, access.Id)).Elements.Single().State!["on"]));
+        Assert.False((await OrderAsync("on")).IsSuccessStatusCode);
+
+        // La permission refait la liaison, avec le droit de recevoir.
+        await AllowAsync(true);
+        await GoneAsync(plug);
+        plug = await ConnectAsync(access);
+        await ListenAsync();
+        Assert.Equal((true, "off"), ((await SensorAsync()).Commanded, (await DeviceAsync(user, access.Id)).Elements.Single().State!["on"]));
+        var order = (await ReadAsync<DeviceCommandView>(OrderAsync("on"))).Id;
+        await CloudFixture.UntilAsync(() => Task.FromResult(!heard.IsEmpty), "la commande");
+        Assert.Equal(["prise/command/switch:0 on"], heard);
+
+        // Seule la prise dit que c'est fait.
+        await SayAsync(false);
+        await ReadMessagesAsync();
+        Assert.Equal(CommandStatus.Sent, await StatusAsync(order));
+        await SayAsync(true);
+        await ReadMessagesAsync();
+        Assert.Equal((CommandStatus.Done, "on"), (await StatusAsync(order), (await DeviceAsync(user, access.Id)).Elements.Single().State!["on"]));
+
+        await AllowAsync(false);
+        await GoneAsync(plug);
+        plug = await ConnectAsync(access);
+        await ListenAsync();
+        Assert.False((await OrderAsync("off")).IsSuccessStatusCode);
+        // Même si une commande se trouvait là, elle ne sortirait pas.
+        Assert.Empty(await new SensorDesk(_database).TakeOrdersAsync(access.Id, CancellationToken.None));
+        Assert.Single(heard);
+
+        Task SayAsync(bool on) => SendAsync(plug, "prise/events/rpc", """{"method":"NotifyStatus","params":{"switch:0":{"id":0,"output":#}}}""".Replace("#", on ? "true" : "false"));
+        async Task ListenAsync()
+        {
+            plug.ApplicationMessageReceivedAsync += e =>
+            {
+                heard.Enqueue($"{e.ApplicationMessage.Topic} {e.ApplicationMessage.ConvertPayloadToString()}");
+                return Task.CompletedTask;
+            };
+            try { await plug.SubscribeAsync("prise/command/#"); } catch (MQTTnet.Exceptions.MqttCommunicationException) { }
+        }
+        Task<HttpResponseMessage> OrderAsync(string value) =>
+            user.PostAsJsonAsync($"/api/devices/{access.Id}/commands", new CommandRequest("running.on", new() { ["element"] = "running_1", ["value"] = value }));
+        Task AllowAsync(bool allowed) => DoneAsync(user.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(allowed)));
+        async Task<SensorView> SensorAsync() => (await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!;
+        async Task<CommandStatus> StatusAsync(Guid id) =>
+            (await user.GetFromJsonAsync<Page<DeviceCommandView>>($"/api/devices/{access.Id}/commands", Json))!.Items.Single(c => c.Id == id).Status;
+    }
+
+    [Fact]
+    public async Task Deux_prises_au_meme_nom_dans_deux_comptes_ne_se_melangent_pas()
+    {
+        var plugs = new List<(HttpClient User, string Id, ConcurrentQueue<string> Heard)>();
+        for (var i = 0; i < 2; i++)
+        {
+            var (user, place) = await NewPlaceAsync();
+            var (access, heard) = (await CreateAsync(user, place, "Prise"), new ConcurrentQueue<string>());
+            var client = await ConnectAsync(access);
+            await SendAsync(client, "stat/prise/POWER", "OFF");
+            await QualifyAsync(user, access.Id, new ValueRule("stat/prise/POWER", "", ValueUse.Running, Name: "Prise", On: "ON", Off: "OFF"));
+            await ReadMessagesAsync();
+            await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(true)));
+            await GoneAsync(client);
+            client = await ConnectAsync(access);
+            client.ApplicationMessageReceivedAsync += e => { heard.Enqueue($"{e.ApplicationMessage.Topic} {e.ApplicationMessage.ConvertPayloadToString()}"); return Task.CompletedTask; };
+            await client.SubscribeAsync("#");
+            plugs.Add((user, access.Id, heard));
+        }
+
+        var order = new CommandRequest("running.on", new() { ["element"] = "running_1", ["value"] = "on" });
+        await DoneAsync(plugs[0].User.PostAsJsonAsync($"/api/devices/{plugs[0].Id}/commands", order));
+        await CloudFixture.UntilAsync(() => Task.FromResult(!plugs[0].Heard.IsEmpty), "la commande");
+        await Task.Delay(300);
+        Assert.Equal(["cmnd/prise/POWER ON"], plugs[0].Heard);
+        Assert.Empty(plugs[1].Heard);
+        Assert.Equal(HttpStatusCode.NotFound, (await plugs[1].User.PutAsJsonAsync($"/api/sensors/{plugs[0].Id}/commands", new SensorCommandsRequest(false))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_modele_inconnu_ne_se_commande_pas()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "Pompe");
+        await QualifyAsync(user, access.Id, new ValueRule("usine/pompe", "marche", ValueUse.Running, Name: "Pompe", On: "true", Off: "false"));
+        Assert.Null((await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!.Commanded);
+        Assert.Equal(HttpStatusCode.Conflict, (await user.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(true))).StatusCode);
     }
 
     private async Task<bool> KeepAsync(string sensor, DateTimeOffset at, byte[] payload)
@@ -451,7 +554,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
 
     private static Task GoneAsync(IMqttClient client) => CloudFixture.UntilAsync(() => Task.FromResult(!client.IsConnected), "la coupure du capteur");
 
-    private static X509Certificate2 NewCertificate()
+    internal static X509Certificate2 NewCertificate()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var made = new CertificateRequest("CN=capteurs", key, HashAlgorithmName.SHA256)

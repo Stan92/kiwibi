@@ -31,6 +31,14 @@ public class NoticingRuleTests
         Assert.Equal(holds, Variations.Holds(size, 3, open));
 
     [Fact]
+    public void Une_maison_coupee_et_son_appareil_font_une_seule_coupure()
+    {
+        // Un Zigbee2MQTT coupé et son unique appareil : une seule coupure. Deux de ses appareils sans lui : deux pannes.
+        Assert.Equal(2, Assert.Single(Outages.Find([Fell("maison", 0), Fell("lampe", 0.2) with { Through = "maison" }])).Count);
+        Assert.Empty(Outages.Find([Fell("lampe", 0) with { Through = "maison" }, Fell("prise", 0.2) with { Through = "maison" }]));
+    }
+
+    [Fact]
     public void Trois_appareils_d_un_meme_lieu_en_trois_minutes_font_une_coupure()
     {
         var found = Assert.Single(Outages.Find([Fell("c", 2.9), Fell("a", 0), Fell("b", 1), Fell("bureau", 1, Office), Fell("d", 3.5)]));

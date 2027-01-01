@@ -23,6 +23,7 @@ import { Tidy } from '../rooms/tidy';
 import { SensorActions } from '../sensors/sensor-actions';
 import { SensorList } from '../sensors/sensor-list';
 import { Sensors } from '../../core/sensors';
+import { Homes } from '../../core/homes';
 import { DeviceActions } from './device-actions';
 import { TranslatePipe } from '@ngx-translate/core';
 import { t } from '../../core/translation';
@@ -53,7 +54,8 @@ export class Devices {
   protected readonly rooms = inject(Rooms);
   protected readonly session = inject(Session);
   protected readonly sensors = inject(Sensors);
-  private readonly sensorActions = inject(SensorActions);
+  protected readonly homes = inject(Homes);
+  protected readonly sensorActions = inject(SensorActions);
 
   protected readonly tabs = computed<readonly Tab[]>(() => [
     { code: 'list', name: t('Liste'), icon: 'bi-list-ul' },
@@ -149,7 +151,9 @@ export class Devices {
     (this.list()?.page.items ?? []).map((device) => {
       const roomOf = (id: string) => device.elementRooms.find((e) => e.element === id)?.roomId ?? null;
       const own = device.elements.find((e) => e.id === device.row);
-      const objects = device.row ? [] : device.elements.filter((e) => roomOf(e.id) === device.roomId);
+      // Une ampoule ou une porte du commerce est un seul objet : son état se lit sur sa ligne, pas sous elle.
+      const only = device.bought && device.elements.length === 1 ? device.elements[0] : null;
+      const objects = device.row || only ? [] : device.elements.filter((e) => roomOf(e.id) === device.roomId);
       return {
         device, bulb: own ? this.objectOf(device, own) : null,
         // Ceux qui sont au même endroit que leur carte se lisent sous elle.
@@ -162,7 +166,11 @@ export class Devices {
         state: stateOf(device),
         cause: device.online ? null : (this.list()?.causes[device.id] ?? null),
         place: this.park.placeName(device.placeId),
-        measures: device.latest.map((l) => ({ metric: l.metric, name: this.catalog.of(device.id).name(l.metric), text: this.catalog.of(device.id).measure(l) })),
+        measures: [
+          ...(only && device.online ? [this.objectOf(device, only)].filter((one) => one.text)
+            .map((one) => ({ metric: one.id, name: this.catalog.of(device.id).kind(only.kind)?.name ?? one.name, text: one.text })) : []),
+          ...device.latest.map((l) => ({ metric: l.metric, name: this.catalog.of(device.id).name(l.metric), text: this.catalog.of(device.id).measure(l) })),
+        ],
         seen: device.lastSeenAt ? t('Vu {{ago}}', { ago: ago(device.lastSeenAt, this.clock.now()) }) : t('Jamais vu'),
       };
     }),
@@ -170,7 +178,7 @@ export class Devices {
 
   constructor() {
     const live = inject(Live);
-    refreshOnChange(this.sensors.reload);
+    refreshOnChange(() => { this.sensors.reload(); this.homes.reload(); });
     effect(() => {
       if (live.changes() > 0) untracked(() => this.resource.reload());
     });
@@ -204,9 +212,18 @@ export class Devices {
     void this.router.navigate([], { queryParams: { place: place || null, room: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  protected async addSensor(): Promise<void> {
-    if (await this.sensorActions.add()) this.open('sensors');
+  /** Sans les capteurs du commerce, il n'y a qu'une chose à ajouter : une carte. */
+  protected async add(): Promise<void> {
+    const choice = this.sensors.open() ? await this.sensorActions.choose() : 'card';
+    if (choice === 'card') await this.run(this.actions.edit(null));
+    else if (choice === 'zigbee') await this.run(this.sensorActions.addHome());
+    else if (choice === 'sensor' && (await this.sensorActions.add())) this.open('sensors');
   }
+
+  protected readonly news = computed(() => this.homes.news().map(({ home, things }) => ({
+    home, text: things.length === 1 ? t('1 nouvel appareil dans {{home}} : {{name}}.', { home: home.name, name: things[0].name })
+      : t('{{count}} nouveaux appareils dans {{home}}.', { count: things.length, home: home.name }),
+  })));
 
   /** Relit la liste si l'action a été faite. */
   protected async run(action: Promise<boolean>): Promise<void> {

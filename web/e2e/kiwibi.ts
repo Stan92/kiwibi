@@ -1,6 +1,7 @@
 import { CDPSession, Locator, Page, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
+import { intakePort } from '../playwright.config';
 
 export const password = 'Mot-de-passe-2-test';
 export const newEmail = () => `${randomUUID()}@example.com`;
@@ -135,6 +136,29 @@ export function plugIn({ deviceId, key }: DeviceKey, contract?: string, person =
     ...(live ? ['--live', 'oui'] : []),
   ], { stdio: 'ignore' });
   return () => void card.kill();
+}
+
+/** « Ajouter », puis ce que l'on ajoute. */
+export async function addThing(page: Page, name: 'Une carte Kiwibi' | 'Un capteur du commerce' | 'Zigbee2MQTT') {
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Que voulez-vous ajouter ?' }).getByRole('button', { name }).click();
+}
+
+/** Un faux Zigbee2MQTT, relié avec les accès que Kiwibi vient de donner. Rend de quoi l'arrêter. */
+export function startZigbee(user: string, password: string) {
+  const home = spawn('dotnet', [
+    '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--zigbee', user, '--key', password,
+    '--port', `${intakePort}`, '--list', '../tests/Kiwibi.Tests/Fixtures/zigbee2mqtt-devices.json',
+  ], { stdio: 'ignore' });
+  return () => void home.kill();
+}
+
+/** Une fausse prise Shelly, reliée de même. Coupée, elle se reconnecte seule. */
+export function startPlug(user: string, password: string) {
+  const plug = spawn('dotnet', [
+    '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--plug', user, '--key', password, '--port', `${intakePort}`,
+  ], { stdio: 'ignore' });
+  return () => void plug.kill();
 }
 
 /** Le code à six chiffres que montrerait l'application du téléphone (RFC 6238). */

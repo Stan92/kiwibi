@@ -1,7 +1,8 @@
 namespace Kiwibi.Core.Alerts;
 
 /// <summary>Un appareil qui a cessé de répondre, et quand Kiwibi l'a su.</summary>
-public sealed record Fallen(string DeviceId, Guid PlaceId, DateTimeOffset At);
+/// <param name="Through">L'appareil par lequel passent tous ses messages (son Zigbee2MQTT), s'il y en a un.</param>
+public sealed record Fallen(string DeviceId, Guid PlaceId, DateTimeOffset At, string? Through = null);
 
 /// <summary>Ce que l'on peut penser d'une coupure terminée. Gardé en base par son nom.</summary>
 public enum OutageCause { Unknown, Power, Network }
@@ -12,7 +13,7 @@ public enum OutageCause { Unknown, Power, Network }
 /// </summary>
 public static class Outages
 {
-    /// <summary>En dessous, chaque appareil est annoncé seul.</summary>
+    /// <summary>En dessous, chaque appareil est annoncé seul, sauf si l'un a fait tomber l'autre (<see cref="Fallen.Through"/>).</summary>
     public const int MinDevices = 3;
     /// <summary>Une box coupée n'est pas vue au même instant pour toutes les cartes.</summary>
     public static readonly TimeSpan Spread = TimeSpan.FromMinutes(3);
@@ -31,10 +32,10 @@ public static class Outages
         foreach (var place in fallen.GroupBy(f => f.PlaceId))
         {
             var waiting = place.OrderBy(f => f.At).ThenBy(f => f.DeviceId, StringComparer.Ordinal).ToList();
-            while (waiting.Count >= MinDevices)
+            while (waiting.Count > 1)
             {
                 var together = waiting.TakeWhile(f => f.At - waiting[0].At <= Spread).ToList();
-                if (together.Count < MinDevices) waiting.RemoveAt(0);
+                if (together.Count < MinDevices && !together.Exists(f => together.Exists(o => o.DeviceId == f.Through))) waiting.RemoveAt(0);
                 else
                 {
                     found.Add(together);

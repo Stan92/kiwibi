@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using Kiwibi.Core.Sensors;
 using Microsoft.Extensions.Logging;
 
 namespace Kiwibi.Intake;
@@ -30,6 +31,7 @@ public sealed class SensorDoor(
     internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;
     internal PerMinute Refusals { get; } = new(settings.RefusalsPerMinute, clock ?? TimeProvider.System);
     internal PerMinute Rate { get; } = new(settings.MessagesPerMinute, clock ?? TimeProvider.System);
+    internal PerMinute HomeRate { get; } = new(settings.HomeMessagesPerMinute, clock ?? TimeProvider.System);
 
     public int Connections => _visits.Count;
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -61,6 +63,17 @@ public sealed class SensorDoor(
         lock (_gate) return _present.TryGetValue(accessId, out var visits) ? [.. visits.Select(v => v.ClientName)] : [];
     }
 
+    /// <summary>
+    /// Écrit une commande à cet accès, maison ou prise, et à lui seul : c'est lui qui la désigne, jamais une adresse MQTT.
+    /// Faux s'il n'est pas là, ou n'écoute pas.
+    /// </summary>
+    public async Task<bool> SendAsync(string accessId, string topic, byte[] payload, CancellationToken stop)
+    {
+        SensorVisit? visit;
+        lock (_gate) visit = _present.GetValueOrDefault(accessId)?.LastOrDefault(v => v.Listens);
+        return visit is not null && await visit.SendAsync(topic, payload, stop);
+    }
+
     /// <summary>La nouvelle liaison l'emporte : l'ancienne est souvent celle d'un capteur coupé, que rien n'a encore fermée.</summary>
     internal void Enter(SensorVisit visit, SensorAccess access)
     {
@@ -73,12 +86,24 @@ public sealed class SensorDoor(
         }
     }
 
-    private void Exit(SensorVisit visit)
+    /// <summary>Vrai si c'était la dernière liaison d'une maison.</summary>
+    private bool Exit(SensorVisit visit)
     {
         _visits.TryRemove(visit, out _);
-        if (visit.Access is not { } access) { Interlocked.Decrement(ref _strangers); return; }
+        if (visit.Access is not { } access) { Interlocked.Decrement(ref _strangers); return false; }
         lock (_gate)
-            if (_present.TryGetValue(access.Id, out var visits) && visits.Remove(visit) && visits.Count == 0) _present.Remove(access.Id);
+            return _present.TryGetValue(access.Id, out var visits) && visits.Remove(visit) && visits.Count == 0 && _present.Remove(access.Id) && access.Home;
+    }
+
+    /// <summary>Une maison coupée ne peut pas prévenir elle-même : la porte le range à sa place, parmi ses messages.</summary>
+    private async Task SayGoneAsync(string home)
+    {
+        try
+        {
+            using var wait = new CancellationTokenSource(settings.Hello);
+            await messages.KeepAsync(new RawMessage(home, "", SensorChannels.Gone, [], Clock.GetUtcNow()), wait.Token);
+        }
+        catch (Exception e) { logger.LogWarning("Départ de la maison {Home} pas noté : {Reason}", home, e.Message); }
     }
 
     private async Task AcceptAsync()
@@ -125,8 +150,9 @@ public sealed class SensorDoor(
         finally
         {
             socket.Dispose();
-            Exit(visit);
+            var gone = Exit(visit);
             visit.Dispose();
+            if (gone) await SayGoneAsync(visit.Access!.Id);
         }
     }
 
