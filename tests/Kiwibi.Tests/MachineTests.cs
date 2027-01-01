@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -133,6 +134,16 @@ public class MachineTests(CloudFixture cloud)
             var stranger = await cloud.NewUserAsync();
             Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/api/machines/{id}")).StatusCode);
             Assert.False((await stranger.PostAsJsonAsync("/api/machines/cells", new { way, cells = new[] { "input:1" } })).IsSuccessStatusCode);
+
+            // « Mes données » emporte sa description.
+            var export = await user.PostAsJsonAsync("/api/me/export", new ConfirmRequest(CloudFixture.Password));
+            using (var zip = new ZipArchive(new MemoryStream(await export.Content.ReadAsByteArrayAsync())))
+            using (var machines = new StreamReader(zip.GetEntry("machines-modbus.json")!.Open()))
+            {
+                var text = await machines.ReadToEndAsync();
+                Assert.Contains(id, text);
+                Assert.Contains("input:1:int16", text);
+            }
 
             // Effacée pour de bon, son boîtier l'oublie.
             (await user.DeleteAsync($"/api/devices/{id}")).EnsureSuccessStatusCode();
