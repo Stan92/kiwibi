@@ -64,7 +64,7 @@ public static partial class SensorGuesses
             var (rule, _, _) = guesses[i];
             if (rule.Use == ValueUse.Ignore) continue;
             // Un Shelly envoie chaque valeur deux fois : sur l'adresse de la mesure, et dans un message général.
-            if (!known.Add($"{rule.Measure ?? rule.Use.ToString()} {TwoLast(seen[i])}"))
+            if (!known.Add(PlugOutputs.Of(rule)?.Topic ?? $"{rule.Measure ?? rule.Use.ToString()} {TwoLast(seen[i])}"))
                 guesses[i] = Ignored(seen[i], T("La même valeur arrive déjà ailleurs"));
         }
         // Deux températures : chacune prend le nom de ce qui l'entoure.

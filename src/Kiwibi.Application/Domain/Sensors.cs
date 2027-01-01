@@ -23,6 +23,8 @@ public sealed class Sensor : IAccountOwned
     public bool Home { get; set; }
     /// <summary>Le début d'adresse choisi dans ce Zigbee2MQTT (« zigbee2mqtt »), lu dans ses messages. Une commande s'écrit dessous.</summary>
     public string? HomeTopic { get; set; }
+    /// <summary>Une prise que l'on a permis de commander (<see cref="PlugOutputs"/>) : elle peut recevoir, seulement ses commandes.</summary>
+    public bool Commanded { get; set; }
     /// <summary>Suspendu : sa liaison est coupée, son accès gardé.</summary>
     public bool Suspended { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

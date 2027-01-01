@@ -15,32 +15,34 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
     public async Task<SensorAccess?> FindAsync(string name, byte[] password, CancellationToken stop)
     {
         if (name.Contains('\0')) return null;   // PostgreSQL refuse ce caractère
-        await using var find = database.CreateCommand("""SELECT "Id", "PasswordHash", "Home" FROM intake."SensorAccess" WHERE "UserName" = $1""");
+        await using var find = database.CreateCommand("""SELECT "Id", "PasswordHash", "Home", "Commanded" FROM intake."SensorAccess" WHERE "UserName" = $1""");
         find.Parameters.AddWithValue(name);
         await using var row = await find.ExecuteReaderAsync(stop);
         if (!await row.ReadAsync(stop)) return null;
         var hash = row.GetFieldValue<byte[]>(1);
         if (!CryptographicOperations.FixedTimeEquals(SensorCredentials.Hash(password), hash)) return null;
-        var home = row.GetBoolean(2);
+        var (home, commanded) = (row.GetBoolean(2), row.GetBoolean(3));
         // Une seule liaison par maison : les commandes ne vont qu'à elle.
-        return new SensorAccess(row.GetString(0), home ? 1 : 3, Convert.ToHexString(hash), home);
+        return new SensorAccess(row.GetString(0), home ? 1 : 3, Stamp(hash, commanded), home, commanded);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop)
     {
-        await using var read = database.CreateCommand("""SELECT "Id", "PasswordHash" FROM intake."SensorAccess" WHERE "Id" = ANY($1)""");
+        await using var read = database.CreateCommand("""SELECT "Id", "PasswordHash", "Commanded" FROM intake."SensorAccess" WHERE "Id" = ANY($1)""");
         read.Parameters.AddWithValue(ids.ToArray());
         await using var rows = await read.ExecuteReaderAsync(stop);
         var stamps = new Dictionary<string, string>();
-        while (await rows.ReadAsync(stop)) stamps[rows.GetString(0)] = Convert.ToHexString(rows.GetFieldValue<byte[]>(1));
+        while (await rows.ReadAsync(stop)) stamps[rows.GetString(0)] = Stamp(rows.GetFieldValue<byte[]>(1), rows.GetBoolean(2));
         return stamps;
     }
 
-    /// <summary>Les commandes qui attendent pour cette maison. Elles sont effacées : ce qui n'est pas écrit maintenant est perdu.</summary>
-    public async Task<List<(string Topic, byte[] Payload)>> TakeOrdersAsync(string home, CancellationToken stop)
+    private static string Stamp(byte[] hash, bool commanded) => $"{Convert.ToHexString(hash)}/{commanded}";
+
+    /// <summary>Les commandes qui attendent pour cet accès. Elles sont effacées : ce qui n'est pas écrit maintenant est perdu.</summary>
+    public async Task<List<(string Topic, byte[] Payload)>> TakeOrdersAsync(string access, CancellationToken stop)
     {
         await using var take = database.CreateCommand("SELECT topic, payload FROM intake.take_orders($1)");
-        take.Parameters.AddWithValue(home);
+        take.Parameters.AddWithValue(access);
         await using var rows = await take.ExecuteReaderAsync(stop);
         var orders = new List<(string, byte[])>();
         while (await rows.ReadAsync(stop)) orders.Add((rows.GetString(0), Encoding.UTF8.GetBytes(rows.GetString(1))));
@@ -59,7 +61,7 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
     }
 }
 
-/// <summary>Écoute ce qu'annonce Kiwibi : un accès changé, que la porte revérifie, et des commandes pour une maison, qu'elle lui écrit.</summary>
+/// <summary>Écoute ce qu'annonce Kiwibi : un accès changé, que la porte revérifie, et des commandes pour une maison ou une prise, qu'elle lui écrit.</summary>
 public sealed class AccessWatcher(NpgsqlDataSource database, SensorDesk desk, SensorDoor door, ILogger<AccessWatcher> logger)
 {
     public async Task RunAsync(CancellationToken stop)
@@ -94,14 +96,14 @@ public sealed class AccessWatcher(NpgsqlDataSource database, SensorDesk desk, Se
         }
     }
 
-    private async Task DeliverAsync(string home, CancellationToken stop)
+    private async Task DeliverAsync(string access, CancellationToken stop)
     {
         try
         {
-            foreach (var (topic, payload) in await desk.TakeOrdersAsync(home, stop))
-                if (!await door.SendAsync(home, topic, payload, stop)) logger.LogInformation("Commande perdue : la maison {Home} n'écoute pas", home);
+            foreach (var (topic, payload) in await desk.TakeOrdersAsync(access, stop))
+                if (!await door.SendAsync(access, topic, payload, stop)) logger.LogInformation("Commande perdue : l'accès {Access} n'écoute pas", access);
         }
-        catch (Exception e) when (!stop.IsCancellationRequested) { logger.LogWarning("Commandes de {Home} pas parties : {Reason}", home, e.Message); }
+        catch (Exception e) when (!stop.IsCancellationRequested) { logger.LogWarning("Commandes de l'accès {Access} pas parties : {Reason}", access, e.Message); }
         catch (OperationCanceledException) { }
     }
 }

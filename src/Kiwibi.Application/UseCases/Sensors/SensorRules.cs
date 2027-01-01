@@ -159,28 +159,64 @@ public sealed class QualifySensorHandler(KiwibiDbContext db, CatalogCache catalo
         var device = await db.Devices.Include(d => d.Latest).SingleOrDefaultAsync(d => d.Id == sensor.Id, stop);
         if (device is null && sensor.Rule is not null) return Error.NotFound;
 
-        var (contract, now) = (SensorContract.Of(rule, common), clock.GetUtcNow());
+        // Plus aucune sortie reconnue : il n'y a plus rien à commander.
+        sensor.Commanded &= rule.Values.Any(v => PlugOutputs.Of(v) is not null);
+        var now = clock.GetUtcNow();
         if (device is null)
         {
             device = new Device { Id = sensor.Id, Name = sensor.Name, PlaceId = sensor.PlaceId, CreatedAt = sensor.CreatedAt, Bought = true };
             db.Devices.Add(device);
         }
-        device.Closed = AiView.Close(device.Contract, contract, device.Closed);
-        (device.Contract, device.ContractAt) = (contract, now);
+        Describe(device, rule, sensor.Commanded, common, now);
         // Ce qui n'est plus lu ne se montre plus comme une valeur du moment. Son passé reste.
         var kept = rule.Values.Where(v => v.Code is not null).Select(v => v.Code!).ToHashSet();
         device.Latest.RemoveAll(l => !kept.Contains(l.Metric));
-        device.Elements = [.. rule.Values.Where(v => v.IsState).Select(v =>
-        {
-            var state = SensorStates.Of(v.Use);
-            // Ce que la règle d'avant avait lu ne vaut plus : un mot a pu changer de sens.
-            return new Element(v.Code!, state.Kind, v.Name!);
-        })];
         (sensor.Rule, sensor.QualifiedAt, sensor.QualifiedCount, sensor.ReadCount) = (rule, now, sensor.MessageCount, 0);
         await db.SaveChangesAsync(stop);
         await transaction.CommitAsync(stop);
         await notifier.NotifyAsync(sensor.AccountId, sensor.PlaceId, "device", sensor.Id);
         reader.Wake();
+        return new Done();
+    }
+
+    /// <summary>Son contrat et ses objets, sans valeur : ce que la règle d'avant avait lu ne vaut plus, un mot a pu changer de sens.</summary>
+    internal static void Describe(Device device, SensorRule rule, bool commanded, IReadOnlySet<string> common, DateTimeOffset now)
+    {
+        var contract = SensorContract.Of(rule, common, commanded);
+        device.Closed = AiView.Close(device.Contract, contract, device.Closed);
+        (device.Contract, device.ContractAt) = (contract, now);
+        device.Elements = [.. rule.Values.Where(v => v.IsState).Select(v => new Element(v.Code!, SensorStates.Of(v.Use).Kind, v.Name!,
+            Orders: commanded && v.Use == ValueUse.Running ? PlugOutputs.Of(v) is null ? [] : [SensorStates.Of(v.Use).State] : null))];
+    }
+}
+
+/// <summary>Permet de commander une prise reconnue, ou l'interdit de nouveau : ce qui n'est pas encore parti ne partira plus.</summary>
+[AllowedFor(MemberRole.Administrator)]
+public sealed record AllowSensorCommands(string Id, bool Allowed);
+
+public sealed class AllowSensorCommandsHandler(KiwibiDbContext db, CatalogCache catalogs, IAccountNotifier notifier, TimeProvider clock)
+    : ICommandHandler<AllowSensorCommands, Done>
+{
+    public async Task<Result<Done>> HandleAsync(AllowSensorCommands command, CancellationToken stop)
+    {
+        var common = PreviewSensorRuleHandler.Common(await catalogs.GetAsync(stop));
+        await using var transaction = await db.Database.BeginTransactionAsync(stop);
+        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} AND NOT "Home" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { Rule: { } rule } sensor
+            || await db.Devices.SingleOrDefaultAsync(d => d.Id == command.Id, stop) is not { } device) return Error.NotFound;
+        if (sensor.Commanded == command.Allowed) return new Done();
+        if (command.Allowed && rule.Values.All(v => PlugOutputs.Of(v) is null)) return new Error(ErrorKind.Conflict, T("Kiwibi ne sait pas commander ce modèle."));
+
+        sensor.Commanded = command.Allowed;
+        var states = device.Elements.ToDictionary(e => e.Id, e => e.State);
+        QualifySensorHandler.Describe(device, rule, command.Allowed, common, clock.GetUtcNow());
+        // La règle est la même : son état du moment aussi.
+        device.Elements = [.. device.Elements.Select(e => e with { State = states.GetValueOrDefault(e.Id) })];
+        if (!command.Allowed) await db.HomeOrders.Where(o => o.HomeId == sensor.Id).ExecuteDeleteAsync(stop);
+        await db.SaveChangesAsync(stop);
+        await transaction.CommitAsync(stop);
+        // Sa liaison est refaite avec ses nouveaux droits.
+        await db.TellDoorAsync(sensor.Id, stop);
+        await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new Done();
     }
 }

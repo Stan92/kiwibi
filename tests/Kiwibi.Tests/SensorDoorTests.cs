@@ -183,7 +183,7 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
 
     private async Task<IMqttClient> HomeAsync(string name)
     {
-        _accesses[name] = new SensorAccess(name, 1, Home: true);
+        _accesses[name] = new SensorAccess(name, 1, Home: true, Commanded: true);
         var (code, client) = await TryAsync(name, "bon-" + name, "mqttjs_1", MqttProtocolVersion.V311);
         Assert.Equal(MqttClientConnectResultCode.Success, code);
         return client;

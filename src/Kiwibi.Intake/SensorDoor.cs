@@ -64,8 +64,8 @@ public sealed class SensorDoor(
     }
 
     /// <summary>
-    /// Écrit une commande à cette maison, et à elle seule : c'est son accès qui la désigne, jamais une adresse MQTT.
-    /// Faux si elle n'est pas là, ou n'écoute pas.
+    /// Écrit une commande à cet accès, maison ou prise, et à lui seul : c'est lui qui la désigne, jamais une adresse MQTT.
+    /// Faux s'il n'est pas là, ou n'écoute pas.
     /// </summary>
     public async Task<bool> SendAsync(string accessId, string topic, byte[] payload, CancellationToken stop)
     {

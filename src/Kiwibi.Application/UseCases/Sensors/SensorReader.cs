@@ -1,3 +1,4 @@
+using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
@@ -59,13 +60,14 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         while (true)
         {
             await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<CurrentAccount>().Id = account;
-            if (!await ReadBatchAsync(scope.ServiceProvider.GetRequiredService<KiwibiDbContext>(), id, stop)) return;
+            var own = scope.ServiceProvider;
+            own.GetRequiredService<CurrentAccount>().Id = account;
+            if (!await ReadBatchAsync(own.GetRequiredService<KiwibiDbContext>(), own.GetRequiredService<CatalogCache>(), id, stop)) return;
         }
     }
 
     /// <summary>Vrai s'il en reste.</summary>
-    private async Task<bool> ReadBatchAsync(KiwibiDbContext db, string id, CancellationToken stop)
+    private async Task<bool> ReadBatchAsync(KiwibiDbContext db, CatalogCache catalogs, string id, CancellationToken stop)
     {
         var sensor = await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, stop);
         var device = await db.Devices.Include(d => d.Latest).SingleOrDefaultAsync(d => d.Id == id, stop);
@@ -81,7 +83,10 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         if (await db.Sensors.Where(s => s.Id == id && s.QualifiedAt == sensor.QualifiedAt && s.ReadCount == sensor.ReadCount)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadCount, upTo), stop) == 0) return true;
         await ForgetAsync(db, sensor, messages, stop);
+        var waiting = !sensor.Commanded ? [] : await db.Commands
+            .Where(c => c.DeviceId == id && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
         var (measured, moved) = Apply(db, device, rule, messages, sensor.QualifiedCount);
+        var done = waiting.Count > 0 && await ConfirmAsync(db, catalogs, device, rule, messages, waiting, stop);
         // Même au-delà de sa place d'une journée, il a parlé.
         var back = Heard(db, device, sensor);
         await db.SaveChangesAsync(stop);
@@ -90,8 +95,29 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         if (sensor.MessageCount <= RhythmOver || sensor.ReadCount / Upkeep != upTo / Upkeep) await UpkeepAsync(db, sensor, stop);
         if (measured) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "measure", id);
         if (moved || back || !measured) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", id);
+        if (done) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "command", id);
         if (moved) scenarios.Wake();
         return more;
+    }
+
+    /// <summary>La prise annonce ce qu'on lui demandait : c'est fait.</summary>
+    private static async Task<bool> ConfirmAsync(
+        KiwibiDbContext db, CatalogCache catalogs, Device device, SensorRule rule, List<SensorMessage> messages, List<DeviceCommand> waiting, CancellationToken stop)
+    {
+        var done = false;
+        var words = (await catalogs.GetAsync(stop)).For(device.Contract);
+        foreach (var message in messages)
+        {
+            var states = SensorReading.Read(rule, message.Topic, message.Payload).States;
+            foreach (var command in waiting.Where(c => c.CreatedAt <= message.At && c.ExpiresAt > message.At && c.Data.GetValueOrDefault(Elements.DataKey) is { } element
+                         && states.TryGetValue(element, out var state) && state == c.Data.GetValueOrDefault("value")).ToList())
+            {
+                (command.Status, command.RepliedAt, done) = (CommandStatus.Done, message.At, true);
+                waiting.Remove(command);
+                db.Events.Add(DeviceEvent.Of(command, EventType.CommandDone, message.At, words.FindOrder(command.Type)));
+            }
+        }
+        return done;
     }
 
     /// <summary>Un message relu après un changement de règle : ses anciennes mesures laissent la place.</summary>

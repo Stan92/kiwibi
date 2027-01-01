@@ -50,7 +50,7 @@ public static class SensorStates
     [
         new(ValueUse.Opening, "contact", "contact", T("Ouverture"), T("Ouverture"), "contact"),
         new(ValueUse.Presence, "motion", "presence", T("Présence"), T("Présence"), Categories.Motion),
-        new(ValueUse.Running, "running", "running", T("Marche"), T("En marche"), "switch"),
+        new(ValueUse.Running, "running", "on", T("Marche"), T("En marche"), "switch"),
         new(ValueUse.Alarm, "alarm", "alarm", T("Alerte"), T("Alerte"), Categories.Sensor, Alert: true),
         new(ValueUse.Text, "text", "text", T("État"), T("État"), Categories.Sensor),
     ];
@@ -62,8 +62,11 @@ public static class SensorStates
 public static class SensorContract
 {
     private const string English = "en";
+    /// <summary>Le temps laissé à une prise pour annoncer qu'elle a obéi.</summary>
+    private const int CommandLifetime = 90;
 
-    public static DeviceContract Of(SensorRule rule, IReadOnlySet<string> common)
+    /// <param name="commanded">Une prise que l'on a permis de commander.</param>
+    public static DeviceContract Of(SensorRule rule, IReadOnlySet<string> common, bool commanded = false)
     {
         var (signals, kinds, texts) = (new List<Signal>(), new List<ElementKind>(), new Dictionary<string, string>());
         foreach (var value in rule.Values.Where(v => v.Use == ValueUse.Measure))
@@ -81,12 +84,21 @@ public static class SensorContract
         {
             ParameterChoice[] choices = state.Use == ValueUse.Opening
                 ? [new("open", T("Ouverte").In(Language.French)), new("closed", T("Fermée").In(Language.French))] : [];
+            texts[TextKeys.OfKind(state.Kind)] = state.Name.In(English);
+            if (commanded && state.Use == ValueUse.Running)
+            {
+                // Le même code que l'état : une alerte ou un scénario qui le suivait continue.
+                var (on, name) = (state.State, state.StateName.In(Language.French));
+                kinds.Add(new ElementKind(state.Kind, state.Name.In(Language.French), null,
+                    [new Order(on, name, CommandLifetime, false, [new OrderParameter("value", name, ParameterKind.Switch, true, null, null, [])])], Category: state.Category));
+                texts[CatalogNames.OfOrder(Elements.OrderCode(state.Kind, on))] = state.StateName.In(English);
+                continue;
+            }
             kinds.Add(new ElementKind(state.Kind, state.Name.In(Language.French), null, [],
             [
                 new ElementState(state.State, state.StateName.In(Language.French),
                     state.Use switch { ValueUse.Opening => ParameterKind.Choice, ValueUse.Text => ParameterKind.Text, _ => ParameterKind.Switch }, null, choices, state.Alert),
             ], state.Category));
-            texts[TextKeys.OfKind(state.Kind)] = state.Name.In(English);
             texts[TextKeys.OfState(state.Kind, state.State)] = state.StateName.In(English);
             if (choices.Length == 0) continue;
             texts[TextKeys.OfStateChoice(state.Kind, state.State, "open")] = T("Ouverte").In(English);

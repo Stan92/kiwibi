@@ -23,7 +23,7 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
     public SensorAccess? Access { get; private set; }
     public string ClientName { get; private set; } = "";
 
-    /// <summary>Cette maison attend ses commandes.</summary>
+    /// <summary>Cette liaison attend ses commandes.</summary>
     public bool Listens { get; private set; }
     private MqttChannelAdapter? _line;
     /// <summary>Une commande peut partir pendant une réponse : un seul paquet s'écrit à la fois.</summary>
@@ -130,8 +130,8 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
                 _unfinished.Remove(release.PacketIdentifier);
                 await WriteAsync(line, new MqttPubCompPacket { PacketIdentifier = release.PacketIdentifier }, stop);
                 return true;
-            // Zigbee2MQTT s'arrête si on lui refuse son abonnement. Accepté, quoi qu'il demande : il ne recevra que ses commandes.
-            case MqttSubscribePacket subscribe when access.Home:
+            // Zigbee2MQTT s'arrête si on lui refuse son abonnement. Accepté, quoi qu'elle demande : une liaison ne reçoit que ses commandes.
+            case MqttSubscribePacket subscribe when access.Commanded:
                 await WriteAsync(line, new MqttSubAckPacket
                 {
                     PacketIdentifier = subscribe.PacketIdentifier, ReasonCodes = [.. subscribe.TopicFilters.Select(_ => MqttSubscribeReasonCode.GrantedQoS0)],
