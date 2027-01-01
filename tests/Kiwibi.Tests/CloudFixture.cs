@@ -267,6 +267,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         builder.UseSetting("Kiwibi:Radio:DirectoryUrl", "");
         builder.UseSetting("Kiwibi:Live:VideoUrl", "http://video.example");   // jamais appelé : voir Videos
         builder.UseSetting("Kiwibi:Weather:Url", "");
+        builder.UseSetting("Kiwibi:Machines:ModelsUrl", "");
         builder.UseSetting("Kiwibi:Unusual:Shown", "true");
         builder.UseSetting("Kiwibi:Contact:Email", ContactEmail);
         builder.UseSetting("Kiwibi:Contact:Phone", "01 02 03 04 05");

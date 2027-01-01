@@ -1,4 +1,5 @@
 using Kiwibi.Gateway.Cameras;
+using Kiwibi.Gateway.Machines;
 
 namespace Kiwibi.Gateway;
 
@@ -13,6 +14,7 @@ internal static class Program
         var builder = Host.CreateApplicationBuilder(args);
         builder.Services.Configure<GatewaySettings>(builder.Configuration.GetSection("Kiwibi"));
         builder.Services.AddHostedService<CameraService>();
+        builder.Services.AddHostedService<MachineService>();
         await builder.Build().RunAsync();
     }
 }

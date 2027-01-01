@@ -38,6 +38,7 @@
     <!-- Le contrat de la passerelle simulée, lu par les essais des éléments. -->
     <None Include="..\..\tools\Kiwibi.Simulator\contrat-portes.json" Link="contrat-portes.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\Kiwibi.Simulator\contrat-ampoules.json" Link="contrat-ampoules.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Machines\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\Kiwibi.Simulator\contrat-exemple.json" Link="contrat-exemple.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

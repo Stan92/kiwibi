@@ -1,0 +1,187 @@
+<kiwibi-band [heading]="heading()" [parent]="parent()" />
+<div class="kb-content kb-guide">
+  @if (failure(); as text) {
+    <div class="kb-alert" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ text }}</div>
+  }
+  @if (back(); as to) {
+    <div><button type="button" class="btn btn-plain" (click)="step.set(to.step)"><i class="bi bi-chevron-left me-1" aria-hidden="true"></i>{{ to.name }}</button></div>
+  }
+
+  @switch (step()) {
+    @case ('box') {
+      <section class="card mb-0">
+        <div class="card-body d-grid gap-3">
+          <div>
+            <h2 class="h3 mb-1">{{ 'Quel boîtier est branché à la machine ?' | translate }}</h2>
+            <p class="text-secondary mb-0">{{ 'Le boîtier lit la machine sur place, et envoie ses valeurs à Kiwibi.' | translate }}</p>
+          </div>
+          @if (ways(); as list) {
+            <div class="kb-choices">
+              @for (one of list; track one.key) {
+                <button type="button" [disabled]="!one.box.online" (click)="chooseBox(one.box, one.line)">
+                  <span class="kb-kind gateway"><i class="bi" [class]="one.line.wired ? 'bi-usb-plug' : 'bi-hdd-network'" aria-hidden="true"></i></span>
+                  <span><strong>{{ one.box.name }}</strong><span class="detail">{{ one.detail }}</span></span>
+                </button>
+              } @empty {
+                <p class="mb-0">{{ "Aucun boîtier ne sait encore lire de machine. Il faut un petit ordinateur (un Raspberry Pi, par exemple) avec le programme de Kiwibi, et un adaptateur USB vers RS485 ou le réseau local." | translate }}</p>
+              }
+            </div>
+          } @else { <p class="text-secondary mb-0" role="status">{{ 'Chargement…' | translate }}</p> }
+          <p class="kb-hint mb-0"><i class="bi bi-shield-check" aria-hidden="true"></i><span>{{ 'Kiwibi ne fait que lire la machine : il ne peut rien y dérégler.' | translate }}</span></p>
+        </div>
+      </section>
+    }
+
+    @case ('model') {
+      <section class="card mb-0">
+        <div class="card-body d-grid gap-3">
+          <h2 class="h3 mb-0">{{ 'Quelle machine ?' | translate }}</h2>
+          <div class="kb-sense-words">
+            <div>
+              <label class="form-label" for="machine-name">{{ 'Son nom dans Kiwibi' | translate }}</label>
+              <input id="machine-name" class="form-control" maxlength="60" [placeholder]="'Chambre froide' | translate" [value]="name()" (input)="name.set($any($event.target).value)" />
+            </div>
+            <div>
+              <label class="form-label" for="machine-place">{{ 'Où est-elle ?' | translate }}</label>
+              <select id="machine-place" class="form-select" (change)="placeId.set($any($event.target).value)">
+                @for (place of park.places(); track place.id) { <option [value]="place.id" [selected]="place.id === placeId()">{{ place.name }}</option> }
+              </select>
+            </div>
+          </div>
+          @if (known()) {
+            <div>
+              <kiwibi-search [hint]="'Une marque, un modèle : XY-MD02, Schneider…' | translate" (search)="search.set($event)" />
+              <p class="form-text mb-0">{{ '{{count}} modèles déjà décrits, par la bibliothèque libre mbmap.' | translate: { count: known() } }}</p>
+            </div>
+            @if (search().length > 1 && found(); as list) {
+              <div class="kb-choices" aria-live="polite">
+                @for (one of list; track one.id) {
+                  <button type="button" [disabled]="busy()" (click)="chooseModel(one)">
+                    <span class="kb-kind temperature"><i class="bi bi-card-list" aria-hidden="true"></i></span>
+                    <span><strong>{{ nameOfModel(one) }}</strong><span class="detail">{{ one.about }}</span></span>
+                  </button>
+                } @empty { <p class="mb-0">{{ searching() ? ('Recherche…' | translate) : ('Aucun modèle de ce nom.' | translate) }}</p> }
+              </div>
+            }
+          }
+          <div class="kb-choices">
+            <button type="button" [disabled]="busy()" (click)="chooseNone()">
+              <span class="kb-kind other"><i class="bi bi-question-lg" aria-hidden="true"></i></span>
+              <span><strong>{{ known() ? ("Elle n'est pas dans la liste" | translate) : ('Décrire la machine' | translate) }}</strong><span class="detail">{{ 'On trouve ses valeurs ensemble, avec ou sans notice' | translate }}</span></span>
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+
+    @case ('values') {
+      <section class="card mb-0">
+        <div class="card-body d-grid gap-3">
+          <h2 class="h3 mb-0">{{ 'Comment la joindre ?' | translate }}</h2>
+          <div class="kb-sense-words align-items-start">
+            <div>
+              <label class="form-label" for="machine-unit">{{ 'Son adresse' | translate }}</label>
+              <input id="machine-unit" class="form-control" type="number" min="1" max="247" aria-describedby="unit-help" [value]="way().unit" (change)="join({ unit: number($event) ?? 1 })" />
+              <div id="unit-help" class="form-text">{{ 'Écrite dans sa notice, ou réglée sur elle. Souvent 1.' | translate }}</div>
+            </div>
+            @if (wired()) {
+              <div>
+                <label class="form-label" for="machine-speed">{{ 'Sa vitesse' | translate }}</label>
+                <select id="machine-speed" class="form-select" (change)="join({ speed: +$any($event.target).value })">
+                  @for (one of speeds; track one) { <option [value]="one" [selected]="one === way().speed">{{ one }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="machine-parity">{{ 'Parité' | translate }}</label>
+                <select id="machine-parity" class="form-select" (change)="join({ parity: $any($event.target).value })">
+                  <option value="N" [selected]="way().parity === 'N'">{{ 'Aucune (N)' | translate }}</option>
+                  <option value="E" [selected]="way().parity === 'E'">{{ 'Paire (E)' | translate }}</option>
+                  <option value="O" [selected]="way().parity === 'O'">{{ 'Impaire (O)' | translate }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="machine-stop">{{ "Bits d'arrêt" | translate }}</label>
+                <select id="machine-stop" class="form-select" (change)="join({ stopBits: +$any($event.target).value })">
+                  <option value="1" [selected]="way().stopBits === 1">1</option><option value="2" [selected]="way().stopBits === 2">2</option>
+                </select>
+              </div>
+            }
+          </div>
+          @if (answers() && !silent()) { <p class="kb-hint mb-0" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>{{ 'La machine répond.' | translate }}</span></p> }
+          @else if (asking()) { <p class="mb-0 text-secondary" role="status">{{ 'Question posée à la machine…' | translate }}</p> }
+        </div>
+      </section>
+      @if (silent()) { <kiwibi-machine-silent [way]="way()" [wired]="wired()" (again)="ask()" (use)="join($event)" /> }
+
+      <section class="card mb-0" [attr.aria-label]="'Ses valeurs' | translate">
+        <div class="card-header"><h2 class="h3 mb-0">{{ 'Ses valeurs' | translate }}</h2></div>
+        <ul class="list-unstyled mb-0">
+          @for (row of rows(); track row.rule.path) {
+            <li class="card-body border-top d-flex align-items-center gap-3">
+              <span class="kb-shrink flex-grow-1"><strong class="d-block text-break">{{ row.name }}</strong><span class="small text-secondary">{{ row.where }}</span></span>
+              <strong class="text-nowrap">{{ row.now }}</strong>
+              <button type="button" class="btn btn-plain btn-icon" [attr.aria-label]="row.drop" [title]="row.drop" (click)="toggle(row.rule)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </li>
+          } @empty { <li class="card-body text-secondary">{{ "Aucune pour l'instant. Commencez par la plus utile." | translate }}</li> }
+        </ul>
+      </section>
+      @if (model(); as m) {
+        <details class="card mb-0">
+          <summary class="card-body">{{ 'Toutes les valeurs de la fiche « {{name}} » ({{count}})' | translate: { name: m.name, count: m.values.length } }}</summary>
+          <div class="card-body border-top d-grid gap-2">
+            @if (m.values.length > 20) {
+              <label class="form-label mb-0" for="sheet-filter">{{ 'Filtrer' | translate }}</label>
+              <input id="sheet-filter" type="search" class="form-control" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+            }
+            <p class="small text-secondary mb-0">{{ 'Écrites par la bibliothèque, souvent en anglais. {{count}} au plus par machine.' | translate: { count: most } }}</p>
+            @for (one of listed(); track one.value.rule.path) {
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" [id]="'v-' + $index" [checked]="one.on" [disabled]="!one.on && full()" (change)="toggle(one.value.rule)" />
+                <label class="form-check-label" [for]="'v-' + $index">{{ one.value.name }} @if (one.detail) { <span class="small text-secondary">· {{ one.detail }}</span> }</label>
+              </div>
+            }
+            @if (hidden(); as count) { <p class="small text-secondary mb-0">{{ 'Et {{count}} autres : filtrez par leur nom.' | translate: { count } }}</p> }
+          </div>
+        </details>
+      }
+      <h2 class="h3 mb-0">{{ rules().length ? ('En ajouter une autre' | translate) : ('Comment les trouver ?' | translate) }}</h2>
+      <div class="kb-choices">
+        <button type="button" [disabled]="full()" (click)="step.set('explore')">
+          <span class="kb-kind motion"><i class="bi bi-search" aria-hidden="true"></i></span>
+          <span><strong>{{ 'Explorer la machine' | translate }}</strong><span class="detail">{{ "Kiwibi cherche ce qu'elle sait, et montre ce qui bouge" | translate }}</span></span>
+        </button>
+        <button type="button" [disabled]="full()" (click)="cell.set(null); step.set('read')">
+          <span class="kb-kind temperature"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
+          <span><strong>{{ "J'ai la notice" | translate }}</strong><span class="detail">{{ "Tapez le numéro d'une valeur" | translate }}</span></span>
+        </button>
+      </div>
+      @if (rules().length) {
+        <section class="card mb-0">
+          <div class="card-body d-grid gap-3">
+            <div>
+              <label class="form-label" for="machine-every">{{ 'Lire la machine' | translate }}</label>
+              <select id="machine-every" class="form-select" (change)="every.set(+$any($event.target).value)">
+                @for (one of rhythms; track one.seconds) { <option [value]="one.seconds" [selected]="one.seconds === every()">{{ one.name | translate }}</option> }
+              </select>
+            </div>
+            @if (!id() && !name().trim()) {
+              <div>
+                <label class="form-label" for="machine-late-name">{{ 'Son nom dans Kiwibi' | translate }}</label>
+                <input id="machine-late-name" class="form-control" maxlength="60" (change)="name.set($any($event.target).value)" />
+              </div>
+            }
+            @if (problem() ?? trouble(); as text) { <div class="kb-alert mb-0" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ text }}</div> }
+            <div><button type="button" class="btn btn-primary" [disabled]="busy()" (click)="save()">{{ 'Enregistrer' | translate }}</button></div>
+          </div>
+        </section>
+      }
+    }
+
+    @case ('explore') {
+      <kiwibi-machine-explore [way]="way()" [words]="words()" (pick)="cell.set($event); step.set('read')" (silent)="quiet()" />
+    }
+    @case ('read') {
+      @if (words(); as w) { <kiwibi-machine-value [way]="way()" [words]="w" [cell]="cell()" (added)="add($event)" (silent)="quiet()" /> }
+    }
+  }
+</div>

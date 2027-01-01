@@ -15,7 +15,8 @@ public sealed class CameraService(IOptions<GatewaySettings> options, ILoggerFact
     protected override Task ExecuteAsync(CancellationToken stop)
     {
         var gateway = options.Value;
-        if (gateway.Cameras.Length == 0) logs.CreateLogger<CameraService>().LogWarning("Aucune caméra n'est réglée (Kiwibi:Cameras)");
+        if (gateway.Cameras.Length == 0 && gateway.Machines.Code.Length == 0)
+            logs.CreateLogger<CameraService>().LogWarning("Rien n'est réglé : ni caméra (Kiwibi:Cameras), ni machine (Kiwibi:Machines)");
         return Task.WhenAll(gateway.Cameras.Select((camera, index) => RunAsync(gateway, camera, index + 1, stop)));
     }
 

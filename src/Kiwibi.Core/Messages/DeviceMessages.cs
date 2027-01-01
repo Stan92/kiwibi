@@ -32,7 +32,8 @@ public sealed record DeviceHealth(int? Wifi, long? Uptime, long? LowestHeap, Car
 /// <param name="At">La dernière fois, si la carte connaissait l'heure.</param>
 public sealed record CardError(string Code, int Count, DateTimeOffset? At);
 
-public sealed record Reply(bool Ok, string? Error);
+/// <param name="Data">Ce que Kiwibi avait demandé, pour une question plutôt qu'un ordre.</param>
+public sealed record Reply(bool Ok, string? Error, string? Data = null);
 
 public sealed record Ack(string Status, string? Reason = null)
 {
@@ -183,7 +184,7 @@ public static class DeviceMessages
     public static Parsed<Reply> ReadReply(ReadOnlyMemory<byte> payload) => Read(payload, root =>
         Text(root, "status") switch
         {
-            "done" => new Parsed<Reply>(new Reply(true, null), null),
+            "done" => new Parsed<Reply>(new Reply(true, null, Text(root, "data") is { Length: <= MaxStateLength } data ? data : null), null),
             "failed" => new(new Reply(false, Short(Text(root, "error"))), null),
             _ => new(null, "« status » doit être « done » ou « failed »"),
         });

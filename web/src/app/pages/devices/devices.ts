@@ -24,6 +24,7 @@ import { SensorActions } from '../sensors/sensor-actions';
 import { SensorList } from '../sensors/sensor-list';
 import { Sensors } from '../../core/sensors';
 import { Homes } from '../../core/homes';
+import { MachineBoxes } from '../../core/machines';
 import { DeviceActions } from './device-actions';
 import { TranslatePipe } from '@ngx-translate/core';
 import { t } from '../../core/translation';
@@ -55,6 +56,7 @@ export class Devices {
   protected readonly session = inject(Session);
   protected readonly sensors = inject(Sensors);
   protected readonly homes = inject(Homes);
+  private readonly boxes = inject(MachineBoxes);
   protected readonly sensorActions = inject(SensorActions);
 
   protected readonly tabs = computed<readonly Tab[]>(() => [
@@ -84,8 +86,8 @@ export class Devices {
       { icon: 'bi-pencil', name: t('Modifier'), label: t('Modifier {{name}}', { name }), run: () => this.run(this.actions.edit(device)) },
       ...(this.park.positionOf(device) ? [{ icon: 'bi-map', name: t('Voir sur la carte'), label: t('Voir {{name}} sur la carte', { name }), link: '/map', params: { device: device.id } }] : []),
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
-      // Ce qui est propre à un capteur du commerce est sur sa page.
-      ...(!this.session.member() || device.bought ? [] : device.linked ? [
+      // Ce qui est propre à un capteur du commerce ou à une machine est sur sa page.
+      ...(!this.session.member() || device.bought || device.machine ? [] : device.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), label: t('Changer la clé de {{name}}', { name }), run: () => this.run(this.actions.renewKey(device)) },
         { icon: 'bi-plug', name: t('Délier la carte'), label: t('Délier la carte de {{name}}', { name }), run: () => this.run(this.actions.unlink(device)) },
       ] : [
@@ -152,7 +154,7 @@ export class Devices {
       const roomOf = (id: string) => device.elementRooms.find((e) => e.element === id)?.roomId ?? null;
       const own = device.elements.find((e) => e.id === device.row);
       // Une ampoule ou une porte du commerce est un seul objet : son état se lit sur sa ligne, pas sous elle.
-      const only = device.bought && device.elements.length === 1 ? device.elements[0] : null;
+      const only = (device.bought || device.machine) && device.elements.length === 1 ? device.elements[0] : null;
       const objects = device.row || only ? [] : device.elements.filter((e) => roomOf(e.id) === device.roomId);
       return {
         device, bulb: own ? this.objectOf(device, own) : null,
@@ -212,11 +214,12 @@ export class Devices {
     void this.router.navigate([], { queryParams: { place: place || null, room: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  /** Sans les capteurs du commerce, il n'y a qu'une chose à ajouter : une carte. */
+  /** Sans capteur du commerce ni boîtier, il n'y a qu'une chose à ajouter : une carte. */
   protected async add(): Promise<void> {
-    const choice = this.sensors.open() ? await this.sensorActions.choose() : 'card';
+    const choice = this.sensors.open() || this.boxes.all()?.length ? await this.sensorActions.choose() : 'card';
     if (choice === 'card') await this.run(this.actions.edit(null));
     else if (choice === 'zigbee') await this.run(this.sensorActions.addHome());
+    else if (choice === 'machine') await this.router.navigate(['/machines/new']);
     else if (choice === 'sensor' && (await this.sensorActions.add())) this.open('sensors');
   }
 

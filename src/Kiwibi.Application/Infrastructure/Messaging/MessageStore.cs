@@ -5,6 +5,7 @@ using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Infrastructure.Security;
 using Kiwibi.Application.Infrastructure.Vision;
 using Kiwibi.Application.Catalogs;
+using Kiwibi.Application.Machines;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
@@ -18,7 +19,7 @@ namespace Kiwibi.Application.Infrastructure.Messaging;
 /// <summary>Range les messages des appareils dans la base, puis leur répond.</summary>
 public sealed class MessageStore(
     Topics topics, IServiceScopeFactory scopes, IAccountNotifier notifier, KiwibiMetrics metrics, CatalogCache catalogs,
-    DeviceSecrets secrets, PhotoSafe photos, ScenarioRunner scenarios, ILogger<MessageStore> logger, IPersonDetector? detector = null)
+    DeviceSecrets secrets, PhotoSafe photos, ScenarioRunner scenarios, OpenQuestions questions, ILogger<MessageStore> logger, IPersonDetector? detector = null)
 {
     /// <summary>Un contenu vide efface le message conservé à cette adresse.</summary>
     public delegate Task<bool> Publish(string topic, byte[] payload, CancellationToken stop);
@@ -66,7 +67,7 @@ public sealed class MessageStore(
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<CurrentAccount>().Id = account.Key;
             var db = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>();
-            var work = new AccountBatch(db, catalog, secrets, photos, metrics, logger, detector);
+            var work = new AccountBatch(db, catalog, secrets, photos, metrics, questions, logger, detector);
             await work.StoreAsync([.. account], stop);
 
             // L'accusé ne part qu'après l'enregistrement : la carte peut alors oublier son message.
@@ -87,7 +88,7 @@ public sealed class MessageStore(
 
     /// <summary>Les messages d'un même compte, lus et enregistrés ensemble.</summary>
     private sealed class AccountBatch(
-        KiwibiDbContext db, Catalog catalog, DeviceSecrets secrets, PhotoSafe photos, KiwibiMetrics metrics, ILogger logger,
+        KiwibiDbContext db, Catalog catalog, DeviceSecrets secrets, PhotoSafe photos, KiwibiMetrics metrics, OpenQuestions questions, ILogger logger,
         IPersonDetector? detector)
     {
         private static readonly TimeSpan ResendWindow = TimeSpan.FromDays(7);
@@ -375,7 +376,7 @@ public sealed class MessageStore(
         private async Task ReadReplyAsync(Device device, Incoming message, CancellationToken stop)
         {
             if (!Guid.TryParse(message.Topic.Id, out var id)
-                || DeviceMessages.ReadReply(message.Payload).Value is not { } reply) return;
+                || DeviceMessages.ReadReply(message.Payload).Value is not { } reply || questions.Answered(device.Id, id, reply)) return;
             var command = await db.Commands.SingleOrDefaultAsync(c => c.Id == id && c.DeviceId == device.Id, stop);
             if (command is null or { Status: CommandStatus.Done or CommandStatus.Failed }) return;
 

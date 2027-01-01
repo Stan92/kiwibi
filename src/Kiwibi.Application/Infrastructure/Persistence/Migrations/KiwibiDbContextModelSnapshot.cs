@@ -1366,6 +1366,32 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("LatestValues");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.Machine", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BoxId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Sheet")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("DeviceId");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("BoxId");
+
+                    b.ToTable("Machines");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.MailDay", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -4029,6 +4055,26 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.Machine", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kiwibi.Application.Domain.Device", null)
+                        .WithMany()
+                        .HasForeignKey("BoxId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Kiwibi.Application.Domain.Device", null)
+                        .WithOne("Machine")
+                        .HasForeignKey("Kiwibi.Application.Domain.Machine", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.Measurement", b =>
                 {
                     b.HasOne("Kiwibi.Application.Domain.Device", null)
@@ -4591,6 +4637,8 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Navigation("ElementRooms");
 
                     b.Navigation("Latest");
+
+                    b.Navigation("Machine");
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.HelpThread", b =>

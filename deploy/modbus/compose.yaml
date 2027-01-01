@@ -1,0 +1,30 @@
+# Le boîtier Modbus, près de la machine : un Raspberry Pi 64 bits, ou tout ordinateur avec Docker.
+# Aucun port n'est ouvert : il va vers la machine et vers Kiwibi, jamais l'inverse. Il ne fait que lire.
+name: kiwibi-modbus
+
+services:
+  box:
+    image: ${GATEWAY_IMAGE:-ghcr.io/stan92/kiwibi-gateway:latest}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      Kiwibi__Machines__Code: ${KIWIBI_CODE:?à définir dans .env}
+      Kiwibi__Machines__Ports__0: /dev/modbus
+      # Une machine du réseau local, en plus de l'adaptateur. Vide : aucune.
+      Kiwibi__Machines__Hosts__0: ${MACHINE_HOST:-}
+    devices:
+      - ${MODBUS_ADAPTER:?à définir dans .env}:/dev/modbus
+    # Le groupe « dialout », qui a le droit d'ouvrir un adaptateur série.
+    group_add: ["20"]
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      options: { max-size: 5m, max-file: "3" }
+
+volumes:
+  data:

@@ -162,6 +162,8 @@ public sealed class Device : IAccountOwned, ITrashable
     public string? ProtectedSecret { get; set; }
     /// <summary>Un capteur du commerce : ni clé, ni liaison par Mosquitto. Son accès et sa règle sont dans <see cref="Sensor"/>, sous le même identifiant.</summary>
     public bool Bought { get; set; }
+    /// <summary>Une machine Modbus : sa clé est dans le boîtier qui la lit, jamais entre les mains d'une personne.</summary>
+    public Machine? Machine { get; set; }
     /// <summary>Sa position propre ; vide, c'est celle de son lieu.</summary>
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }

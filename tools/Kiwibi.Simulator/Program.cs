@@ -34,6 +34,14 @@ if (options.TryGetValue("--zigbee", out var zigbee))
         File.ReadAllText(options["--list"]), text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
     return 0;
 }
+if (options.TryGetValue("--modbus", out var modbus))
+{
+    using var end = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; end.Cancel(); };
+    await using var machine = new ModbusMachine(int.Parse(modbus));
+    await machine.LiveAsync(text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
+    return 0;
+}
 if (options.TryGetValue("--plug", out var plug))
 {
     using var end = new CancellationTokenSource();

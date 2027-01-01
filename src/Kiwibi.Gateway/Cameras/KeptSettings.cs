@@ -36,10 +36,7 @@ public sealed class KeptSettings
         lock (_lock)
         {
             _values[code] = value;
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_file))!);
-            // Écrit à côté, puis remplacé d'un coup : une coupure de courant ne laisse pas un fichier à moitié écrit.
-            File.WriteAllText(_file + ".new", JsonSerializer.Serialize(_values));
-            File.Move(_file + ".new", _file, overwrite: true);
+            KeptFile.Write(_file, JsonSerializer.Serialize(_values));
         }
         return true;
     }

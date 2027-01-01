@@ -126,6 +126,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/rooms/rooms').then((m) => m.RoomsPage),
       },
       {
+        path: 'machines/new',
+        title: mark('Ajouter une machine - Kiwibi'),
+        loadComponent: () => import('./pages/machines/machine').then((m) => m.MachinePage),
+      },
+      {
+        path: 'machines/:id',
+        title: mark('Machine - Kiwibi'),
+        loadComponent: () => import('./pages/machines/machine').then((m) => m.MachinePage),
+      },
+      {
         path: 'devices/:id',
         title: mark('Appareil - Kiwibi'),
         loadComponent: () => import('./pages/devices/device').then((m) => m.DevicePage),

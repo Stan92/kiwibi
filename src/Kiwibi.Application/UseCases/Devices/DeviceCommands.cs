@@ -151,6 +151,7 @@ public sealed class UnlinkDeviceHandler(
         var user = (await users.FindByIdAsync(current.UserId.ToString()))!;
         if (await Passwords.CheckAsync(users, user, command.Password) is { } refused) return refused;
         if (!await db.Devices.AnyAsync(d => d.Id == command.Id && !d.Bought, stop)) return Error.NotFound;
+        if (await db.Machines.AnyAsync(m => m.DeviceId == command.Id, stop)) return RenewDeviceKey.InBox;
         await TellAsync(command.Id, stop);
         // Relu après l'attente : la carte a pu annoncer elle-même son départ.
         var device = await db.Devices.SingleAsync(d => d.Id == command.Id, stop);
@@ -203,7 +204,13 @@ public sealed class UnlinkDeviceHandler(
 
 [AllowedFor(MemberRole.Administrator)]
 /// <param name="NewCard">Elle est pour une autre carte, qui remplace celle-ci : voir <see cref="CardSwaps"/>.</param>
-public sealed record RenewDeviceKey(string Id, bool NewCard = false);
+public sealed record RenewDeviceKey(string Id, bool NewCard = false)
+{
+    internal static readonly Error InBox = new(ErrorKind.Conflict, T("C'est une machine : sa clé est dans son boîtier. « Changer de boîtier » la confie à un autre."));
+
+    /// <summary>Kiwibi la remet lui-même au boîtier.</summary>
+    public bool ForMachine { get; init; }
+}
 
 public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections, SettingTrail trail,
     CardSwaps swaps, IAccountNotifier notifier) : ICommandHandler<RenewDeviceKey, DeviceKeyView>
@@ -211,6 +218,7 @@ public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess acce
     public async Task<Result<DeviceKeyView>> HandleAsync(RenewDeviceKey command, CancellationToken stop)
     {
         if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == command.Id, stop) is not { Bought: false } device) return Error.NotFound;
+        if (!command.ForMachine && await db.Machines.AnyAsync(m => m.DeviceId == command.Id, stop)) return RenewDeviceKey.InBox;
         var linked = device.ProtectedSecret is not null;
         var key = DeviceKey.New();
         var secret = secrets.Protect(key);

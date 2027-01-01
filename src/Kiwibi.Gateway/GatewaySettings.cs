@@ -10,6 +10,21 @@ public sealed class GatewaySettings
     /// <summary>Le programme qui lit la vidéo.</summary>
     public string Ffmpeg { get; set; } = "ffmpeg";
     public CameraSettings[] Cameras { get; set; } = [];
+    public MachineSettings Machines { get; set; } = new();
+}
+
+/// <summary>
+/// Les machines Modbus. Les lignes sont réglées ici, sur place, et nulle part ailleurs : Kiwibi ne peut demander de lire que
+/// ce qui y est écrit.
+/// </summary>
+public sealed class MachineSettings
+{
+    /// <summary>Le code de connexion de ce boîtier, donné par Kiwibi. Il contient une clé. Vide : pas de machine.</summary>
+    public string Code { get; set; } = "";
+    /// <summary>Les adaptateurs RS485 : « COM5 », « /dev/ttyUSB0 ».</summary>
+    public string[] Ports { get; set; } = [];
+    /// <summary>Les machines du réseau local : « 192.168.1.50 », ou « 192.168.1.50:1502 ».</summary>
+    public string[] Hosts { get; set; } = [];
 }
 
 /// <summary>Une caméra, et l'appareil Kiwibi qu'elle devient.</summary>

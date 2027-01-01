@@ -1,0 +1,7 @@
+{
+  "contract": 1,
+  "model": "machine_box",
+  "name": "Boîtier Modbus",
+  "category": "gateway",
+  "texts": { "en": { "name": "Modbus box" } }
+}

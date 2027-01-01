@@ -1,4 +1,5 @@
 using Kiwibi.Application.Mails;
+using Kiwibi.Application.Machines;
 using Kiwibi.Application.Sensors;
 using Kiwibi.Application.Auth;
 using Microsoft.EntityFrameworkCore.Query;
@@ -29,7 +30,7 @@ public sealed record TrashItemView(
 /// </summary>
 public sealed class TrashBin(
     KiwibiDbContext db, CurrentAccount current, IDeviceAccess access, IAccountNotifier notifier, TimeProvider clock,
-    IConfiguration configuration, SettingTrail trail, Live.LiveKeeper live, AccountMails? mails = null)
+    IConfiguration configuration, SettingTrail trail, Live.LiveKeeper live, MachineQuestions machines, AccountMails? mails = null)
 {
     /// <summary>Le super administrateur est prévenu ce temps avant qu'un appareil soit effacé.</summary>
     public static readonly TimeSpan Warning = TimeSpan.FromDays(3);
@@ -104,11 +105,20 @@ public sealed class TrashBin(
         foreach (var id in await devices.Select(d => d.Id).ToListAsync(stop))
         {
             await access.RevokeAsync(id, stop);
+            await ForgetMachineAsync(id, stop);
             await trail.NoteItemsAsync(db, db.Devices.IgnoreQueryFilters().Where(d => d.Id == id), ChangeAction.Deleted, stop);
             await db.Devices.IgnoreQueryFilters().Where(d => d.Id == id).ExecuteDeleteAsync(stop);
             // Un capteur du commerce : son accès et ses messages partent avec lui.
             await db.Sensors.IgnoreQueryFilters().Where(s => s.Id == id).ExecuteDeleteAsync(stop);
         }
+    }
+
+    /// <summary>Son boîtier cesse de la lire. Absent, il ne pourra de toute façon plus rien envoyer pour elle.</summary>
+    private async Task ForgetMachineAsync(string id, CancellationToken stop)
+    {
+        var box = await db.Machines.IgnoreQueryFilters().Where(m => m.DeviceId == id)
+            .Join(db.Devices.IgnoreQueryFilters().Where(d => d.Online), m => m.BoxId, d => d.Id, (_, d) => d).AsNoTracking().SingleOrDefaultAsync(stop);
+        if (box is not null) await machines.ForgetAsync(box, id, stop);
     }
 
     /// <summary>Un lieu n'a plus, à ce moment, que des appareils à la corbeille : ils partent avec lui.</summary>

@@ -84,8 +84,9 @@ const settings = {
   // Là où une application extérieure peut demander un accès.
   'Kiwibi:PublicUrl': `http://localhost:${port}`,
   'Kiwibi:Mqtt:Port': '1885',
-  // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Aucune carte ne s'y connecte.
-  'Kiwibi:Mqtt:DeviceUrl': 'mqtts://cartes.example:8883',
+  // Une adresse pour les cartes, sinon aucun code de connexion n'est proposé. Le boîtier de e2e/machines.spec.ts s'y connecte.
+  'Kiwibi:Mqtt:DeviceUrl': 'mqtts://127.0.0.1:8885',
+  'Kiwibi:Mqtt:DeviceCertificate': '../../docker/mosquitto/certificates/ca.crt',
   'Kiwibi:Mqtt:Root': 'kiwibi-e2e',
   // Les capteurs du commerce sont proposés. Seul le faux Zigbee2MQTT (e2e/zigbee.spec.ts) se connecte, sur ce PC.
   'Kiwibi:Intake:Host': 'capteurs.example',
@@ -95,6 +96,7 @@ const settings = {
   'Kiwibi:Monitoring:PrometheusUrl': '',
   'Kiwibi:Geocoding:Url': '',
   'Kiwibi:Radio:DirectoryUrl': '',
+  'Kiwibi:Machines:ModelsUrl': `http://127.0.0.1:${aiPort}/mbmap`,
   'Kiwibi:Weather:Url': '',
   // Le direct est proposé, mais personne ne répond ici : e2e/live.spec.ts joue la caméra.
   'Kiwibi:Live:VideoUrl': 'http://127.0.0.1:9',
