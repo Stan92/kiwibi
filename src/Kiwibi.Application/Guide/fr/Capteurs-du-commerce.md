@@ -1,0 +1,69 @@
+# Ajouter un capteur du commerce
+
+Un capteur acheté en magasin peut envoyer ses mesures à Kiwibi, sans rien programmer. Il devient alors un appareil comme les autres : courbes, alertes, scénarios.
+
+Vous avez plutôt des appareils **Zigbee** ? Voyez Relier Zigbee2MQTT.
+
+## Ce qu'il faut
+
+Un capteur qui sait envoyer ses données **en MQTT, avec une liaison chiffrée (TLS)**. C'est écrit dans sa notice ou dans son application. Sans ces deux mots, il ne pourra pas se relier.
+
+Il faut être administrateur, et que votre Kiwibi reçoive les capteurs du commerce. Le choix **Un capteur du commerce** n'apparaît que dans ce cas.
+
+## 1. Lui créer un accès
+
+1. Dans **Appareils**, choisissez **Ajouter**, puis **Un capteur du commerce**.
+2. Donnez-lui un nom et un lieu.
+3. Kiwibi montre quatre valeurs : serveur, port, identifiant et mot de passe. Recopiez-les dans l'application du capteur, à la rubrique MQTT.
+4. Dans cette rubrique, choisissez la liaison chiffrée (TLS), **avec vérification du certificat**.
+
+> Le mot de passe n'est montré qu'une fois. Perdu, il se remplace par **Changer le mot de passe**. Il ne sert qu'à ce capteur : un capteur volé ou vendu ne donne accès à rien d'autre.
+
+Un capteur sur pile peut mettre plusieurs minutes à parler. Appuyez sur son bouton pour le réveiller. Inutile d'attendre devant l'écran : ses messages sont gardés 7 jours.
+
+## 2. Dire ce que ses messages veulent dire
+
+Chaque marque écrit à sa façon. Kiwibi montre donc ce qu'il a reçu, et vous demande une seule fois ce que c'est.
+
+1. Dans **Appareils**, ouvrez **À qualifier**.
+2. Choisissez **Qualifier** à côté du capteur.
+3. Pour chaque valeur, dites ce qu'elle mesure. Kiwibi propose une réponse quand il la devine, et signale **À vérifier : Kiwibi hésite** quand il n'est pas sûr.
+4. Laissez de côté ce qui ne vous sert pas.
+5. Regardez **Ce que cela donnerait**, puis enregistrez.
+
+Au prochain capteur identique, ces réglages sont proposés tout de suite.
+
+**Le capteur n'est pas encore arrivé ?** Choisissez **Coller un exemple** et collez un message trouvé dans sa notice : il se lit comme s'il venait de lui.
+
+## Commander une prise
+
+Une prise **Shelly** ou **Tasmota** peut aussi s'allumer et s'éteindre depuis Kiwibi. Au départ, elle ne fait qu'envoyer ses mesures : c'est vous qui le permettez, prise par prise.
+
+1. Dans **À qualifier**, gardez la valeur qui dit si elle est en marche.
+2. Ouvrez sa fiche, rubrique **États**, puis choisissez **Permettre de commander**.
+3. La prise se reconnecte toute seule. Un interrupteur apparaît dans **Commandes**.
+
+> **Ne le permettez pas pour ce qui ne doit jamais se couper** : un congélateur, un chauffage, un appareil médical.
+
+La prise se commande ensuite comme une autre, aussi dans les scénarios, les ambiances et les commandes programmées. Kiwibi dit une commande faite quand la prise annonce son nouvel état, et pas avant.
+
+Pour revenir en arrière : **Autres actions**, puis **Ne plus commander**. Ses mesures continuent d'arriver.
+
+Le bouton n'apparaît pas ? Kiwibi ne sait pas commander ce modèle, ou la valeur « marche » a été laissée de côté.
+
+## Silencieux, et non hors ligne
+
+Un capteur sur pile dort presque tout le temps, et ne prévient pas quand il s'arrête. Kiwibi le dit **silencieux** quand il n'a plus rien envoyé depuis un moment. Ce délai se règle sur sa fiche. Une alerte « hors ligne » part alors, si vous en avez une.
+
+## Si rien n'arrive
+
+- **Le mot de passe** : recopiez-le sans espace, ou changez-le.
+- **TLS** : sans liaison chiffrée, le capteur est refusé.
+- **Le port** : celui donné par Kiwibi, pas 1883.
+- **Données brutes** : certains capteurs envoient des données sans nom ni texte. Kiwibi ne sait pas encore les lire.
+
+## Ensuite
+
+- La fiche d'un appareil
+- Les alertes
+- Relier Zigbee2MQTT
