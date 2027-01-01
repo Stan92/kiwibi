@@ -32,6 +32,9 @@ public sealed class Operator : IdentityUser<Guid>, IPseudonymous
 
     /// <summary>Reçoit un e-mail quand un client écrit au support. Chacun peut le couper pour lui.</summary>
     public bool HelpMails { get; set; } = true;
+
+    /// <summary>Reçoit, s'il est super administrateur, les e-mails d'« État du service ». Chacun peut les couper pour lui.</summary>
+    public bool ServiceMails { get; set; } = true;
 }
 
 /// <summary>Une session ouverte dans un navigateur. Le cookie porte un secret dont seule l'empreinte est gardée.</summary>
@@ -96,6 +99,7 @@ public static class ActionKinds
     public const string FleetThresholdsChanged = "fleet-thresholds-changed";
     public const string WelcomeDelayChanged = "welcome-delay-changed";
     public const string SandboxLimitsChanged = "sandbox-limits-changed";
+    public const string StatusRulesChanged = "status-rules-changed";
     /// <summary>Une question à l'assistant : qui et quand, jamais son texte.</summary>
     public const string AssistantQuestion = "assistant-question";
     /// <summary>Un collaborateur entre dans Kiwibi avec l'accès d'assistance d'un client.</summary>

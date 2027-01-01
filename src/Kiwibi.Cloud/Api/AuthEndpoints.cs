@@ -45,8 +45,9 @@ public static class AuthEndpoints
 
         // Le ticket du formulaire d'inscription part avec : un robot qui ne passe pas par la page n'en a pas.
         auth.MapGet("/options", async (
-                IQueryHandler<IsRegistrationOpen, bool> handler, SignUpForms forms, [FromServices] AccountMails? mails, CancellationToken stop) =>
-            new { registrationOpen = await handler.HandleAsync(new IsRegistrationOpen(), stop), mail = mails is not null, form = forms.Create() })
+                IQueryHandler<IsRegistrationOpen, bool> handler, SignUpForms forms, [FromServices] AccountMails? mails, IConfiguration settings, CancellationToken stop) =>
+            new { registrationOpen = await handler.HandleAsync(new IsRegistrationOpen(), stop), mail = mails is not null, form = forms.Create(),
+                statusUrl = settings["Kiwibi:StatusUrl"] is { Length: > 0 } status ? status : null })
             .DisableRateLimiting();   // lue à chaque ouverture de la page
 
         auth.MapPost("/register", async (

@@ -62,6 +62,7 @@ public sealed class AdminFixture : WebApplicationFactory<Kiwibi.Admin.Program>, 
             // « État du service » ne se vérifie pas seul : les essais l'appellent, à l'heure qu'ils veulent.
             services.AddSingleton<IServiceProbes>(Machine);
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, ServiceWatcher> && d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)));
+            services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, PublicStatusBoard> && d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)));
         });
     }
 
@@ -76,11 +77,11 @@ public sealed class AdminFixture : WebApplicationFactory<Kiwibi.Admin.Program>, 
     {
         public HashSet<string> Down { get; } = [];
         public long Free { get; set; } = 700;
-        public IReadOnlyList<ServiceTarget> Targets { get; } = [new("mosquitto", "", true), new("video", "", false)];
-        public IReadOnlyList<(string Name, string Host, int Port)> Certificates { get; } = [("app.kiwibi.example", "app.kiwibi.example", 443)];
+        public IReadOnlyList<ServiceTarget> Targets { get; } = [new("mosquitto", "", true), new("video", "", false), new("kiwibi", "", false)];
+        public IReadOnlyList<(string Name, string Host, int Port)> Certificates { get; } = [("app.kiwibi.example", "app.kiwibi.example", 443), ("cards", "cards", 8883)];
         public Task<bool> AnswersAsync(ServiceTarget target, CancellationToken stop) => Task.FromResult(!Down.Contains(target.Name));
-        public Task<DateTimeOffset?> CertificateEndAsync(string host, int port, CancellationToken stop) => Task.FromResult<DateTimeOffset?>(DateTimeOffset.UtcNow.AddYears(1));
-        public Task<bool?> MailServerAnswersAsync(CancellationToken stop) => Task.FromResult<bool?>(true);
+        public Task<DateTimeOffset?> CertificateEndAsync(string host, int port, CancellationToken stop) => Task.FromResult<DateTimeOffset?>(Down.Contains(host) ? null : DateTimeOffset.UtcNow.AddYears(1));
+        public Task<bool?> MailServerAnswersAsync(CancellationToken stop) => Task.FromResult<bool?>(!Down.Contains("mails"));
         public MachineState Machine(DateTimeOffset now) => new(Free, 1000, 4, 16, now.AddDays(-30));
     }
 

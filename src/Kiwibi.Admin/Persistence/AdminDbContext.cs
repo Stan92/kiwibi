@@ -72,6 +72,9 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : I
     public DbSet<ServiceIncident> ServiceIncidents => Set<ServiceIncident>();
     public DbSet<ServiceSeen> ServicesSeen => Set<ServiceSeen>();
     public DbSet<DiskDay> DiskDays => Set<DiskDay>();
+    // La page d'état publique.
+    public DbSet<StatusDay> StatusDays => Set<StatusDay>();
+    public DbSet<StatusSettings> StatusSettings => Set<StatusSettings>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -89,6 +92,14 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : I
         });
         builder.Entity<ServiceSeen>(e => { e.ToTable("ServicesSeen"); e.HasKey(s => s.Name); e.Property(s => s.Name).HasMaxLength(200); });
         builder.Entity<DiskDay>(e => { e.ToTable("DiskDays"); e.HasKey(d => d.Day); });
+        builder.Entity<StatusDay>(e =>
+        {
+            e.ToTable("StatusDays");
+            e.HasKey(d => new { d.Service, d.Day });
+            e.Property(d => d.Service).HasConversion<string>().HasMaxLength(20);
+            e.Property(d => d.Worst).HasConversion<string>().HasMaxLength(20);
+        });
+        builder.Entity<StatusSettings>(e => { e.ToTable("StatusSettings"); e.Property(s => s.Id).ValueGeneratedNever(); e.Ignore(s => s.Rules); });
 
         builder.Entity<Operator>(e =>
         {

@@ -55,13 +55,27 @@ const passwordLabel = () => t('Votre mot de passe');
             <div class="form-check form-switch">
               <input
                 id="help-mails" type="checkbox" class="form-check-input" role="switch" [checked]="me.helpMails" [disabled]="busy()"
-                (change)="setHelpMails($any($event.target).checked)"
+                (change)="setMails('/api/me/help-mails', $any($event.target).checked)"
               />
               <label class="form-check-label" for="help-mails">{{ 'Recevoir un e-mail quand un client écrit au support' | translate }}</label>
             </div>
             <p class="small text-secondary mb-0 mt-2">{{ 'Une demande que vous avez prise vous est toujours signalée.' | translate }}</p>
           </div>
         </section>
+        @if (session.isSuper()) {
+          <section class="card" [attr.aria-label]="'État du service' | translate">
+            <div class="card-header kb-head"><h2 class="h3 mb-0">{{ 'État du service' | translate }}</h2></div>
+            <div class="card-body">
+              <div class="form-check form-switch">
+                <input
+                  id="service-mails" type="checkbox" class="form-check-input" role="switch" [checked]="me.serviceMails" [disabled]="busy()"
+                  (change)="setMails('/api/service/my-mails', $any($event.target).checked)"
+                />
+                <label class="form-check-label" for="service-mails">{{ 'Recevoir un e-mail quand le serveur de Kiwibi a un souci' | translate }}</label>
+              </div>
+            </div>
+          </section>
+        }
       }
     </div>
   `,
@@ -75,10 +89,10 @@ export class Account {
   protected readonly passwordText = passwordLabel();
   protected readonly busy = signal(false);
 
-  protected async setHelpMails(enabled: boolean): Promise<void> {
+  protected async setMails(address: string, enabled: boolean): Promise<void> {
     this.busy.set(true);
     try {
-      await firstValueFrom(this.http.put('/api/me/help-mails', { enabled }));
+      await firstValueFrom(this.http.put(address, { enabled }));
       await this.session.restore();
       this.toasts.success(enabled ? t('Vous recevrez ces e-mails.') : t('Vous ne recevrez plus ces e-mails.'));
     } catch (error) {

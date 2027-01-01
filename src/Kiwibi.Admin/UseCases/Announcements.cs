@@ -30,7 +30,7 @@ public sealed class ListAnnouncementsHandler(AdminDbContext db, TimeProvider clo
 /// </summary>
 public sealed record SaveAnnouncement(Guid? Id, AnnouncementKind Kind, string Text, DateTimeOffset? StartsAt, DateTimeOffset EndsAt, Visitor Visitor);
 
-public sealed class SaveAnnouncementHandler(AdminDbContext db, CurrentOperator current, Journal journal, TimeProvider clock)
+public sealed class SaveAnnouncementHandler(AdminDbContext db, CurrentOperator current, Journal journal, TimeProvider clock, PublicStatusBoard status)
     : ICommandHandler<SaveAnnouncement, AnnouncementRow>
 {
     public async Task<Result<AnnouncementRow>> HandleAsync(SaveAnnouncement command, CancellationToken stop)
@@ -55,6 +55,7 @@ public sealed class SaveAnnouncementHandler(AdminDbContext db, CurrentOperator c
         else db.Entry(before).CurrentValues.SetValues(announcement);
         await db.SaveChangesAsync(stop);
         await DatabaseSignals.SendAsync(db.Database, DatabaseSignals.Announcements, [announcement.Id.ToString()], stop);
+        await status.ChangedAsync(stop);
         return new AnnouncementRow(announcement, announcement.StateAt(now));
     }
 
@@ -67,7 +68,7 @@ public sealed class SaveAnnouncementHandler(AdminDbContext db, CurrentOperator c
 /// <summary>Termine une annonce tout de suite : elle disparaît des pages ouvertes.</summary>
 public sealed record EndAnnouncement(Guid Id, Visitor Visitor);
 
-public sealed class EndAnnouncementHandler(AdminDbContext db, CurrentOperator current, Journal journal, TimeProvider clock)
+public sealed class EndAnnouncementHandler(AdminDbContext db, CurrentOperator current, Journal journal, TimeProvider clock, PublicStatusBoard status)
     : ICommandHandler<EndAnnouncement, Done>
 {
     public async Task<Result<Done>> HandleAsync(EndAnnouncement command, CancellationToken stop)
@@ -81,6 +82,7 @@ public sealed class EndAnnouncementHandler(AdminDbContext db, CurrentOperator cu
         db.Entry(announcement).CurrentValues.SetValues(announcement with { EndsAt = now, ChangedAt = now });
         await db.SaveChangesAsync(stop);
         await DatabaseSignals.SendAsync(db.Database, DatabaseSignals.Announcements, [command.Id.ToString()], stop);
+        await status.ChangedAsync(stop);
         return new Done();
     }
 }

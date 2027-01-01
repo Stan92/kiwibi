@@ -104,6 +104,15 @@ Avant sa première mise en ligne :
 2. Recopier `compose.production.yaml` et `deploy.sh`.
 3. nginx : `deploy/nginx-admin.conf`, comme pour Kiwibi, puis `certbot --nginx -d admin.example.com`. Avec le proxy en conteneur : rien à faire, sinon `docker compose restart proxy` s'il tournait avant que `KIWIBI_ADMIN_PUBLIC_URL` soit réglé.
 
+### Page d'état publique (facultative)
+
+`status.example.com` dit à tous, sans connexion, si Kiwibi marche : les services en ce moment, leurs 90 derniers jours, et les annonces « Incident » et « Maintenance » de l'administration. L'administration la sert, sous `/status/` : elle reste debout quand Kiwibi s'arrête, mais tombe avec le serveur entier.
+
+1. Le nom mène au serveur. Dans `.env` : `KIWIBI_STATUS_URL=https://status.example.com`, puis `docker compose up -d kiwibi` : Kiwibi en montre le lien.
+2. nginx : `deploy/nginx-status.conf`, comme pour Kiwibi, puis `certbot --nginx -d status.example.com`. Avec le proxy en conteneur : recopier `Caddyfile` et `compose.production.yaml`, puis `docker compose up -d proxy`.
+
+Les seuils (réponse lente, panne) se règlent dans « Paramètres » de l'administration.
+
 Kiwibi donne au démarrage son mot de passe au rôle `kiwibi_admin` de la base : il doit avoir été mis à jour après le changement du `.env`. L'administration n'a aucun droit sur les tables des clients.
 
 Accès perdu, ou e-mails pas réglés : `docker compose exec admin dotnet Kiwibi.Admin.dll lien <adresse> [nom]` écrit un lien valable 24 heures (s'il n'y a aucun super administrateur, la personne le devient).

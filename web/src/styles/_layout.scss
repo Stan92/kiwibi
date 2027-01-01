@@ -156,6 +156,8 @@ html { touch-action: pan-x pan-y; }
   .card { overflow: hidden; }
   .card-body { padding: 1.5rem; }
 }
+// Sur le fond des pages d'entrée, toujours sombre.
+.kb-entry-status { justify-self: center; margin-top: 1rem; padding: .5rem; color: var(--kb-on-bar); font-size: .9375rem; text-decoration: underline; }
 .kb-entry-top {
   display: flex;
   align-items: center;

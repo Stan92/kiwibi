@@ -1,6 +1,6 @@
 # Le proxy en conteneur, pour un serveur réservé à Kiwibi (aucun nginx sur la machine) : service « proxy » de
-# compose.production.yaml, profil « proxy », éteint par défaut. Il fait ce que font nginx.conf, nginx-admin.conf et
-# nginx-sandbox.conf, et obtient puis renouvelle seul les certificats Let's Encrypt (volume « proxy-data »).
+# compose.production.yaml, profil « proxy », éteint par défaut. Il fait ce que font nginx.conf, nginx-admin.conf,
+# nginx-sandbox.conf et nginx-status.conf, et obtient puis renouvelle seul les certificats Let's Encrypt (volume « proxy-data »).
 # À copier dans /opt/kiwibi, à côté des fichiers compose. Les adresses viennent de .env (KIWIBI_PUBLIC_URL…), par le
 # service « proxy » : rien à changer ici.
 # Mosquitto n'est pas concerné : les cartes lui parlent directement, sur son port, avec son propre certificat.
@@ -63,4 +63,13 @@
 		max_size 1MiB
 	}
 	reverse_proxy sandbox:8080
+}
+
+# La page d'état publique, servie par l'administration : tout ce qu'elle emploie est sous « /status/ ».
+{$KIWIBI_PROXY_STATUS} {
+	request_body {
+		max_size 1KiB
+	}
+	rewrite * /status{uri}
+	reverse_proxy admin:8080
 }

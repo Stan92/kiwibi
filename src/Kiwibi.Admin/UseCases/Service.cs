@@ -178,7 +178,10 @@ public sealed class ServiceWatcher(IServiceScopeFactory scopes, IServiceProbes p
     {
         if (services.GetService<OperatorMails>() is not { } mails) return false;
         var told = false;
-        foreach (var person in await db.Users.AsNoTracking().Where(o => o.Role == OperatorRole.SuperAdministrator && o.TwoFactorChosen).ToListAsync(stop))
+        var people = await db.Users.AsNoTracking().Where(o => o.Role == OperatorRole.SuperAdministrator && o.TwoFactorChosen).ToListAsync(stop);
+        // Tous l'ont coupé : il n'y a personne à prévenir, donc rien à réessayer.
+        if (people.Count > 0 && !people.Exists(p => p.ServiceMails)) return true;
+        foreach (var person in people.Where(p => p.ServiceMails))
             told |= await mails.ServiceAsync(person, mail, subject, stop);
         return told;
     }

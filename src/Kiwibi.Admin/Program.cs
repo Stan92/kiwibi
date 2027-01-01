@@ -49,6 +49,7 @@ public class Program
         builder.Services.AddSingleton<UseCases.NoteReminders>();
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.NoteReminders>());
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.ServiceWatcher>());
+        builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.PublicStatusBoard>());
         builder.Services.AddKiwibiProtection(builder.Configuration);
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -76,9 +77,11 @@ public class Program
         api.MapGroup("/service").AddEndpointFilter<SuperAdministratorFilter>().MapService();
         api.MapWelcome();
         api.MapSandboxLimits();
+        api.MapGroup("/status-rules").AddEndpointFilter<SuperAdministratorFilter>().MapStatusRules();
         var ai = api.MapGroup("/ai");
         ai.MapAssistant();
         ai.MapGroup("").AddEndpointFilter<SuperAdministratorFilter>().MapAiSettings();
+        app.MapPublicStatus();
         app.MapHub<LiveHub>(LiveHub.Path);
         app.MapFallbackToFile("index.html");
         return app;
@@ -144,6 +147,7 @@ public class Program
         // « État du service » : ce que l'administration vérifie elle-même.
         services.AddSingleton<UseCases.IServiceProbes, UseCases.ServiceProbes>();
         services.AddSingleton<UseCases.ServiceWatcher>();
+        services.AddSingleton<UseCases.PublicStatusBoard>();
         services.AddSingleton<Kiwibi.Application.Infrastructure.Mailing.MailBook>();
         // Un seul serveur d'administration : le fil des conversations reste dans sa mémoire.
         services.AddDistributedMemoryCache();

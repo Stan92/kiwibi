@@ -12,6 +12,7 @@ import { Assistant } from '../core/assistant';
 import { Park } from '../core/park';
 import { SandboxExit } from '../core/sandbox-exit';
 import { Session } from '../core/session';
+import { StatusPage } from '../core/status-page';
 import { readChoice, saveChoice } from '../core/storage';
 import { Theme, ThemeChoice } from '../core/theme';
 import { UnseenEvents } from '../core/unseen';
@@ -113,6 +114,9 @@ interface MenuPage {
                 <i class="bi bi-image" aria-hidden="true"></i>{{ 'Changer ma photo' | translate }}
               </button>
               <a class="dropdown-item" routerLink="/support"><i class="bi bi-life-preserver" aria-hidden="true"></i>{{ 'Aide et support' | translate }}</a>
+            }
+            @if (statusPage.url(); as url) {
+              <a class="dropdown-item" [href]="url" target="_blank" rel="noopener"><i class="bi bi-activity" aria-hidden="true"></i>{{ 'État du service' | translate }}</a>
             }
             <div class="dropdown-divider"></div>
             <!-- Un clic dans le choix du thème ne referme pas le menu : on voit le résultat aussitôt. -->
@@ -229,6 +233,7 @@ export class Shell {
   protected readonly park = inject(Park);
   protected readonly alerts = inject(OpenAlerts);
   protected readonly trash = inject(Trash);
+  protected readonly statusPage = inject(StatusPage);
   protected readonly assistant = inject(Assistant);
   protected readonly unseen = inject(UnseenEvents);
   private readonly live = inject(Live);

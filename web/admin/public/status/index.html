@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>État de Kiwibi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kiwibi fonctionne-t-il en ce moment ? L'état de chaque service, et les 90 derniers jours.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preload" href="red-hat-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: 'Red Hat Text Variable'; font-weight: 300 700; font-display: swap; src: url(red-hat-text-latin-wght-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Red Hat Display Variable'; font-weight: 300 900; font-display: swap; src: url(red-hat-display-latin-wght-normal.woff2) format('woff2'); }
+  </style>
+  <link rel="stylesheet" href="page.css">
+  <script src="status.js" defer></script>
+</head>
+<body>
+  <!-- Les dessins des états : la couleur n'est jamais seule à les dire. -->
+  <svg hidden>
+    <symbol id="good" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5l3 3 6-6.5" /></symbol>
+    <symbol id="maintenance" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M9.5 8v8M14.5 8v8" /></symbol>
+    <symbol id="disturbed" viewBox="0 0 24 24"><path d="M12 3L22 20.5H2Z" /><path d="M12 9.5v5M12 17.3v.2" /></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" /></symbol>
+    <symbol id="unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M7 12h10" /></symbol>
+  </svg>
+  <header>
+    <div class="wide">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="pin" d="M32 61C27 53 8 43 8 27A24 24 0 0 1 56 27C56 43 37 53 32 61Z" />
+        <g class="seeds"><ellipse cx="32" cy="13" rx="2.5" ry="4.6" /><ellipse cx="32" cy="41" rx="2.5" ry="4.6" /><ellipse cx="44.1" cy="20" rx="4.6" ry="2.5" transform="rotate(-30 44.1 20)" /><ellipse cx="19.9" cy="34" rx="4.6" ry="2.5" transform="rotate(-30 19.9 34)" /><ellipse cx="44.1" cy="34" rx="4.6" ry="2.5" transform="rotate(30 44.1 34)" /><ellipse cx="19.9" cy="20" rx="4.6" ry="2.5" transform="rotate(30 19.9 20)" /></g>
+        <circle class="core" cx="32" cy="27" r="5.5" />
+      </svg>
+      <svg class="word" viewBox="0 0 162 54" role="img" aria-label="Kiwibi">
+        <path d="M4 6V50M23 22L5 38M11.5 32.5L24 50M36 22V50M50 22V39.5a9.75 10.5 0 0 0 19.5 0V24M69.5 39.5a9.75 10.5 0 0 0 19.5 0V22M102 22V50M117 6V50M158 22V50" />
+        <circle cx="131" cy="36" r="14" />
+        <ellipse class="seed" cx="36" cy="9.5" rx="4.9" ry="3" transform="rotate(-125 36 9.5)" /><ellipse class="seed" cx="102" cy="9.5" rx="4.9" ry="3" transform="rotate(-90 102 9.5)" /><ellipse class="seed" cx="158" cy="9.5" rx="4.9" ry="3" transform="rotate(-55 158 9.5)" />
+      </svg>
+      <div class="languages">
+        <button type="button" data-language="fr" lang="fr" title="Français">
+          <svg viewBox="0 0 30 20" aria-hidden="true"><path class="fr-blue" d="M0 0h10v20H0z" /><path class="white" d="M10 0h10v20H10z" /><path class="fr-red" d="M20 0h10v20H20z" /></svg><span>Français</span>
+        </button>
+        <button type="button" data-language="en" lang="en" title="English">
+          <svg viewBox="0 0 30 20" aria-hidden="true"><path class="white" d="M0 0h30v20H0z" /><path class="us-red" d="M0 0h30v1.54H0zM0 3.08h30v1.54H0zM0 6.15h30v1.54H0zM0 9.23h30v1.54H0zM0 12.3h30v1.54H0zM0 15.38h30v1.54H0zM0 18.46h30V20H0z" /><path class="us-blue" d="M0 0h13v10.77H0z" /></svg><span>English</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wide">
+    <h1 data-text="title">État de Kiwibi</h1>
+    <section id="sum" class="card sum" role="status"><p data-text="loading">Chargement…</p></section>
+    <section id="current" hidden></section>
+    <section id="services" class="card" aria-labelledby="services-title" hidden>
+      <div class="head"><h2 id="services-title" data-text="services">Les services</h2></div>
+      <div id="rows"></div>
+    </section>
+    <section id="past" class="card" aria-labelledby="past-title" hidden>
+      <div class="head"><h2 id="past-title" data-text="past">Ce qui s'est passé depuis 30 jours</h2></div>
+      <div id="ended"></div>
+    </section>
+    <p class="note" data-text="note">Si tout va bien ici mais qu'un appareil reste hors ligne, le souci est sans doute chez vous : vérifiez son alimentation et votre Wi-Fi.</p>
+  </main>
+  <noscript><p class="wide">Cette page a besoin de JavaScript. · This page needs JavaScript.</p></noscript>
+</body>
+</html>
