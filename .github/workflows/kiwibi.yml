@@ -15,45 +15,97 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  # Après une fusion : si le code est exactement celui que la demande vient d'essayer, rien n'est rejoué.
+  known:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      done: ${{ steps.same.outputs.done }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { global-json-file: global.json }
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
-
-      - name: Mots de passe de cet essai
+        if: github.event_name == 'push'
+        with: { fetch-depth: 2 }
+      - id: same
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          db=$(openssl rand -hex 24); mqtt=$(openssl rand -hex 24); redis=$(openssl rand -hex 24)
-          printf 'KIWIBI_DB_PASSWORD=%s\nKIWIBI_MQTT_PASSWORD=%s\nKIWIBI_REDIS_PASSWORD=%s\nKIWIBI_GRAFANA_PASSWORD=%s\n' \
-            "$db" "$mqtt" "$redis" "$(openssl rand -hex 24)" > .env
-          printf 'Kiwibi__DatabasePassword=%s\nKiwibi__Mqtt__Password=%s\nKiwibi__RedisPassword=%s\nKiwibi__Jwt__SigningKey=%s\n' \
-            "$db" "$mqtt" "$redis" "$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-      - name: PostgreSQL, Mosquitto et Redis
-        run: docker compose -f compose.infrastructure.yaml up -d --build --wait postgres mosquitto redis
+          # La branche fusionnée, si « main » n'avait rien de plus qu'elle.
+          if branch=$(git rev-parse -q --verify 'HEAD^2') && git diff --quiet HEAD "$branch"; then
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch/check-runs?check_name=test&filter=latest" \
+              -q '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | first // "aucun"')
+            echo "Essais de $branch : $result"
+            if [ "$result" = success ]; then echo 'done=true' >> "$GITHUB_OUTPUT"; fi
+          fi
 
-      - run: npm ci
-        working-directory: web
+  server:
+    needs: known
+    if: needs.known.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/essai
+        with: { web: 'false' }
       - run: dotnet test tests/Kiwibi.Tests
+
+  web:
+    needs: known
+    if: needs.known.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/essai
+        with: { services: 'false' }
       - run: npx ng test --watch=false
         working-directory: web
       # Chaque texte marqué a sa traduction, et le fichier chargé par la page est à jour.
       - run: npm run i18n:check
         working-directory: web
+
+  # Les parcours dans un vrai navigateur, partagés entre quatre machines.
+  e2e:
+    needs: known
+    if: needs.known.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Un échec ne cache pas ceux des autres.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/essai
       - run: npx playwright install --with-deps chromium
         working-directory: web
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.part }}/4
         working-directory: web
       # Un parcours en échec : sa trace (pages, réseau, console) se télécharge depuis la page de l'exécution.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.part }}
           path: web/test-results/
           retention-days: 7
+
+  # Le seul résultat qu'attend la protection de « main » : tout a réussi, ou avait déjà réussi.
+  test:
+    needs: [known, server, web, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          KNOWN: ${{ needs.known.result }} ${{ needs.known.outputs.done }}
+          RESULTS: ${{ needs.server.result }} ${{ needs.web.result }} ${{ needs.e2e.result }}
+        run: |
+          echo "déjà essayé : $KNOWN ; serveur, front, parcours : $RESULTS"
+          [ "$RESULTS" = 'success success success' ] || [ "$KNOWN $RESULTS" = 'success true skipped skipped skipped' ]
 
   # Ce qui a changé : seulement ce qui en dépend est refait et mis en ligne.
   changes:
@@ -78,7 +130,7 @@ jobs:
           fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           # À l'administration seule.
-          own='^(src/Kiwibi\.Admin/|web/admin/|Dockerfile\.admin$|web/tsconfig\.admin\.json$|web/proxy\.admin\.conf\.json$|web/e2e/admin\.spec\.ts$|deploy/nginx-admin\.conf$)'
+          own='^(src/Kiwibi\.Admin/|web/admin/|Dockerfile\.admin$|web/tsconfig\.admin\.json$|web/proxy\.admin\.conf\.json$|web/e2e/admin\.spec\.ts$|deploy/nginx-(admin|status)\.conf$)'
           # Au bac à sable seul. Les cartes virtuelles (tools/Kiwibi.Demo) servent aussi au compte de démonstration, dans l'image de Kiwibi.
           sandbox='^(src/Kiwibi\.Sandbox/|web/sandbox/|Dockerfile\.sandbox$|web/tsconfig\.sandbox\.json$|web/proxy\.sandbox\.conf\.json$|web/e2e/sandbox\.spec\.ts$|deploy/nginx-sandbox\.conf$)'
           # À la passerelle seule : elle tourne chez les gens, jamais sur ce serveur.
@@ -92,7 +144,7 @@ jobs:
           echo "admin=$(grep -qE "$own|$shared" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "sandbox=$(grep -qE "$sandbox|$demo|$shared" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           # Du reste, elle n'emploie que les messages et les règles des caméras.
-          echo "gateway=$(grep -qE "$gateway|^src/Kiwibi\.Core/(Messages/|Cameras/|Catalog/|DeviceKey\.cs$|DeviceId\.cs$)" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(grep -qE "$gateway|^src/Kiwibi\.Core/(Messages/|Cameras/|Catalog/|Modbus/|Sensors/|DeviceKey\.cs$|DeviceId\.cs$)" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           # Elle n'emploie que les règles des accès ; ne la refaire que pour elles laisse les capteurs reliés.
           echo "intake=$(grep -qE "$intake|^src/Kiwibi\.Core/Sensors/|^global\.json$" <<<"$files" && echo true || echo false)" >> "$GITHUB_OUTPUT"
           printf 'Fichiers changés :\n%s\n' "$files"
@@ -100,7 +152,10 @@ jobs:
   # Une machine par image : les deux fabrications à la suite ne tiennent pas sur le disque d'une seule.
   publish:
     needs: [test, changes]
-    if: needs.changes.outputs.kiwibi == 'true' || needs.changes.outputs.admin == 'true' || needs.changes.outputs.sandbox == 'true' || needs.changes.outputs.intake == 'true'
+    # « !cancelled() » : sans lui, des essais sautés parce que déjà faits feraient sauter aussi la mise en ligne.
+    if: >-
+      !cancelled() && needs.test.result == 'success' && (needs.changes.outputs.kiwibi == 'true' || needs.changes.outputs.admin == 'true'
+      || needs.changes.outputs.sandbox == 'true' || needs.changes.outputs.intake == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -131,7 +186,7 @@ jobs:
   # La passerelle des caméras, pour Raspberry Pi 64 bits et pour PC. À part : la mise à jour du serveur ne l'attend pas.
   gateway:
     needs: [test, changes]
-    if: needs.changes.outputs.gateway == 'true'
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.changes.outputs.gateway == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -155,7 +210,7 @@ jobs:
   deploy:
     needs: [changes, publish]
     # Tant que le serveur n'est pas renseigné, rien n'est déployé.
-    if: vars.DEPLOY_HOST != ''
+    if: ${{ !cancelled() && needs.publish.result == 'success' && vars.DEPLOY_HOST != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: deploy
