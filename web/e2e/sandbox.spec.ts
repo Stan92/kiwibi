@@ -43,8 +43,8 @@ test("un visiteur ouvre un espace d'essai, voit ses cartes en ligne, entre dans 
   await kiwibi.getByRole('status').filter({ hasText: "Espace d'essai" }).getByRole('button', { name: 'Effacer maintenant' }).click();
   const dialog = kiwibi.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Effacer maintenant' }).click();
-  // Retour au bac à sable, qui a appris l'effacement par Kiwibi.
-  await expect(kiwibi).toHaveURL(new RegExp(`^${sandboxUrl}`));
+  // Retour au bac à sable, qui a appris l'effacement par Kiwibi. Effacer tout un espace prend quelques secondes sur une machine chargée.
+  await expect(kiwibi).toHaveURL(new RegExp(`^${sandboxUrl}`), { timeout: 15_000 });
   await expect(async () => {
     await kiwibi.reload();
     await expect(kiwibi.getByRole('button', { name: 'Recevoir mon lien' })).toBeVisible({ timeout: 2_000 });

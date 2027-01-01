@@ -53,12 +53,14 @@ test('le calendrier montre les commandes programmées, signale celles qui se con
     await page.getByRole('button', { name: 'Semaine' }).click();
     await expect(times.first()).toBeVisible();
     // La fiche s'ouvre à côté, reste dans la page, et Échap la ferme en rendant la main à la fois touchée.
-    await times.first().click();
+    // La semaine relue peut en ajouter avant elle : c'est bien celle-ci que l'on suit, pas « la première ».
+    const touched = page.locator(`[data-key="${await times.first().getAttribute('data-key')}"]`);
+    await touched.click();
     await expect(detail).toBeInViewport({ ratio: .99 });   // à un arrondi de pixel près
     if (process.env['SHOTS']) { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env['SHOTS']}/calendrier-fiche-${info.project.name}.png` }); }
     await page.keyboard.press('Escape');
     await expect(detail).toBeHidden();
-    await expect(times.first()).toBeFocused();
+    await expect(touched).toBeFocused();
     if (info.project.name !== 'mobile') {
       await expect(times.first()).toBeVisible();
       await expect(page.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true');
