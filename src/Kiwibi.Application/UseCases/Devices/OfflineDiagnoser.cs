@@ -35,8 +35,9 @@ public sealed class OfflineDiagnoser(KiwibiDbContext db, FleetCache fleet, Curre
     public async Task<Dictionary<string, OfflineView>> ForAsync(IReadOnlyCollection<string> ids, CancellationToken stop)
     {
         if (ids.Count == 0) return [];
-        // La vue ignore les comptes : seulement des appareils que la personne voit.
-        var visible = db.Devices.Where(d => ids.Contains(d.Id) && !d.Online).Select(d => d.Id);
+        // La vue ignore les comptes : seulement des appareils que la personne voit. Un capteur du commerce n'a ni clé refusée,
+        // ni état à lire : sa fiche dit seulement depuis quand il se tait.
+        var visible = db.Devices.Where(d => ids.Contains(d.Id) && !d.Online && !d.Bought).Select(d => d.Id);
         var facts = await db.OfflineFacts.AsNoTracking().Where(f => visible.Contains(f.Id)).ToListAsync(stop);
         if (facts.Count == 0) return [];
         var limits = await fleet.GetAsync(stop);

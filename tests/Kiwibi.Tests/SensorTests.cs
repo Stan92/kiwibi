@@ -15,6 +15,7 @@ using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Sensors;
 using Kiwibi.Intake;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MQTTnet;
 using Npgsql;
@@ -225,6 +226,164 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         Assert.Contains("Suivi", history);
         Assert.DoesNotContain(access.Password, history);
         Assert.DoesNotContain(Convert.ToBase64String(SensorCredentials.Hash(access.Password)), history);
+    }
+
+    private static readonly ValueRule Temperature = new("usine/reserve", "temp", ValueUse.Measure, "temperature", Unit: "°C");
+    private static readonly ValueRule Door = new("usine/porte", "", ValueUse.Opening, Name: "Porte", On: "open", Off: "closed");
+
+    private Task ReadMessagesAsync() => cloud.Services.GetRequiredService<SensorReader>().RunAsync(CancellationToken.None);
+
+    private static Task QualifyAsync(HttpClient user, string id, params ValueRule[] values) =>
+        DoneAsync(user.PutAsJsonAsync($"/api/sensors/{id}/rule", new SensorRuleRequest("Sonde de frigo", [.. values]), Json));
+
+    private static async Task<DeviceView> DeviceAsync(HttpClient user, string id) => (await user.GetFromJsonAsync<DeviceView>($"/api/devices/{id}", Json))!;
+
+    [Fact]
+    public async Task Qualifie_un_capteur_devient_un_appareil_avec_son_passe()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "Réserve");
+        var client = await ConnectAsync(access);
+        await SendAsync(client, "usine/reserve", """{"temp":21.4,"uptime":12}""");
+        await SendAsync(client, "usine/porte", "open");
+
+        var values = (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{access.Id}/values", Json))!;
+        Assert.Equal((false, null, false), (values.Qualified, values.Like, values.Binary));
+        Assert.Equal([ValueUse.Measure, ValueUse.Ignore, ValueUse.Opening], values.Values.Select(v => v.Rule.Use));
+        var preview = await ReadAsync<SensorPreviewView>(user.PostAsJsonAsync($"/api/sensors/{access.Id}/preview", new SensorRuleRequest(null, [Temperature, Door]), Json));
+        Assert.Equal(["Ouverte", null], preview.Lines.Select(l => l.Items.Single().State));
+        Assert.Equal((21.4, "°C"), (preview.Lines[1].Items[0].Value, preview.Lines[1].Items[0].Unit));
+        var wrong = await ReadAsync<SensorPreviewView>(user.PostAsJsonAsync($"/api/sensors/{access.Id}/preview", new SensorRuleRequest(null, []), Json));
+        Assert.NotNull(wrong.Problem);
+        Assert.Equal(0, (await user.GetFromJsonAsync<DeviceListView>("/api/devices", Json))!.Page.Total);
+
+        await QualifyAsync(user, access.Id, Temperature, Door);
+        await ReadMessagesAsync();
+        Assert.Empty((await DeskAsync(user)).Sensors);
+        var device = await DeviceAsync(user, access.Id);
+        Assert.Equal(("Réserve", true, true, true), (device.Name, device.Bought, device.Linked, device.Online));
+        Assert.Equal(("temperature", 21.4), (device.Latest.Single().Metric, device.Latest.Single().Value));
+        Assert.Equal(("Porte", "open"), (device.Elements.Single().Name, device.Elements.Single().State!["contact"]));
+        Assert.Equal(1, await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().CountAsync(m => m.DeviceId == access.Id)));
+        // Le passé ne déclenche rien : la porte était déjà ouverte quand on l'a nommée.
+        Assert.Equal(0, await cloud.QueryAsync(db => db.ElementChanges.IgnoreQueryFilters().CountAsync(c => c.DeviceId == access.Id)));
+
+        await SendAsync(client, "usine/porte", "closed");
+        await SendAsync(client, "usine/porte", "closed");
+        await SendAsync(client, "usine/porte", "bizarre");
+        await ReadMessagesAsync();
+        Assert.Equal("closed", (await DeviceAsync(user, access.Id)).Elements.Single().State!["contact"]);
+        var change = Assert.Single(await cloud.QueryAsync(db => db.ElementChanges.IgnoreQueryFilters().Where(c => c.DeviceId == access.Id).ToListAsync()));
+        Assert.Equal(("contact.contact", "closed"), (change.Signal, change.Value));
+
+        // Renommé ou déplacé comme un appareil ; il ne se délie pas, et ne redevient pas un capteur à qualifier.
+        await DoneAsync(user.PutAsJsonAsync($"/api/devices/{access.Id}", new { name = "Frigo", placeId = place }));
+        Assert.Equal("Frigo", (await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!.Name);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/devices/{access.Id}/key", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.DeleteAsync($"/api/sensors/{access.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changer_ce_que_veut_dire_une_valeur_refait_sa_courbe()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "A");
+        var start = DateTimeOffset.UtcNow.AddMinutes(-10);
+        for (var i = 0; i < 4; i++) await KeepAsync(access.Id, start.AddMinutes(i), Encoding.UTF8.GetBytes($$"""{"temp":{{200 + i}},"hum":50}"""));
+        // Une seconde valeur dans la même minute n'est pas gardée dans l'historique, mais c'est elle la dernière.
+        await KeepAsync(access.Id, start.AddMinutes(3).AddSeconds(0.1), """{"temp":210}"""u8.ToArray());
+        var wrong = Temperature with { Topic = "x", Unit = "°F" };
+        await QualifyAsync(user, access.Id, wrong);
+        await ReadMessagesAsync();
+        await ReadMessagesAsync();
+        Assert.Equal(98.9, (await DeviceAsync(user, access.Id)).Latest.Single().Value, 1);
+
+        await QualifyAsync(user, access.Id, wrong with { Unit = "°C", Factor = 0.1 });
+        await ReadMessagesAsync();
+        Assert.Equal(21, (await DeviceAsync(user, access.Id)).Latest.Single().Value);
+        var kept = await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().Where(m => m.DeviceId == access.Id).OrderBy(m => m.At).Select(m => m.Value).ToListAsync());
+        Assert.Equal([20, 20.1, 20.2, 20.3], kept);
+
+        var values = (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{access.Id}/values", Json))!;
+        Assert.Equal(("hum", true, false), (values.Values.Single(v => v.New).Rule.Path, values.Qualified, values.Values.Any(v => v.Missing)));
+    }
+
+    [Fact]
+    public async Task Un_capteur_du_meme_modele_reprend_la_regle_du_premier()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var (first, second) = (await CreateAsync(user, place, "Bureau"), await CreateAsync(user, place, "Cave"));
+        await SendAsync(await ConnectAsync(first), "tele/bureau/S", """{"k":214}""");
+        await SendAsync(await ConnectAsync(second), "tele/cave/S", """{"k":98}""");
+        await QualifyAsync(user, first.Id, Temperature with { Topic = "tele/bureau/S", Path = "k", Factor = 0.1 });
+        var values = (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{second.Id}/values", Json))!;
+        var rule = Assert.Single(values.Values).Rule;
+        Assert.Equal(("Bureau", "Sonde de frigo", "tele/cave/S", 0.1, "temperature"), (values.Like, values.Model, rule.Topic, rule.Factor, rule.Measure));
+    }
+
+    [Fact]
+    public async Task Un_capteur_qui_se_tait_est_dit_silencieux_et_revient()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "A");
+        var now = DateTimeOffset.UtcNow;
+        await KeepAsync(access.Id, now.AddHours(-2), """{"temp":5}"""u8.ToArray());
+        await QualifyAsync(user, access.Id, Temperature with { Topic = "x" });
+        await ReadMessagesAsync();
+        Assert.True((await DeviceAsync(user, access.Id)).Online);      // son rythme n'est pas connu : une journée
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync($"/api/sensors/{access.Id}/silence", new SensorSilenceRequest(5))).StatusCode);
+        await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{access.Id}/silence", new SensorSilenceRequest(60)));
+        await ReadMessagesAsync();
+        Assert.False((await DeviceAsync(user, access.Id)).Online);
+
+        await KeepAsync(access.Id, now, """{"temp":6}"""u8.ToArray());
+        await ReadMessagesAsync();
+        Assert.True((await DeviceAsync(user, access.Id)).Online);
+        Assert.Equal([EventType.Online, EventType.Offline, EventType.Online], await cloud.QueryAsync(db =>
+            db.Events.IgnoreQueryFilters().Where(e => e.DeviceId == access.Id && (e.Type == EventType.Online || e.Type == EventType.Offline))
+                .OrderBy(e => e.Id).Select(e => e.Type).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task A_la_corbeille_il_n_entre_plus_et_efface_il_ne_reste_rien()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "A");
+        var client = await ConnectAsync(access);
+        await SendAsync(client, "usine/reserve", """{"temp":5}""");
+        await QualifyAsync(user, access.Id, Temperature);
+
+        await DoneAsync(user.DeleteAsync($"/api/devices/{access.Id}"));
+        await GoneAsync(client);
+        Assert.Equal(MqttClientConnectResultCode.BadUserNameOrPassword, await TryAsync(access));
+        await DoneAsync(user.PostAsJsonAsync($"/api/trash/device/{access.Id}/restore", new { }));
+        client = await ConnectAsync(access);
+
+        await DoneAsync(user.DeleteAsync($"/api/devices/{access.Id}"));
+        await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => d.Id == access.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.DeletedAt, DateTimeOffset.UtcNow.AddDays(-31))));
+        await using (var scope = cloud.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<Kiwibi.Application.Trash.TrashBin>().EraseExpiredAsync(CancellationToken.None);
+        Assert.False(await cloud.QueryAsync(db => db.Sensors.IgnoreQueryFilters().AnyAsync(s => s.Id == access.Id)));
+    }
+
+    [Fact]
+    public async Task Un_membre_ne_qualifie_rien()
+    {
+        var (owner, place) = await NewPlaceAsync();
+        var access = await CreateAsync(owner, place, "A");
+        var member = await cloud.MemberAsync(owner, $"{Guid.NewGuid():N}@example.com", MemberRole.User, place);
+        var (stranger, _) = await NewPlaceAsync();
+        foreach (var other in new[] { member, stranger })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/sensors/{access.Id}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/sensors/{access.Id}/values")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync($"/api/sensors/{access.Id}/preview", new SensorRuleRequest(null, [Temperature]), Json)).StatusCode);
+            var expected = other == member ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
+            Assert.Equal(expected, (await other.PutAsJsonAsync($"/api/sensors/{access.Id}/rule", new SensorRuleRequest(null, [Temperature]), Json)).StatusCode);
+            Assert.Equal(expected, (await other.PutAsJsonAsync($"/api/sensors/{access.Id}/silence", new SensorSilenceRequest(60))).StatusCode);
+        }
     }
 
     private async Task<bool> KeepAsync(string sensor, DateTimeOffset at, byte[] payload)

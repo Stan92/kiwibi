@@ -40,6 +40,6 @@ export function ago(date: string | null, now: number): string {
   return t('il y a {{days}} j', { days: Math.floor(seconds / 86_400) });
 }
 
-/** « En ligne », « Hors ligne », ou « Non reliée » si aucune carte ne peut plus se connecter sous ce nom. */
-export const stateOf = (device: Pick<Device, 'online' | 'linked'>): string =>
-  device.online ? t('En ligne') : device.linked ? t('Hors ligne') : t('Non reliée');
+/** « En ligne », « Hors ligne » (« Silencieux » pour un capteur du commerce), ou « Non reliée » si aucune carte ne peut plus se connecter sous ce nom. */
+export const stateOf = (device: Pick<Device, 'online' | 'linked' | 'bought'>): string =>
+  device.online ? t('En ligne') : device.bought ? t('Silencieux') : device.linked ? t('Hors ligne') : t('Non reliée');

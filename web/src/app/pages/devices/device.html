@@ -33,7 +33,7 @@
         <!-- Les dernières mesures : visibles quel que soit l'onglet. -->
         @if (tiles().length) {
           <div class="kb-values" [attr.aria-label]="'Dernières mesures' | translate">
-            @for (tile of tiles().slice(0, 3); track tile.metric) {
+            @for (tile of headTiles(); track tile.metric) {
               <div><span class="small text-secondary">{{ tile.name }}</span><strong>{{ tile.text }}</strong></div>
             }
           </div>
@@ -52,6 +52,34 @@
 
     @if (d.replacing && session.canManage()) {
       <kiwibi-card-swap [device]="d" (again)="run(actions.replaceCard(d))" (closed)="reload()" />
+    } @else if (d.bought) {
+      @if (suspended()) {
+        <div class="kb-alert" role="status">
+          <i class="bi bi-pause-circle" aria-hidden="true"></i>
+          <span class="flex-grow-1">{{ "Son accès est suspendu : ses messages sont refusés." | translate }}</span>
+          <button type="button" class="btn btn-plain" (click)="suspend()">{{ "Rétablir l'accès" | translate }}</button>
+        </div>
+      } @else if (!d.online) {
+        <p class="kb-well mb-0" role="status">
+          <i class="bi bi-moon me-2" aria-hidden="true"></i>
+          @if (d.lastSeenAt) {
+            {{ "Il n'envoie plus rien depuis plus longtemps que d'habitude. Vérifiez sa pile ou sa prise, puis le Wi-Fi à cet endroit." | translate }}
+          } @else {
+            {{ "Rien reçu de ce capteur pour l'instant. Ses mesures arriveront avec son premier message." | translate }}
+          }
+        </p>
+      }
+      @if ((freshValues().length || lostValues().length) && session.canManage() && session.member()) {
+        <div class="kb-well d-flex align-items-center gap-3" role="status">
+          <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+          <span class="flex-grow-1">
+            <strong>{{ 'Ce capteur a changé.' | translate }}</strong>
+            @if (freshValues().length) { {{ 'Il envoie aussi : {{names}}.' | translate: { names: freshValues().join(', ') } }} }
+            @if (lostValues().length) { {{ "N'arrive plus : {{names}}." | translate: { names: lostValues().join(', ') } }} }
+          </span>
+          <button type="button" class="btn btn-plain" (click)="requalify()">{{ 'Revoir ses valeurs' | translate }}</button>
+        </div>
+      }
     } @else {
       <kiwibi-offline-help [device]="d" (link)="run(actions.renewKey(d))" (replace)="run(actions.replaceCard(d))" />
     }
@@ -85,7 +113,7 @@
           <kiwibi-live [device]="d" [state]="live()!" [photo]="photoOrder()" [send]="send" (changed)="reloadLive()" />
         }
         @case ('orders') {
-          @if (!d.online && session.canManage()) {
+          @if (!d.online && !d.bought && session.canManage()) {
             <p class="kb-well mb-0" role="status">
               <i class="bi bi-plug me-2" aria-hidden="true"></i>
               @if (d.linked) {

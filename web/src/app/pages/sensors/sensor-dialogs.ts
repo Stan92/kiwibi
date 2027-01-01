@@ -1,11 +1,11 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { Park } from '../../core/park';
-import { refreshOnChange } from '../../core/refresh';
-import { Sensor, SensorAccess, Sensors } from '../../core/sensors';
+import { refreshOnChange, reloader } from '../../core/refresh';
+import { Sensor, SensorAccess } from '../../core/sensors';
 import { t } from '../../core/translation';
 import { CopyField } from '../../shared/copy-field';
 import { DialogBase } from '../../shared/dialog-base';
@@ -100,7 +100,7 @@ export class SensorDialog extends DialogBase implements OnInit {
     </kiwibi-dialog>
   `,
 })
-export class SensorAccessDialog extends DialogBase implements OnInit {
+export class SensorAccessDialog extends DialogBase {
   access: SensorAccess = { id: '', name: '', host: '', port: 0, userName: '', password: '' };
   /** Un nouveau mot de passe, pas un nouveau capteur. */
   renewed = false;
@@ -109,20 +109,22 @@ export class SensorAccessDialog extends DialogBase implements OnInit {
   read = false;
 
   protected readonly userLabel = computed(() => t("Nom d'utilisateur"));
-  private readonly sensors = inject(Sensors);
-  private readonly before = signal(0);
-  protected readonly heard = computed(() => (this.sensors.find(this.access.id)?.messages ?? 0) > this.before());
+  // Lu après l'ouverture de la fenêtre : « access » est alors posé.
+  private readonly resource = httpResource<Sensor>(() => `/api/sensors/${this.access.id}`);
+  private readonly received = computed(() => (this.resource.hasValue() ? this.resource.value().messages : null));
+  /** Avec un nouveau mot de passe, les messages d'avant ne prouvent rien. Null : pas encore lus. */
+  private readonly before = signal<number | null>(null);
+  protected readonly heard = computed(() => this.before() !== null && (this.received() ?? 0) > this.before()!);
 
   protected readonly main = computed(() => (this.renewed ? t('Terminé') : this.heard() ? t('Voir ses messages') : t('Plus tard')));
 
   constructor() {
     super();
-    refreshOnChange(this.sensors.reload, 1000);
-  }
-
-  ngOnInit(): void {
-    // Avec un nouveau mot de passe, les messages d'avant ne prouvent rien.
-    this.before.set(this.sensors.find(this.access.id)?.messages ?? 0);
+    refreshOnChange(reloader(this.resource), 1000);
+    effect(() => {
+      const received = this.received();
+      if (received !== null && untracked(this.before) === null) this.before.set(this.renewed ? received : 0);
+    });
   }
 }
 

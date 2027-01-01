@@ -503,6 +503,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(s => s.Name).HasMaxLength(100);
             e.Property(s => s.UserName).HasMaxLength(Kiwibi.Core.Sensors.SensorCredentials.MaxUserName);
             e.HasIndex(s => s.UserName).IsUnique();
+            JsonOf(e.Property(s => s.Rule!));
             e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });
 

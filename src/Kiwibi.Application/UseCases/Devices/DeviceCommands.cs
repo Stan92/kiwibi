@@ -75,6 +75,8 @@ public sealed class UpdateDeviceHandler(KiwibiDbContext db, SettingTrail trail, 
             .SetProperty(d => d.Name, name).SetProperty(d => d.Category, command.Category).SetProperty(d => d.PlaceId, command.PlaceId)
             .SetProperty(d => d.Latitude, latitude).SetProperty(d => d.Longitude, longitude)
             .SetProperty(d => d.ForAssistant, d => command.ForAssistant ?? d.ForAssistant), stop) == 0) return Error.NotFound;
+        if (before.Bought)
+            await db.Sensors.Where(s => s.Id == command.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Name, name).SetProperty(x => x.PlaceId, command.PlaceId), stop);
         await trail.NoteAsync(db, before, ChangeAction.Updated, stop, new Dictionary<string, object?>
         {
             [nameof(Device.Name)] = name, [nameof(Device.Category)] = command.Category, [nameof(Device.PlaceId)] = command.PlaceId,
@@ -148,7 +150,7 @@ public sealed class UnlinkDeviceHandler(
     {
         var user = (await users.FindByIdAsync(current.UserId.ToString()))!;
         if (await Passwords.CheckAsync(users, user, command.Password) is { } refused) return refused;
-        if (!await db.Devices.AnyAsync(d => d.Id == command.Id, stop)) return Error.NotFound;
+        if (!await db.Devices.AnyAsync(d => d.Id == command.Id && !d.Bought, stop)) return Error.NotFound;
         await TellAsync(command.Id, stop);
         // Relu après l'attente : la carte a pu annoncer elle-même son départ.
         var device = await db.Devices.SingleAsync(d => d.Id == command.Id, stop);
@@ -208,7 +210,7 @@ public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess acce
 {
     public async Task<Result<DeviceKeyView>> HandleAsync(RenewDeviceKey command, CancellationToken stop)
     {
-        if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == command.Id, stop) is not { } device) return Error.NotFound;
+        if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == command.Id, stop) is not { Bought: false } device) return Error.NotFound;
         var linked = device.ProtectedSecret is not null;
         var key = DeviceKey.New();
         var secret = secrets.Protect(key);

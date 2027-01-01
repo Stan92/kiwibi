@@ -82,7 +82,8 @@ export class Devices {
       { icon: 'bi-pencil', name: t('Modifier'), label: t('Modifier {{name}}', { name }), run: () => this.run(this.actions.edit(device)) },
       ...(this.park.positionOf(device) ? [{ icon: 'bi-map', name: t('Voir sur la carte'), label: t('Voir {{name}} sur la carte', { name }), link: '/map', params: { device: device.id } }] : []),
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
-      ...(!this.session.member() ? [] : device.linked ? [
+      // Ce qui est propre à un capteur du commerce est sur sa page.
+      ...(!this.session.member() || device.bought ? [] : device.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), label: t('Changer la clé de {{name}}', { name }), run: () => this.run(this.actions.renewKey(device)) },
         { icon: 'bi-plug', name: t('Délier la carte'), label: t('Délier la carte de {{name}}', { name }), run: () => this.run(this.actions.unlink(device)) },
       ] : [

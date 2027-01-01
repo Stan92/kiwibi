@@ -4,7 +4,7 @@ import { latest } from './latest';
 import { reloader } from './refresh';
 import { Session } from './session';
 
-/** Un capteur du commerce pas encore qualifié : il envoie des messages que Kiwibi ne sait pas encore lire. */
+/** Un capteur du commerce et son accès, qualifié ou non. */
 export interface Sensor {
   id: string;
   name: string;
@@ -52,6 +52,55 @@ export interface SensorMessage {
   pasted: boolean;
 }
 
+export type StateUse = 'opening' | 'presence' | 'running' | 'alarm' | 'text';
+
+/** Ce que veut dire une valeur, par l'adresse de son message et son chemin dedans. Le serveur vérifie tout. */
+export interface ValueRule {
+  topic: string;
+  path: string;
+  use: 'ignore' | 'measure' | StateUse;
+  measure: string | null;
+  name: string | null;
+  unit: string | null;
+  decimals: number;
+  factor: number;
+  add: number;
+  skip: number | null;
+  on: string | null;
+  off: string | null;
+  code: string | null;
+}
+
+export interface SensorValue {
+  rule: ValueRule;
+  /** Ce qu'elle a valu, la plus récente d'abord. */
+  seen: string[];
+  trust: 'none' | 'likely' | 'sure';
+  why: string | null;
+  /** Le capteur est qualifié, mais personne n'a encore parlé de cette valeur. */
+  new: boolean;
+  missing: boolean;
+}
+
+export interface SensorValues {
+  name: string;
+  model: string | null;
+  qualified: boolean;
+  binary: boolean;
+  /** Le capteur du même modèle dont les réglages sont proposés. */
+  like: string | null;
+  values: SensorValue[];
+  measures: { code: string; name: string; units: string[] }[];
+  states: { use: StateUse; name: string }[];
+  silent: number | null;
+  usual: number;
+}
+
+export interface SensorPreview {
+  problem: string | null;
+  lines: { at: string; items: { name: string; value: number | null; unit: string | null; decimals: number; state: string | null }[] }[];
+}
+
 /** Les capteurs à qualifier des lieux que gère la personne ; rien pour les autres. */
 @Injectable({ providedIn: 'root' })
 export class Sensors {
@@ -64,8 +113,4 @@ export class Sensors {
   readonly all = computed(() => this.desk()?.sensors ?? null);
   readonly open = computed(() => !!this.desk()?.open);
   readonly reload = reloader(this.resource);
-
-  find(id: string): Sensor | undefined {
-    return this.all()?.find((s) => s.id === id);
-  }
 }

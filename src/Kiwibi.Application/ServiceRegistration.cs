@@ -377,6 +377,8 @@ public static class ServiceRegistration
         services.AddHostedService(provider => provider.GetRequiredService<ScheduleRunner>());
         services.AddSingleton<ScenarioRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<ScenarioRunner>());
+        services.AddSingleton<Sensors.SensorReader>();
+        services.AddHostedService(provider => provider.GetRequiredService<Sensors.SensorReader>());
         services.AddSingleton<NoticeSender>();
         services.AddHostedService(provider => provider.GetRequiredService<NoticeSender>());
         services.AddSingleton<BulletinSender>();

@@ -75,7 +75,7 @@ public sealed class DeletePlaceHandler(KiwibiDbContext db, TrashBin bin) : IComm
     {
         if (await db.Devices.AnyAsync(d => d.PlaceId == command.Id, stop))
             return new Error(ErrorKind.Conflict, T("Ce lieu contient des appareils. Déplacez-les ou supprimez-les d'abord."));
-        if (await db.Sensors.AnyAsync(s => s.PlaceId == command.Id, stop))
+        if (await db.Sensors.AnyAsync(s => s.PlaceId == command.Id && s.QualifiedAt == null, stop))
             return new Error(ErrorKind.Conflict, T("Ce lieu contient des capteurs à qualifier. Déplacez-les ou supprimez-les d'abord."));
         return await bin.PutAsync(db.Places.Where(p => p.Id == command.Id), stop) ? new Done() : Error.NotFound;
     }

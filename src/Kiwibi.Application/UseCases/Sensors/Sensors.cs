@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
@@ -23,7 +24,16 @@ public sealed record IntakeSettings
 /// <param name="Full">Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain.</param>
 public sealed record SensorView(
     string Id, string Name, Guid PlaceId, string UserName, bool Suspended, DateTimeOffset CreatedAt,
-    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full);
+    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full)
+{
+    internal static Expression<Func<Sensor, SensorView>> Of(KiwibiDbContext db, DateTimeOffset now)
+    {
+        var (old, today) = (now - Sensor.Unused, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero));
+        return s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
+            db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
+            s.LastMessageAt == null && s.CreatedAt < old, s.SkippedAt >= today);
+    }
+}
 
 /// <param name="Open">Cette installation a une porte pour les capteurs, et ce compte peut s'en servir.</param>
 public sealed record SensorDeskView(bool Open, string Host, int Port, List<SensorView> Sensors);
@@ -32,6 +42,15 @@ public sealed record SensorDeskView(bool Open, string Host, int Port, List<Senso
 public sealed record SensorAccessView(string Id, string Name, string Host, int Port, string UserName, string Password);
 
 public sealed record SensorMessageView(Guid Id, DateTimeOffset At, string Topic, string Client, RawForm Form, string Text, bool Pasted);
+
+/// <summary>Un capteur, qualifié ou non. Null : la personne ne le gère pas.</summary>
+public sealed record GetSensor(string Id);
+
+public sealed class GetSensorHandler(KiwibiDbContext db, CurrentAccount current, TimeProvider clock) : IQueryHandler<GetSensor, SensorView?>
+{
+    public async Task<SensorView?> HandleAsync(GetSensor query, CancellationToken stop) => current.Role > MemberRole.Administrator ? null
+        : await db.Sensors.AsNoTracking().Where(s => s.Id == query.Id).Select(SensorView.Of(db, clock.GetUtcNow())).SingleOrDefaultAsync(stop);
+}
 
 /// <summary>Les capteurs à qualifier des lieux que gère la personne. Null : elle ne gère rien.</summary>
 public sealed record ListSensors;
@@ -42,13 +61,9 @@ public sealed class ListSensorsHandler(KiwibiDbContext db, CurrentAccount curren
     public async Task<SensorDeskView?> HandleAsync(ListSensors query, CancellationToken stop)
     {
         if (current.Role > MemberRole.Administrator) return null;
-        var now = clock.GetUtcNow();
-        var (old, today) = (now - Sensor.Unused, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero));
         // Ceux qui ont parlé d'abord : il y a quelque chose à en faire.
-        var sensors = await db.Sensors.AsNoTracking().OrderBy(s => s.LastMessageAt == null).ThenBy(s => s.Name).ThenBy(s => s.Id)
-            .Select(s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
-                db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
-                s.LastMessageAt == null && s.CreatedAt < old, s.SkippedAt >= today)).ToListAsync(stop);
+        var sensors = await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt == null).OrderBy(s => s.LastMessageAt == null).ThenBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(SensorView.Of(db, clock.GetUtcNow())).ToListAsync(stop);
         return new SensorDeskView(intake.Host.Length > 0 && current.Kind != AccountKind.Sandbox, intake.Host, intake.Port, sensors);
     }
 }
@@ -85,7 +100,7 @@ public sealed class CreateSensorHandler(KiwibiDbContext db, IntakeSettings intak
         if (!await db.Places.AnyAsync(p => p.Id == command.PlaceId, stop)) return Error.Invalid(T("Choisissez un lieu."));
         // Ceux de tout le compte, pas seulement des lieux de cet administrateur.
         var account = await db.Places.Where(p => p.Id == command.PlaceId).Select(p => p.AccountId).SingleAsync(stop);
-        if (await db.Sensors.IgnoreQueryFilters().CountAsync(s => s.AccountId == account, stop) >= intake.MaxSensors)
+        if (await db.Sensors.IgnoreQueryFilters().CountAsync(s => s.AccountId == account && s.QualifiedAt == null, stop) >= intake.MaxSensors)
             return new Error(ErrorKind.Conflict, T($"{intake.MaxSensors} capteurs à qualifier au plus : qualifiez-en ou supprimez-en d'abord."));
 
         var password = SensorCredentials.NewPassword();
@@ -108,7 +123,8 @@ public sealed class UpdateSensorHandler(KiwibiDbContext db) : ICommandHandler<Up
     public async Task<Result<Done>> HandleAsync(UpdateSensor command, CancellationToken stop)
     {
         if (Names.Clean(command.Name) is not { } name) return Names.Bad;
-        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id, stop) is not { } sensor) return Error.NotFound;
+        // Qualifié, c'est un appareil : il se renomme et se déplace comme les autres.
+        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id && s.QualifiedAt == null, stop) is not { } sensor) return Error.NotFound;
         if (!await db.Places.AnyAsync(p => p.Id == command.PlaceId, stop)) return Error.Invalid(T("Choisissez un lieu."));
         // Son nom d'utilisateur ne suit pas : il est déjà recopié dans le capteur.
         (sensor.Name, sensor.PlaceId) = (name, command.PlaceId);
@@ -150,7 +166,7 @@ public sealed class SuspendSensorHandler(KiwibiDbContext db) : ICommandHandler<S
     }
 }
 
-/// <summary>Efface le capteur, son accès et ses messages. Sans corbeille : il n'a encore aucune mesure.</summary>
+/// <summary>Efface un capteur à qualifier, son accès et ses messages. Sans corbeille : il n'a encore aucune mesure.</summary>
 [AllowedFor(MemberRole.Administrator)]
 public sealed record DeleteSensor(string Id);
 
@@ -158,7 +174,7 @@ public sealed class DeleteSensorHandler(KiwibiDbContext db) : ICommandHandler<De
 {
     public async Task<Result<Done>> HandleAsync(DeleteSensor command, CancellationToken stop)
     {
-        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id, stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id && s.QualifiedAt == null, stop) is not { } sensor) return Error.NotFound;
         db.Sensors.Remove(sensor);
         await db.SaveChangesAsync(stop);
         await db.TellDoorAsync(sensor.Id, stop);
@@ -200,14 +216,21 @@ internal static class SensorDoorBell
         DatabaseSignals.SendAsync(db.Database, SensorChannels.Access, [sensor], stop);
 }
 
-/// <summary>Un message vient d'arriver par la porte : les pages ouvertes le montrent.</summary>
-public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, ILogger<SensorMessageListener> logger)
+/// <summary>Un message vient d'arriver par la porte : les pages ouvertes le montrent, et celui d'un capteur qualifié est lu.</summary>
+public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, SensorReader reader, ILogger<SensorMessageListener> logger)
     : DatabaseListener(connection, SensorChannels.Messages, logger)
 {
-    protected override Task OnSignalAsync(string payload, CancellationToken stop) =>
-        payload.Split('/') is [var account, var place, var sensor] && Guid.TryParse(account, out var accountId) && Guid.TryParse(place, out var placeId)
+    protected override Task OnSignalAsync(string payload, CancellationToken stop)
+    {
+        reader.Wake();
+        return payload.Split('/') is [var account, var place, var sensor] && Guid.TryParse(account, out var accountId) && Guid.TryParse(place, out var placeId)
             ? notifier.NotifyAsync(accountId, placeId, "sensor", sensor) : Task.CompletedTask;
+    }
 
-    // Les messages manqués sont dans la base : la page les lit à sa prochaine ouverture.
-    protected override Task CatchUpAsync(CancellationToken stop) => Task.CompletedTask;
+    /// <summary>Ceux arrivés pendant un arrêt ou une coupure sont dans la base.</summary>
+    protected override Task CatchUpAsync(CancellationToken stop)
+    {
+        reader.Wake();
+        return Task.CompletedTask;
+    }
 }

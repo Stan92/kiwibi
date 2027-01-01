@@ -14,12 +14,13 @@ public sealed record LatestView(string Metric, double Value, DateTimeOffset At);
 public sealed record ElementRoomView(string Element, Guid RoomId);
 
 /// <param name="Replacing">Sa carte vient d'être remplacée, et personne n'a encore refermé le résultat.</param>
+/// <param name="Bought">Un capteur du commerce : il ne reçoit rien, et se tait entre deux messages.</param>
 /// <param name="Linked">Faux si aucune carte ne peut se connecter sous ce nom : il lui faut une nouvelle clé.</param>
 public sealed record DeviceView(
     string Id, string Name, string? Category, DeviceKind Kind, Guid PlaceId, Position? Position, bool Online, DateTimeOffset? LastSeenAt, string? Version, string? Sdk,
     string[] Capabilities, Dictionary<string, string> State, IEnumerable<LatestView> Latest, bool Linked, DateTimeOffset? ContractAt,
     bool ForAssistant, string? AboutAccepted, string[] Closed, List<Element> Elements, Dictionary<string, WrittenAbout> Abouts,
-    Guid? RoomId, IEnumerable<ElementRoomView> ElementRooms, bool Replacing)
+    Guid? RoomId, IEnumerable<ElementRoomView> ElementRooms, bool Replacing, bool Bought)
 {
     /// <summary>Dans la liste des appareils, l'objet que cette ligne montre à la place de sa carte : il n'est pas dans la même pièce qu'elle.</summary>
     public string? Row { get; init; }
@@ -31,8 +32,8 @@ public sealed record DeviceView(
         d.Latitude != null && d.Longitude != null ? new Position(d.Latitude.Value, d.Longitude.Value) : null,
         d.Online, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
         d.Latest.OrderBy(l => l.Metric).Select(l => new LatestView(l.Metric, l.Value, l.At)),
-        d.ProtectedSecret != null, d.ContractAt, d.ForAssistant, d.AboutAccepted, d.Closed, d.Elements, d.Abouts,
-        d.RoomId, d.ElementRooms.OrderBy(r => r.Element).Select(r => new ElementRoomView(r.Element, r.RoomId)), d.Swap != null);
+        d.ProtectedSecret != null || d.Bought, d.ContractAt, d.ForAssistant, d.AboutAccepted, d.Closed, d.Elements, d.Abouts,
+        d.RoomId, d.ElementRooms.OrderBy(r => r.Element).Select(r => new ElementRoomView(r.Element, r.RoomId)), d.Swap != null, d.Bought);
 }
 
 /// <summary>Une personne à montrer : son nom, et sa photo si elle en a une.</summary>

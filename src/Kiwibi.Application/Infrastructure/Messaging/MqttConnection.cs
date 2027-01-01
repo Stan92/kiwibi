@@ -229,7 +229,8 @@ public sealed class MqttConnection(
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Devices.IgnoreQueryFilters()
-            .Where(d => d.Online).ExecuteUpdateAsync(s => s.SetProperty(d => d.Online, false), stop);
+            // Un capteur du commerce ne passe pas par Mosquitto : rien ne redirait qu'il est là.
+            .Where(d => d.Online && !d.Bought).ExecuteUpdateAsync(s => s.SetProperty(d => d.Online, false), stop);
     }
 
     private async Task StoreAsync(ChannelReader<Incoming> queue, int maxBatch, CancellationToken stop)

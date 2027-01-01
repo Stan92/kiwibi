@@ -45,6 +45,9 @@ import { SensorActions } from './sensor-actions';
                 <div class="small text-secondary">{{ row.where }}</div>
                 @if (row.warning) { <div class="small text-danger">{{ row.warning }}</div> }
               </div>
+              @if (row.sensor.lastMessageAt || row.sensor.examples) {
+                <button type="button" class="btn btn-primary btn-sm" [attr.aria-label]="row.qualify" (click)="actions.admit(row.sensor)">{{ 'Qualifier' | translate }}</button>
+              }
               <kiwibi-more [label]="row.more" [actions]="row.menu" />
             </div>
           </li>
@@ -79,6 +82,7 @@ export class SensorList {
       ].join(' · '),
       warning: sensor.unused ? t("Cet accès n'a jamais servi. S'il est inutile, supprimez-le.")
         : sensor.full ? t("Il envoie beaucoup : ses messages ne sont plus gardés jusqu'à demain.") : null,
+      qualify: t('Qualifier {{name}}', { name }),
       more: t('Autres actions pour {{name}}', { name }),
       menu: this.menuOf(sensor),
     };

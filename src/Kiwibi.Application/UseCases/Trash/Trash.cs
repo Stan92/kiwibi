@@ -1,4 +1,5 @@
 using Kiwibi.Application.Mails;
+using Kiwibi.Application.Sensors;
 using Kiwibi.Application.Auth;
 using Microsoft.EntityFrameworkCore.Query;
 using Kiwibi.Application.Domain;
@@ -60,6 +61,7 @@ public sealed class TrashBin(
             await db.SaveChangesAsync(stop);
         }
         await PutAsync(db.Devices.Where(d => d.Id == id), stop);
+        if (device.Bought) await db.TellDoorAsync(id, stop);
         await live.EndAllAsync(v => v.Stream.Device == id, stop);
         await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", id);
         return new Done();
@@ -104,6 +106,8 @@ public sealed class TrashBin(
             await access.RevokeAsync(id, stop);
             await trail.NoteItemsAsync(db, db.Devices.IgnoreQueryFilters().Where(d => d.Id == id), ChangeAction.Deleted, stop);
             await db.Devices.IgnoreQueryFilters().Where(d => d.Id == id).ExecuteDeleteAsync(stop);
+            // Un capteur du commerce : son accès et ses messages partent avec lui.
+            await db.Sensors.IgnoreQueryFilters().Where(s => s.Id == id).ExecuteDeleteAsync(stop);
         }
     }
 

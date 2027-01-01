@@ -817,6 +817,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Bought")
+                        .HasColumnType("boolean");
+
                     b.PrimitiveCollection<string[]>("Capabilities")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -2509,6 +2512,21 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PlaceId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("QualifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("QualifiedCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ReadCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Rule")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int?>("SilentMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("SkippedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2519,6 +2537,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<int>("UsualMinutes")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -2547,6 +2568,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("Pasted")
                         .HasColumnType("boolean");
