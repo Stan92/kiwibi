@@ -8,6 +8,7 @@ using Kiwibi.Application.Devices;
 using Kiwibi.Application.Infrastructure.Messaging;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Mails;
+using Kiwibi.Application.Notices;
 using Kiwibi.Simulator;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -246,6 +247,8 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
             // Les essais font passer le guetteur des alertes eux-mêmes, à l'heure qu'ils veulent : un passage de plus, à l'heure
             // réelle, commencerait un décompte trop tôt.
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, AlertWatcher> && d.ServiceType == typeof(IHostedService)));
+            // L'envoi des messages aussi : il efface ce qu'il a envoyé, parfois avant que l'essai l'ait compté.
+            services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, NoticeSender> && d.ServiceType == typeof(IHostedService)));
             services.AddSingleton<ILogEventSink>(new Collector(Logs));
             services.AddSingleton<IIpLocator>(new KnownPlaces());
             services.AddSingleton<Kiwibi.Application.Infrastructure.Vision.IPersonDetector>(Vision);
