@@ -41,6 +41,8 @@
     <EmbeddedResource Include="Infrastructure\Mailing\mail.html" />
     <!-- Les modèles de machines Modbus (Infrastructure/Machines/ModelLibrary.cs). -->
     <EmbeddedResource Include="Infrastructure\Machines\models.tsv" />
+    <!-- Les appareils Zigbee du catalogue (UseCases/Compatibility/CompatibleList.cs). -->
+    <EmbeddedResource Include="Infrastructure\Compatibility\zigbee.tsv" />
     <!-- Le guide fonctionnel du wiki, que lit l'assistant (UseCases/Ai/Guide.cs). -->
     <EmbeddedResource Include="Guide\**\*.md" LogicalName="Guide/$([System.String]::Copy(%(RecursiveDir)).Trim('\\/'))/%(Filename)" />
   </ItemGroup>

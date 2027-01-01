@@ -60,6 +60,9 @@ public static class ZigbeeList
         ["tamper"] = T("Boîtier ouvert"), ["battery_low"] = T("Pile faible"), ["vibration"] = T("Vibration"),
     };
 
+    /// <summary>Le nom d'une alerte : « water_leak_zone_1 » est une fuite d'eau. Null : ce n'en est pas une.</summary>
+    public static Text? AlarmName(string path) => Names.FirstOrDefault(n => path == n.Key || path.StartsWith(n.Key + '_')).Value;
+
     /// <summary>Null : ce n'est pas une liste. Un appareil illisible est seulement laissé de côté.</summary>
     public static List<ZigbeeDevice>? Read(ReadOnlyMemory<byte> payload)
     {

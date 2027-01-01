@@ -10,7 +10,7 @@ import { Sensor, SensorAccess, Sensors } from '../../core/sensors';
 import { Toasts } from '../../core/toasts';
 import { t } from '../../core/translation';
 import { Dialogs } from '../../shared/dialogs';
-import { AddChoice, Addition } from './add-choice';
+import { AddChoice } from './add-choice';
 import { HomeAccessDialog, HomeDevicesDialog, HomeDialog } from './home-dialogs';
 import { MessagesDialog } from './messages-dialog';
 import { QualifyDialog } from './qualify-dialog';
@@ -28,9 +28,9 @@ export class SensorActions {
   private readonly park = inject(Park);
   private readonly router = inject(Router);
 
-  /** Une carte, un capteur du commerce ou un Zigbee2MQTT ? Null : rien. */
-  async choose(): Promise<Addition | null> {
-    return (await this.dialogs.open(AddChoice, {})).choice;
+  /** Un appareil du catalogue, ou une carte, un capteur du commerce, un Zigbee2MQTT ? Tout est null : fermée sans choisir. */
+  choose(): Promise<Pick<AddChoice, 'choice' | 'found' | 'heard'>> {
+    return this.dialogs.open(AddChoice, {});
   }
 
   /** Relie un Zigbee2MQTT, puis propose ses appareils dès qu'il se connecte. « way » : depuis le guide, qui sait ce que la personne a déjà. */
@@ -62,11 +62,11 @@ export class SensorActions {
     return access;
   }
 
-  /** En ajoute un, ou plusieurs à la suite. Rend vrai si au moins un a été ajouté. */
-  async add(): Promise<boolean> {
+  /** En ajoute un, ou plusieurs à la suite. « called » : le nom proposé pour le premier. Rend vrai si au moins un a été ajouté. */
+  async add(called = ''): Promise<boolean> {
     let placeId = '';
     for (let added = false; ; added = true) {
-      const dialog: SensorDialog = await this.dialogs.open(SensorDialog, { placeId });
+      const dialog: SensorDialog = await this.dialogs.open(SensorDialog, { placeId, called: added ? '' : called });
       if (!dialog.access) return added;
       placeId = dialog.placeId;
       this.sensors.reload();

@@ -19,7 +19,7 @@ test("le guide Zigbee mène de l'antenne au premier appareil", async ({ page }, 
 
   await shot('liste');
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('trottinette');
-  await expect(page.getByText('Pas encore de guide à ce nom.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nous ne connaissons pas cet appareil' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('lumiere hue');
   await expect(page.getByRole('link', { name: 'Tablette au mur' })).toBeHidden();
   await page.getByRole('link', { name: 'Ampoule, prise ou capteur Zigbee' }).click();

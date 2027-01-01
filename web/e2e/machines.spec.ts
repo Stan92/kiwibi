@@ -16,6 +16,15 @@ test('une machine Modbus se trouve, se décrit et donne ses mesures', async ({ p
     await page.goto('/devices');
     await expect(page.getByRole('region', { name: 'Liste des appareils' })).toContainText('En ligne', { timeout: 30_000 });
     await page.reload(); // le choix « machine » vient avec le premier boîtier
+
+    // Trouvé dans le catalogue, son modèle est déjà choisi : il ne reste que le boîtier à dire.
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await page.getByRole('dialog').getByRole('searchbox').fill('xy-md02');
+    await page.getByRole('dialog').getByRole('button', { name: /XY-MD02/ }).click();
+    await page.getByRole('button', { name: /^Boîtier/ }).click();
+    await expect(page.getByRole('region', { name: 'Ses valeurs' })).toContainText('°C', { timeout: 15_000 });
+    await page.goto('/devices');
+
     await addThing(page, 'Une machine Modbus');
     await expect(page).toHaveURL(/\/machines\/new$/);
     await shot('boitier');

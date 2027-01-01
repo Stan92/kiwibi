@@ -6,15 +6,17 @@ import { Component, DestroyRef, inject, input, output } from '@angular/core';
   selector: 'kiwibi-search',
   imports: [TranslatePipe],
   template: `
-    <label class="form-label" for="search">{{ 'Rechercher' | translate }}</label>
+    <label class="form-label" [for]="fieldId()">{{ 'Rechercher' | translate }}</label>
     <input
-      id="search" type="search" class="form-control" maxlength="100"
+      [id]="fieldId()" type="search" class="form-control" maxlength="100"
       [placeholder]="hint()" [value]="value()" (input)="wait($any($event.target).value)"
     />
   `,
 })
 export class SearchBox {
   readonly hint = input.required<string>();
+  /** À changer quand deux champs peuvent se trouver ensemble : une page et une fenêtre. */
+  readonly fieldId = input('search');
   /** Le texte de départ, par exemple venu de la recherche globale. */
   readonly value = input('');
   readonly search = output<string>();

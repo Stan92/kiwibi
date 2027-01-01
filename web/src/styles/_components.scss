@@ -2301,7 +2301,72 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
   max-width: 54rem;
   margin-inline: auto;
 }
-.kb-guide-none { grid-column: 1 / -1; margin: 0; }
+// Le catalogue des appareils : une réponse a toujours son dessin et ses mots.
+.kb-works {
+  display: inline-flex;
+  align-items: center;
+  gap: .4375rem;
+  font-weight: 600;
+
+  &.tried { color: var(--kb-online); }
+  &.should { color: var(--kb-link); }
+  &.computer { color: var(--kb-warn); }
+  &.no { color: var(--kb-muted); }
+}
+.kb-hits {
+  overflow: hidden;
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 12px;
+
+  > * {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .125rem .875rem;
+    width: 100%;
+    padding: .75rem .875rem;
+    text-align: left;
+    text-decoration: none;
+    color: var(--kb-text);
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--kb-border);
+
+    &:first-child { border-top: 0; }
+    &:hover { background: var(--kb-tint); }
+    &:focus-visible { outline-offset: -2px; }
+  }
+  strong, small { display: block; overflow-wrap: anywhere; }
+  small { color: var(--kb-muted); }
+  .kb-works { font-size: .875rem; }
+  // Étroit, une fenêtre ou un téléphone : la réponse passe sous le nom.
+  .modal-body & > * { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .modal-body & kiwibi-answer { grid-area: 2 / 2; }
+  .modal-body & .kb-kind { grid-row: 1 / 3; }
+  .modal-body & .bi-chevron-right { grid-area: 1 / 3 / 3; }
+  @media (max-width: 767.98px) {
+    > * { grid-template-columns: auto minmax(0, 1fr) auto; }
+    kiwibi-answer { grid-area: 2 / 2; }
+    .kb-kind { grid-row: 1 / 3; }
+    .bi-chevron-right { grid-area: 1 / 3 / 3; }
+  }
+}
+.kb-compatible {
+  border-left: .3125rem solid var(--kb-muted);
+  &.tried { border-left-color: var(--kb-online); }
+  &.should { border-left-color: var(--kb-link); }
+  &.computer { border-left-color: var(--kb-warn); }
+}
+.kb-does {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  .bi { margin-right: .5rem; color: var(--kb-online); }
+}
 .kb-guide-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .kb-guide-care { background: var(--kb-warn-tint); .bi { color: var(--kb-warn); } }
 .kb-guide .kb-guide-rail { margin: 0; }
