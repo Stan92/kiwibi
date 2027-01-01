@@ -1,0 +1,154 @@
+@if (guide(); as g) {
+  <kiwibi-band [heading]="g.name | translate" [parent]="{ name: 'Aide' | translate, link: '/help' }" />
+  <div class="kb-content kb-guide">
+    @if (current(); as now) {
+      <ol class="kb-stages kb-guide-rail" [attr.aria-label]="'Étapes' | translate">
+        @for (one of now.way.steps; track one.code; let i = $index) {
+          <li [class.done]="i + 1 < now.number" [attr.aria-current]="i + 1 === now.number ? 'step' : null">
+            <a [routerLink]="[]" [queryParams]="{ way: now.way.code, step: i + 1 }">{{ i + 1 }}<span class="visually-hidden">. {{ one.name | translate }}</span></a>
+          </li>
+        }
+      </ol>
+      <section class="card mb-0" aria-labelledby="step">
+        <div class="card-body kb-guide-step">
+          <div>
+            <p class="small text-secondary mb-1">{{ 'Étape {{step}} sur {{count}}' | translate: { step: now.number, count: now.way.steps.length } }}</p>
+            <h2 #title id="step" class="h3 mb-0" tabindex="-1">{{ now.step.name | translate }}</h2>
+          </div>
+          @if (now.step.scheme; as scheme) { <kiwibi-scheme [code]="scheme" /> }
+          @if (typed()) {
+            <p class="kb-hint d-md-none mb-0"><i class="bi bi-laptop" aria-hidden="true"></i><span>{{ 'Ouvrez aussi ce guide sur votre ordinateur : les commandes se copient de là.' | translate }}</span></p>
+          }
+          @for (part of now.step.text; track $index) {
+            @if (said(part); as text) {
+              <p class="mb-0">{{ text | translate }}</p>
+            } @else if (gestures(part); as list) {
+              <ol class="mb-0 ps-4 d-grid gap-2">
+                @for (one of list; track one) { <li>{{ one | translate }}</li> }
+              </ol>
+            } @else if (command(part); as c) {
+              <div>
+                <kiwibi-copy [fieldId]="'copy-' + $index" [label]="c.label | translate" [value]="c.copy" [lines]="c.copy.length > 60 ? 2 : 0" [wrap]="true" />
+                @if (c.see) { <p class="kb-clear small mb-0 mt-2"><strong>{{ 'Vous devez voir :' | translate }}</strong> {{ c.see | translate }}</p> }
+              </div>
+            }
+          }
+          @if (now.step.does; as action) {
+            @if (action === 'card') {
+              @if (session.canManage() && session.member()) {
+                <div><button type="button" class="btn btn-primary" (click)="addCard()"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>{{ 'Ajouter ma carte' | translate }}</button></div>
+              } @else {
+                <p class="kb-hint mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ 'Seul un administrateur peut relier un appareil à Kiwibi.' | translate }}</span></p>
+              }
+            } @else if (!homes.all() && sensors.asking()) {
+              <p class="text-secondary mb-0" role="status">{{ 'Chargement…' | translate }}</p>
+            } @else if (!sensors.open()) {
+              <p class="kb-hint mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ closed() | translate }}</span></p>
+            } @else if (sensorWork(action); as work) {
+              <kiwibi-guide-sensor [work]="work" [joined]="!!now.step.joined" [(access)]="access" (created)="next()" />
+            } @else if (action === 'link') {
+              @for (home of homes.all(); track home.id) {
+                <div class="kb-hint" role="status">
+                  <i class="bi" [class]="home.online ? 'bi-check-circle' : 'bi-hourglass-split'" aria-hidden="true"></i>
+                  <span class="kb-shrink flex-grow-1">{{ (home.online ? linked : waiting) | translate: { name: home.name } }}</span>
+                  @if (!home.listed) {
+                    <button type="button" class="btn btn-plain btn-sm flex-shrink-0" (click)="renew(home, now.way.code)">{{ 'Revoir le texte' | translate }}</button>
+                  }
+                </div>
+              }
+              <div>
+                <button type="button" class="btn" [class]="homes.all()?.length ? 'btn-plain' : 'btn-primary'" (click)="link(now.way.code)">
+                  <i class="bi bi-link-45deg me-2" aria-hidden="true"></i>{{ (homes.all()?.length ? another : prepare) | translate }}
+                </button>
+              </div>
+            } @else {
+              @for (one of arrivals(); track one.home.id) {
+                <div class="kb-hint" role="status">
+                  <i class="bi" [class]="one.icon" aria-hidden="true"></i><span class="kb-shrink flex-grow-1">{{ one.text }}</span>
+                  @if (one.some) { <button type="button" class="btn btn-primary btn-sm flex-shrink-0" (click)="choose(one.home)">{{ 'Choisir' | translate }}</button> }
+                </div>
+              } @empty {
+                <p class="kb-hint mb-0" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ "Aucun Zigbee2MQTT n'est relié à Kiwibi : revenez à l'étape précédente." | translate }}</span></p>
+              }
+            }
+          }
+          @if (now.step.opens; as page) {
+            <div><a class="btn btn-primary" [routerLink]="page.link">{{ page.name | translate }}</a></div>
+          }
+          @if (now.step.careful; as careful) {
+            <p class="kb-hint kb-guide-care mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ careful | translate }}</span></p>
+          }
+        </div>
+        <details class="kb-tech border-top">
+          <summary>{{ 'Ça ne marche pas ?' | translate }}</summary>
+          <dl class="kb-troubles">
+            @for (one of now.step.troubles; track one.seen) { <dt>{{ one.seen | translate }}</dt><dd>{{ one.answer | translate }}</dd> }
+          </dl>
+          <div class="d-flex flex-wrap gap-2 px-3 pb-3">
+            @if (assistant.available()) { <button type="button" class="btn btn-plain btn-sm" (click)="ask(now.step.name)">{{ 'Demander à Kiwa' | translate }}</button> }
+            @if (session.member()) { <a class="btn btn-plain btn-sm" routerLink="/support">{{ 'Écrire au support' | translate }}</a> }
+          </div>
+        </details>
+      </section>
+      <div class="kb-guide-foot">
+        <a class="btn btn-plain" [routerLink]="[]" [queryParams]="now.number > 1 ? { way: now.way.code, step: now.number - 1 } : { way: now.way.code }">{{ 'Précédent' | translate }}</a>
+        @if (now.number < now.way.steps.length) {
+          <a class="btn btn-primary" [routerLink]="[]" [queryParams]="{ way: now.way.code, step: now.number + 1 }">{{ "C'est fait, suivant" | translate }}</a>
+        } @else {
+          <button type="button" class="btn btn-primary" (click)="finish()">{{ 'Terminé' | translate }}</button>
+        }
+      </div>
+    } @else {
+      <section class="card mb-0" aria-labelledby="how">
+        <div class="card-body d-grid gap-3">
+          <h2 #title id="how" class="h3 mb-0" tabindex="-1">{{ 'Comment ça marche' | translate }}</h2>
+          <p class="mb-0">{{ g.intro | translate }}</p>
+          <kiwibi-scheme [code]="g.scheme" />
+        </div>
+      </section>
+      @if (g.question; as question) {
+        <section class="card mb-0" aria-labelledby="ask">
+          <div class="card-body d-grid gap-3">
+            <h2 id="ask" class="h5 mb-0">{{ question | translate }}</h2>
+            <div class="kb-guide-ways" role="group" aria-labelledby="ask">
+              @for (one of g.ways; track one.code) {
+                <button type="button" class="btn btn-plain" [class.active]="one.code === way()" [attr.aria-pressed]="one.code === way()" (click)="take(one.code)">
+                  <i class="bi" [class]="one.icon" aria-hidden="true"></i><span><strong>{{ one.name! | translate }}</strong><small>{{ one.detail! | translate }}</small></span>
+                </button>
+              }
+            </div>
+            <details class="kb-others">
+              <summary>{{ 'Je ne sais pas' | translate }}</summary>
+              <ul>
+                @for (one of g.unsure; track one.seen) { <li><strong>{{ one.seen | translate }}</strong><br />{{ one.answer | translate }}</li> }
+              </ul>
+            </details>
+          </div>
+        </section>
+      }
+      @if (chosen(); as one) {
+        <section class="card mb-0" aria-labelledby="needs">
+          <div class="card-body">
+            <h2 id="needs" class="h5">{{ "Ce qu'il vous faut" | translate }}</h2>
+            <ul class="kb-needs">
+              @for (need of one.needs; track need.name; let i = $index) {
+                <li><label [for]="'need-' + i"><input class="form-check-input" type="checkbox" [id]="'need-' + i" /><span><strong>{{ need.name | translate }}</strong><small>{{ need.detail | translate }}</small></span></label></li>
+              }
+            </ul>
+          </div>
+        </section>
+        <div class="kb-guide-foot">
+          @if (resume(); as step) {
+            <a class="btn btn-plain" [routerLink]="[]" [queryParams]="{ way: one.code, step: 1 }">{{ 'Recommencer' | translate }}</a>
+            <a class="btn btn-primary" [routerLink]="[]" [queryParams]="{ way: one.code, step }">{{ "Reprendre à l'étape {{step}}" | translate: { step } }}</a>
+          } @else {
+            <a class="btn btn-primary" [routerLink]="[]" [queryParams]="{ way: one.code, step: 1 }">{{ 'Commencer' | translate }}</a>
+          }
+        </div>
+      }
+    }
+  </div>
+} @else {
+  <kiwibi-band [heading]="'Aide' | translate" [parent]="{ name: 'Aide' | translate, link: '/help' }" />
+  <div class="kb-content"><p class="mb-0">{{ "Ce guide n'existe pas." | translate }}</p></div>
+}

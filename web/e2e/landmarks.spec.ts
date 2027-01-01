@@ -8,13 +8,13 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${process.env['SHOTS']}/${name}-${test.info().project.name}.png`, fullPage: true });
 };
 
-test('le menu tient en cinq pages, le reste est rangé sous « Gérer »', async ({ page }) => {
+test('le menu tient en six pages, le reste est rangé sous « Gérer »', async ({ page }) => {
   const account = await signUp(page);
   await account.addPlace('Maison', { latitude: 48.85, longitude: 2.35 });
   await page.goto('/dashboard');
   await openMenu(page);
   const menu = page.getByRole('navigation', { name: 'Menu principal' });
-  await expect(menu.getByRole('link')).toHaveText(['Accueil', 'Appareils', 'Automatismes', 'Alertes', 'Lieux et carte']);
+  await expect(menu.getByRole('link')).toHaveText(['Accueil', 'Appareils', 'Automatismes', 'Alertes', 'Lieux et carte', 'Aide']);
   await shot(page, 'menu');
   await menu.getByRole('button', { name: 'Gérer' }).click();
   await expect(menu.getByRole('link', { name: 'Corbeille' })).toBeVisible();

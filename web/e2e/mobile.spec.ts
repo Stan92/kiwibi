@@ -17,7 +17,7 @@ test.describe('sur un petit téléphone', () => {
     await expect(dialog).toBeHidden();
 
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /maximum-scale=1, user-scalable=no/);
-    for (const path of ['dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'create', 'create/silent', 'users', 'sign-ins', 'account', 'problems']) {
+    for (const path of ['dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'create', 'create/silent', 'users', 'sign-ins', 'account', 'problems', 'help', 'help/zigbee?way=none', 'help/zigbee?way=none&step=4', 'help/zigbee?way=assistant&step=1']) {
       await page.goto(`/${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
@@ -43,7 +43,7 @@ test.describe('sur un petit téléphone', () => {
     const display = page.getByRole('region', { name: 'Affichage' });
     await display.getByRole('button', { name: 'Très grande' }).click();
     await display.getByRole('button', { name: 'Fort' }).click();
-    for (const path of ['account', 'dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'automations', 'users']) {
+    for (const path of ['account', 'dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'automations', 'users', 'help', 'help/zigbee?way=none&step=2']) {
       await page.goto(`/${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
