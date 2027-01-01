@@ -57,6 +57,7 @@ describe('éléments', () => {
       expect(iconOf(doors, categories)).toBe('bi-door-open');
       expect(iconOf({ ...doors, category: null }, categories)).toBe('bi-cpu');
       expect(iconOf(kind, categories, true)).toBe('bi-lightbulb-fill');
+      expect(iconOf({ ...kind, category: 'contact' }, categories, true)).toBe('bi-door-open');
     });
   });
 

@@ -34,6 +34,14 @@ if (options.TryGetValue("--zigbee", out var zigbee))
         File.ReadAllText(options["--list"]), text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
     return 0;
 }
+if (options.TryGetValue("--plug", out var plug))
+{
+    using var end = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; end.Cancel(); };
+    await ShellyPlug.RunAsync(plug, options.GetValueOrDefault("--key", ""), int.Parse(options.GetValueOrDefault("--port", "8884")),
+        text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
+    return 0;
+}
 if (!options.TryGetValue("--device", out var id) || !options.TryGetValue("--key", out var key)
     || key.Length != DeviceKey.Length)
 {

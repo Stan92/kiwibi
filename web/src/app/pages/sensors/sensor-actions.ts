@@ -112,6 +112,21 @@ export class SensorActions {
     if (access) await this.dialogs.open<SensorAccessDialog | HomeAccessDialog>(zigbee ? HomeAccessDialog : SensorAccessDialog, { access, renewed: true });
   }
 
+  /** Permettre de commander une prise, ou l'interdire de nouveau. Rend vrai si c'est fait. */
+  async command(sensor: Pick<Sensor, 'id' | 'name' | 'commanded'>): Promise<boolean> {
+    const allowed = !sensor.commanded;
+    const save = () => firstValueFrom(this.http.put(`/api/sensors/${sensor.id}/commands`, { allowed }));
+    return allowed
+      ? this.dialogs.confirm(
+        t('Commander depuis Kiwibi'),
+        t("« {{name}} » pourra s'allumer et s'éteindre d'ici, à la main ou par un automatisme. Ne le permettez pas pour ce qui ne doit jamais se couper : un congélateur, un chauffage, un appareil médical.", { name: sensor.name }),
+        t('Permettre'), save)
+      : this.dialogs.confirm(
+        t('Ne plus commander'),
+        t("« {{name}} » ne recevra plus rien de Kiwibi, et les automatismes qui le commandent n'auront plus d'effet sur lui. Ses mesures continuent d'arriver.", { name: sensor.name }),
+        t('Ne plus commander'), save);
+  }
+
   async suspend(sensor: Pick<Sensor, 'id' | 'suspended'>): Promise<void> {
     try {
       await firstValueFrom(this.http.post(`/api/sensors/${sensor.id}/suspend`, { suspended: !sensor.suspended }));

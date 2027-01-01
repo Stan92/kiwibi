@@ -90,7 +90,7 @@ public static class SensorContract
                 // Le même code que l'état : une alerte ou un scénario qui le suivait continue.
                 var (on, name) = (state.State, state.StateName.In(Language.French));
                 kinds.Add(new ElementKind(state.Kind, state.Name.In(Language.French), null,
-                    [new Order(on, name, CommandLifetime, false, [new OrderParameter("value", name, ParameterKind.Switch, true, null, null, [])])], Category: state.Category));
+                    [new Order(on, name, CommandLifetime, false, [new OrderParameter("value", name, ParameterKind.Switch, true, null, null, [])])], Category: "plug"));
                 texts[CatalogNames.OfOrder(Elements.OrderCode(state.Kind, on))] = state.StateName.In(English);
                 continue;
             }

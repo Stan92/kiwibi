@@ -67,6 +67,10 @@ public static partial class SensorGuesses
             if (!known.Add(PlugOutputs.Of(rule)?.Topic ?? $"{rule.Measure ?? rule.Use.ToString()} {TwoLast(seen[i])}"))
                 guesses[i] = Ignored(seen[i], T("La même valeur arrive déjà ailleurs"));
         }
+        // « Marche » ne dit pas de quoi : une sortie que l'on sait commander est une prise, numérotée s'il y en a plusieurs.
+        var outputs = Enumerable.Range(0, guesses.Count).Where(i => PlugOutputs.Of(guesses[i].Rule) is not null).ToList();
+        foreach (var (i, number) in outputs.Select((i, n) => (i, n + 1)))
+            guesses[i] = guesses[i] with { Rule = guesses[i].Rule with { Name = outputs.Count > 1 ? $"{T("Prise")} {number}" : T("Prise").ToString() } };
         // Deux températures : chacune prend le nom de ce qui l'entoure.
         foreach (var twins in guesses.Select((g, i) => (Guess: g, Index: i)).Where(g => g.Guess.Rule.Use == ValueUse.Measure)
                      .GroupBy(g => g.Guess.Rule.Measure).Where(g => g.Count() > 1).ToList())

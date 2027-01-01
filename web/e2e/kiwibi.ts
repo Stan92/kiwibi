@@ -153,6 +153,14 @@ export function startZigbee(user: string, password: string) {
   return () => void home.kill();
 }
 
+/** Une fausse prise Shelly, reliée de même. Coupée, elle se reconnecte seule. */
+export function startPlug(user: string, password: string) {
+  const plug = spawn('dotnet', [
+    '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--plug', user, '--key', password, '--port', `${intakePort}`,
+  ], { stdio: 'ignore' });
+  return () => void plug.kill();
+}
+
 /** Le code à six chiffres que montrerait l'application du téléphone (RFC 6238). */
 export function twoFactorCode(key: string, at = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

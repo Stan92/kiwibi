@@ -112,7 +112,8 @@ export const isLamp = (kind: ElementKind): boolean => kind.orders.some((o) => o.
 
 /** L'icône d'une sorte : celle de sa catégorie. Une ampoule garde la sienne, pleine quand elle éclaire. */
 export function iconOf(kind: ElementKind, categories: Category[], lit = false): string {
-  if (isLamp(kind)) return lit ? 'bi-lightbulb-fill' : 'bi-lightbulb';
+  // Une prise s'allume aussi, mais n'est pas une ampoule : sa catégorie le dit.
+  if (isLamp(kind) && (!kind.category || kind.category === 'light')) return lit ? 'bi-lightbulb-fill' : 'bi-lightbulb';
   return categories.find((c) => c.code === kind.category)?.icon ?? 'bi-cpu';
 }
 

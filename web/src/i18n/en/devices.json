@@ -491,5 +491,12 @@
   "Zigbee2MQTT seul": "Zigbee2MQTT only",
   "Avec Home Assistant": "With Home Assistant",
   "Dans Home Assistant, créez le fichier /share/mosquitto/kiwibi.conf avec ce texte. Rien ne change dans Zigbee2MQTT.": "In Home Assistant, create the file /share/mosquitto/kiwibi.conf with this text. Nothing changes in Zigbee2MQTT.",
-  "Dans la configuration du module Mosquitto, mettez « active: true » sous « customize », puis redémarrez ce module.": "In the configuration of the Mosquitto add-on, set “active: true” under “customize”, then restart the add-on."
+  "Dans la configuration du module Mosquitto, mettez « active: true » sous « customize », puis redémarrez ce module.": "In the configuration of the Mosquitto add-on, set “active: true” under “customize”, then restart the add-on.",
+  "Commander depuis Kiwibi": "Control from Kiwibi",
+  "« {{name}} » pourra s'allumer et s'éteindre d'ici, à la main ou par un automatisme. Ne le permettez pas pour ce qui ne doit jamais se couper : un congélateur, un chauffage, un appareil médical.": "“{{name}}” can then be turned on and off from here, by hand or by an automation. Don't allow it for anything that must never lose power: a freezer, a heater, a medical device.",
+  "Permettre": "Allow",
+  "Permettre de commander": "Allow control",
+  "Ne plus commander": "Stop controlling",
+  "« {{name}} » ne recevra plus rien de Kiwibi, et les automatismes qui le commandent n'auront plus d'effet sur lui. Ses mesures continuent d'arriver.": "“{{name}}” will receive nothing more from Kiwibi, and the automations that control it will no longer have any effect on it. Its measurements keep coming in.",
+  "Cet appareil peut aussi s'allumer et s'éteindre depuis Kiwibi.": "This device can also be turned on and off from Kiwibi."
 }

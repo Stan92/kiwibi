@@ -394,6 +394,9 @@ export class DevicePage {
     if (!this.sensor()) return [];
     return [
       { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
+      ...(this.sensor()!.commanded === null ? [] : [this.commandable()
+        ? { icon: 'bi-toggle-on', name: t('Permettre de commander'), run: () => this.command() }
+        : { icon: 'bi-toggle-off', name: t('Ne plus commander'), run: () => this.command() }]),
       { icon: 'bi-envelope', name: t('Voir ses messages'), run: () => this.sensorActions.read(d) },
       { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
       { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) },
@@ -408,6 +411,15 @@ export class DevicePage {
     this.reload();
     // Ses courbes ont pu être refaites.
     this.measures.reload();
+  }
+
+  /** Une prise que Kiwibi sait commander, et que personne n'a encore permis de commander. */
+  protected readonly commandable = computed(() => this.sensor()?.commanded === false);
+
+  protected async command(): Promise<void> {
+    if (!(await this.sensorActions.command(this.sensor()!))) return;
+    this.sensorResource.reload();
+    this.reload();
   }
 
   protected async suspend(): Promise<void> {

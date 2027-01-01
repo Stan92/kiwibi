@@ -55,6 +55,9 @@ public sealed class PlugOutputsTests
     {
         var guesses = SensorGuesses.Of([new("tele/cave/STATE", "POWER", ["ON"], []), new("stat/cave/RESULT", "POWER", ["ON"], []), new("stat/cave/POWER", "", ["ON"], [])]);
         Assert.Equal([ValueUse.Running, ValueUse.Ignore, ValueUse.Ignore], guesses.Select(g => g.Rule.Use));
+        Assert.Equal("Prise", guesses[0].Rule.Name);
+        var two = SensorGuesses.Of([new("a/status/switch:0", "output", ["true"], []), new("a/status/switch:1", "output", ["false"], [])]);
+        Assert.Equal(["Prise 1", "Prise 2"], two.Select(g => g.Rule.Name));
     }
 
     [Fact]

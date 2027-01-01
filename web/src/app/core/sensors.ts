@@ -20,6 +20,8 @@ export interface Sensor {
   unused: boolean;
   /** Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain. */
   full: boolean;
+  /** Permis de la commander. Null : pas un modèle que Kiwibi sait commander. */
+  commanded: boolean | null;
 }
 
 interface SensorDesk {
