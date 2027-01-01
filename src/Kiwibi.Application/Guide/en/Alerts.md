@@ -4,7 +4,7 @@ An **alert rule** tells Kiwibi when to warn you: a board that stops responding, 
 
 > Only the **super administrator** and **administrators** create and edit rules. A plain user sees the rules and alerts of their places.
 
-## The seven kinds of rules
+## The eight kinds of rules
 
 | What do you want to be told about? | What opens the alert |
 |---|---|
@@ -14,6 +14,7 @@ An **alert rule** tells Kiwibi when to warn you: a board that stops responding, 
 | **Something lasts too long** | A door stays open, a light stays on… for more than N minutes. |
 | **A device has stopped responding** | The board hasn't been heard from for more than N minutes (10 by default). |
 | **A device comes back** | The board comes back after being away for more than N minutes (0: every time). A very first connection always notifies. |
+| **A battery is running out** | A device's battery will be empty in less than 2, 6 or 24 hours. |
 | **No sign** | Nothing moves in a place for several hours: no motion, no door. |
 
 The readings and events offered are the ones your boards announce.
@@ -37,6 +38,15 @@ If you have no rules yet, the page offers ready-made examples: one click opens t
 Choose the reading, **Rises** or **Falls**, **By how much** and **Within how long**. Kiwibi looks back over the last seven days: the largest usual change, and how many times the rule would have alerted. With less than a day of readings, it says it can't tell yet.
 
 The alert ends when the reading is no longer rising (or falling) that fast; that doesn't mean it is back to normal.
+
+### A battery running out
+
+Kiwibi remembers how each device's battery ran down last time, and uses it to tell when it will be empty again. Choose to be notified **2 hours**, **6 hours** or **24 hours before**.
+
+- Kiwibi must have seen this battery run all the way down once, to 5%. Until then, it cannot notify you: keep a **A reading passes a value** rule, battery below 20% for example.
+- It is an estimate: it changes with use.
+- The alert ends when the battery is recharged.
+- A battery-powered sensor takes months to run down: Kiwibi cannot tell when it will run out. For it too, use a threshold.
 
 ### "No sign": watching over a loved one
 

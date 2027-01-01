@@ -65,6 +65,8 @@ public static class ServiceRegistration
         services.AddSingleton<Fleet.FleetCache>();
         services.AddHostedService<Fleet.FleetListener>();
         services.AddScoped<Fleet.FleetReader>();
+        services.AddSingleton<Fleet.BatteryCache>();
+        services.AddScoped<Fleet.BatteryReader>();
         services.AddSingleton(configuration.GetSection("Kiwibi:Intake").Get<Sensors.IntakeSettings>() ?? new Sensors.IntakeSettings());
         services.AddHostedService<Sensors.SensorMessageListener>();
         services.AddScoped<Devices.OfflineDiagnoser>();

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { alertSubject, alertText, outageCause, outageTitle } from '../../core/alerts';
+import { leftText } from '../../core/battery';
 import { Catalog } from '../../core/catalog';
 import { Clock } from '../../core/clock';
 import { errorMessage } from '../../core/errors';
@@ -113,9 +114,10 @@ export class WatchCard {
         link: ['/devices', d.id], open: t('Pourquoi ?'), away: d.id,
       })),
       ...batteries.map((b) => ({
-        key: `${b.deviceId}/${b.name}`, title: t('Batterie faible : {{name}}', { name: b.name }),
+        key: `${b.deviceId}/${b.name}`, title: b.hours === null || b.hours === undefined ? t('Batterie faible : {{name}}', { name: b.name })
+          : b.hours ? t('{{name}} : batterie vide dans {{left}}', { name: b.name, left: leftText(b.hours) }) : t('{{name}} : batterie presque vide', { name: b.name }),
         detail: `${this.catalog.all().measure({ metric: 'battery', value: b.percent })} · ${this.rooms.where(b)}`,
-        link: ['/devices', b.deviceId], open: see,
+        link: ['/devices', b.deviceId], params: { tab: 'measures', metric: 'battery' }, open: see,
       })),
       ...scenarios.map((s) => ({
         key: s.id, title: t('Kiwibi a suspendu le scénario « {{name}} »', { name: s.name }), detail: s.reason, link: ['/automations'], open: see,

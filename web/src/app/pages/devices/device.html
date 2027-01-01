@@ -227,9 +227,21 @@
                 @if (about(chosen); as text) {
                   <p class="small text-secondary mb-2">{{ text }}</p>
                 }
+                @if (battery(); as b) {
+                  <div class="kb-outlook">
+                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                    <div class="kb-shrink">
+                      <strong class="d-block">{{ b.title }}</strong>
+                      <span class="small text-secondary">{{ b.detail }}</span>
+                    </div>
+                    @if (session.canManage() && !b.learning) {
+                      <button type="button" class="btn btn-plain" (click)="warnBattery()"><i class="bi bi-bell me-1" aria-hidden="true"></i>{{ 'Me prévenir avant' | translate }}</button>
+                    }
+                  </div>
+                }
                 <kiwibi-chart
                   [metric]="chosen" [device]="d.id" [name]="metricLabel()" [points]="series().points" [loading]="series().loading"
-                  [from]="series().from" [to]="series().to" [usual]="usual()"
+                  [from]="series().from" [to]="series().to" [usual]="usual()" [ahead]="ahead()"
                 />
               } @else {
                 <p class="text-secondary mb-0">{{ "Aucune mesure reçue pour l'instant." | translate }}</p>

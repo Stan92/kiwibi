@@ -1327,5 +1327,11 @@
   "la suite": "the follow-up",
   "n'a pas abouti": "did not complete",
   "terminée à {{time}}": "ended at {{time}}",
-  "À ce moment-là": "At that moment"
+  "À ce moment-là": "At that moment",
+  "{{name}} : batterie vide dans {{left}}": "{{name}}: battery empty in {{left}}",
+  "{{name}} : batterie presque vide": "{{name}}: battery almost empty",
+  "Une batterie sera bientôt vide": "A battery is running out",
+  "La montre, 2 heures avant": "The watch, 2 hours before",
+  "{{delay}} avant": "{{delay}} before",
+  "Kiwibi se fie à la dernière décharge complète de chaque appareil. Tant qu'il n'en a pas vu une, jusqu'à 5 %, il ne peut pas prévenir.": "Kiwibi relies on each device's last full discharge. Until it has seen one, down to 5%, it cannot notify you."
 }

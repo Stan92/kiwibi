@@ -214,6 +214,7 @@ public sealed class ScenarioCheck(KiwibiDbContext db, AlertRuleCheck rules, Cata
         }
         // Les mêmes conditions qu'une règle d'alerte, sauf une mesure qui change vite : elle ne sert qu'à prévenir.
         if (command.Kind == AlertKind.Silence) return Error.Invalid(T("« Aucun signe » ne déclenche pas de scénario : créez une règle d'alerte."));
+        if (command.Kind == AlertKind.Battery) return Error.Invalid(T("La fin d'une batterie ne déclenche pas de scénario : créez une règle d'alerte."));
         if (command.Kind == AlertKind.Change) return Error.Invalid(T("Une mesure qui change vite ne déclenche pas de scénario : créez une règle d'alerte."));
         if (device is not null && await rules.RefuseAsync(new SaveAlertRule(null, name, null, device.Id, command.Kind, command.Signal, command.Comparison,
                 command.Threshold, command.Minutes, true, command.State, command.Element), stop) is { } refusal) return refusal;

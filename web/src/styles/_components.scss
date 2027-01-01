@@ -581,6 +581,7 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   // Grise : ce n'est pas une mesure, seulement un repère derrière elle.
   .usual { fill: var(--kb-muted); opacity: .2; }
   .line { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ahead { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-dasharray: 5 5; }
   .dot { fill: var(--kb-chart); }
   .ring { stroke: var(--kb-inset); stroke-width: 2; }
 }
@@ -596,8 +597,20 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   li { display: flex; align-items: center; gap: .5rem; }
   span { width: 1.25rem; }
   .line { border-top: 2px solid var(--kb-chart); }
+  .ahead { border-top: 2px dashed var(--kb-chart); }
   .usual { height: .75rem; background: var(--kb-muted); opacity: .3; }
 }
+.kb-outlook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin-bottom: .75rem;
+
+  > .bi { font-size: 1.25rem; color: var(--kb-muted); }
+  > .kb-shrink { flex: 1 1 14rem; }
+}
+
 .kb-tip {
   position: absolute;
   top: 1.25rem;

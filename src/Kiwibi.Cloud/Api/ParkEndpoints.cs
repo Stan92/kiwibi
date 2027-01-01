@@ -3,6 +3,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
+using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Moments;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenes;
@@ -133,6 +134,9 @@ public static class ParkEndpoints
 
         api.MapGet("/devices/{id}/usual", (string id, string metric, IQueryHandler<GetUsualRanges, List<UsualRangeView>> handler, CancellationToken stop) =>
             handler.HandleAsync(new GetUsualRanges(id, metric), stop)).ForAssistance(AssistanceUse.Read);
+
+        api.MapGet("/devices/{id}/battery", async (string id, IQueryHandler<GetBattery, BatteryView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetBattery(id), stop) is { } battery ? Results.Ok(battery) : Results.NoContent()).ForAssistance(AssistanceUse.Read);
 
         api.MapGet("/dashboard", (IQueryHandler<GetDashboard, DashboardView> handler, CancellationToken stop) =>
             handler.HandleAsync(new GetDashboard(), stop)).ForAssistance(AssistanceUse.Read);

@@ -7,12 +7,14 @@ import { TabsModule } from 'ngx-bootstrap/tabs';
 import { firstValueFrom } from 'rxjs';
 import { Catalog, Order, OrderGroup, Values, canPrepare, groupOrders, settingOf, summary, withChoices } from '../../core/catalog';
 import { Favorites } from '../../core/favorites';
+import { BatteryOutlook, outlookText } from '../../core/battery';
 import { Point, UsualRange } from '../../core/chart';
 import { Clock } from '../../core/clock';
 import { errorMessage } from '../../core/errors';
 import { DeviceElement, ElementKind, allName, countText, label, lightCodes, elementKey, orderCode, split } from '../../core/elements';
 import { describeOrder, orderIcons, progress, statusNames } from '../../core/events';
-import { ago, answers, dateTime, periodOf, stateOf } from '../../core/format';
+import { batteryNotice } from '../../core/alerts';
+import { ago, answers, dateOnly, dateTime, periodOf, stateOf } from '../../core/format';
 import { latest } from '../../core/latest';
 import { locale } from '../../core/locale';
 import { Live } from '../../core/live';
@@ -35,6 +37,7 @@ import { Homes } from '../../core/homes';
 import { Sensor, SensorValues } from '../../core/sensors';
 import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
+import { RuleActions } from '../alerts/rule-actions';
 import { EventList } from '../../shared/event-list';
 import { LiveView } from './live-view';
 import { MeasureChart } from '../../shared/measure-chart';
@@ -195,9 +198,32 @@ export class DevicePage {
   private readonly points = latest(this.measures, () => `${this.id()}|${this.metric()}|${this.hours()}`);
   protected readonly series = computed(() => {
     const points = this.points();
-    const to = Date.now();
-    return { points: points ?? [], loading: !points && !this.measures.error(), from: to - this.hours() * HOUR, to };
+    const now = Date.now();
+    const to = Math.max(now, Date.parse(this.ahead().at(-1)?.at ?? '') || 0);
+    return { points: points ?? [], loading: !points && !this.measures.error(), from: now - this.hours() * HOUR, to };
   });
+  // Batterie
+  private readonly outlookResource = httpResource<BatteryOutlook | null>(() =>
+    this.metric() === 'battery' && this.device()?.online ? `/api/devices/${encodeURIComponent(this.id())}/battery` : undefined);
+  private readonly outlook = latest(this.outlookResource, this.id);
+  /** D'un capteur à pile, qui met des mois à se vider, on ne dit pas qu'il reste à apprendre. */
+  protected readonly battery = computed(() => {
+    const known = this.metric() === 'battery' && this.device()?.online ? this.outlook() : null;
+    return !known || (known.outlook === 'learning' && this.device()!.bought) ? null : { ...outlookText(known, dateOnly), learning: known.outlook === 'learning' };
+  });
+  /** La suite prévue, si elle tient dans la durée montrée : sinon elle écraserait les mesures. */
+  protected readonly ahead = computed(() => {
+    const known = this.battery() ? this.outlook() : null;
+    return known?.hours && known.hours <= this.hours() ? known.ahead : [];
+  });
+
+  protected async warnBattery(): Promise<void> {
+    const { id, name, placeId } = this.device()!;
+    await this.ruleActions.edit(null, { id, name }, {
+      name: '', placeId, deviceId: id, kind: 'battery', signal: 'battery', comparison: null, threshold: null, minutes: batteryNotice,
+    });
+  }
+
   /** Sur 30 jours, elle ferait trente vagues illisibles. */
   private readonly usualRanges = httpResource<UsualRange[]>(() =>
     this.metric() && this.hours() <= 168 ? { url: `/api/devices/${encodeURIComponent(this.id())}/usual`, params: { metric: this.metric()! } } : undefined,
@@ -354,6 +380,7 @@ export class DevicePage {
   }
 
   // Un capteur du commerce : son accès, et ce que veulent dire ses messages. Jamais pendant une assistance.
+  private readonly ruleActions = inject(RuleActions);
   private readonly sensorActions = inject(SensorActions);
   private readonly homes = inject(Homes);
   /** Son Zigbee2MQTT, s'il en vient ou s'il en est un. Pour qui gère seulement. */
@@ -618,6 +645,7 @@ export class DevicePage {
     if (this.measuresFailed() || Date.now() - this.measuredAt >= wait) {
       this.measuredAt = Date.now();
       this.measures.reload();
+      if (this.metric() === 'battery') this.outlookResource.reload();
     }
   }
 

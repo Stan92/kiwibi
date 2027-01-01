@@ -991,5 +991,10 @@
   "Choisissez au moins un appareil.": "Choose at least one device.",
   "Cet appareil n'est plus dans Zigbee2MQTT.": "This device is no longer in Zigbee2MQTT.",
   "« {0} » ne peut pas entrer dans Kiwibi.": "“{0}” can’t be added to Kiwibi.",
-  "{0} Zigbee2MQTT au plus par compte.": "{0} Zigbee2MQTT at most per account."
+  "{0} Zigbee2MQTT au plus par compte.": "{0} Zigbee2MQTT at most per account.",
+  "Batterie bientôt vide": "Battery running out",
+  "Kiwibi prévient de 1 à 24 heures avant la fin de la batterie.": "Kiwibi can notify you 1 to 24 hours before the battery runs out.",
+  "La fin d'une batterie ne déclenche pas de scénario : créez une règle d'alerte.": "A battery running out does not trigger a scenario: create an alert rule.",
+  "Batterie vide dans moins de {0}, d'après sa dernière décharge complète. Dernier niveau reçu : {1}.": "Battery empty in less than {0}, based on its last full discharge. Last level received: {1}.",
+  "Rechargée le {0}.": "Recharged on {0}."
 }

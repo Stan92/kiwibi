@@ -3,6 +3,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenarios;
@@ -82,16 +83,17 @@ public sealed class ProposalCards(KiwibiDbContext db, CurrentAccount current, Ca
                     && (rule.RoomId == null || (rule.Kind == AlertKind.State ? d.ElementRooms.Any(e => e.RoomId == rule.RoomId) : d.RoomId == rule.RoomId)))
                 && (!forAssistant || d.ForAssistant))
             .OrderBy(d => d.Name).ThenBy(d => d.Id).ToListAsync(stop);
-        if (rule.Kind == AlertKind.Event || rule.Kind.IsMeasured())
+        var numbers = rule.Kind.IsMeasured() || rule.Kind == AlertKind.Battery;
+        if (rule.Kind == AlertKind.Event || numbers)
         {
             if (forAssistant) devices.RemoveAll(d => d.Ai.Hides(rule.Signal));
             var code = rule.Signal!.Split('.', 2)[0];
             var ids = devices.Select(d => d.Id).ToArray();
-            var reported = rule.Kind.IsMeasured() ? [] : await db.Events
+            var reported = numbers ? [] : await db.Events
                 .Where(e => ids.Contains(e.DeviceId) && (e.Signal == code || e.Signal!.StartsWith(code + "."))).Select(e => e.DeviceId).Distinct().ToListAsync(stop);
             devices.RemoveAll(d => !(reported.Contains(d.Id)
                 || d.Contract?.Signals.Any(s => s.Code == code) == true
-                || (rule.Kind.IsMeasured() && d.Latest.Any(l => Thresholds.Covers(rule.Signal, l.Metric)))));
+                || (numbers && d.Latest.Any(l => Thresholds.Covers(rule.Signal, l.Metric)))));
         }
         if (rule.Kind == AlertKind.State)
         {
@@ -268,14 +270,14 @@ public sealed class RuleTools(KiwibiDbContext db, CatalogCache catalogs, AlertRu
 
     [Description("Prépare une règle d'alerte et la montre à la personne sur une fiche, avec un bouton pour la créer. Ne crée rien. Donner soit un appareil, soit un lieu, avec une pièce si la règle ne vaut que pour elle.")]
     private async Task<object> ProposeRuleAsync(
-        [Description("offline : plus de nouvelles ; online : retour en ligne ; measure : une mesure passe un seuil ; change : une mesure monte ou descend vite (« prend 3 °C en une heure ») ; event : un événement est signalé.")] AlertKind kind,
+        [Description("offline : plus de nouvelles ; online : retour en ligne ; measure : une mesure passe un seuil ; change : une mesure monte ou descend vite (« prend 3 °C en une heure ») ; event : un événement est signalé ; battery : la batterie sera vide dans moins de « minutes » (Kiwibi le prévoit d'après la dernière décharge complète, et se tait tant qu'il n'en a pas vu).")] AlertKind kind,
         [Description("Identifiant de l'appareil à surveiller, si la règle vaut pour lui seul.")] string? device = null,
         [Description("Nom exact du lieu, tel que list_devices le donne, si la règle vaut pour tous ses appareils, ou pour ceux d'une de ses pièces.")] string? place = null,
         [Description("Nom exact d'une pièce de ce lieu, si la règle vaut pour ce qui y est rangé seulement.")] string? room = null,
-        [Description("Code de la mesure ou de l'événement. Absent pour offline et online.")] string? signal = null,
+        [Description("Code de la mesure ou de l'événement. Absent pour offline, online et battery.")] string? signal = null,
         [Description("Pour measure ; pour change, above : elle monte, below : elle descend.")] Comparison? comparison = null,
         [Description("Pour measure : le seuil. Pour change : de combien elle doit bouger, toujours positif. Dans l'unité de la mesure.")] double? threshold = null,
-        [Description("Durée en minutes avant de prévenir ; pour online, absence minimale ; pour change, durée pendant laquelle le mouvement se mesure, de 15 à 1440. Absent : 10 pour offline, 60 pour change, 0 sinon.")] int? minutes = null,
+        [Description("Durée en minutes avant de prévenir ; pour online, absence minimale ; pour change, durée pendant laquelle le mouvement se mesure, de 15 à 1440 ; pour battery, combien de temps avant la fin, de 60 à 1440. Absent : 10 pour offline, 60 pour change, 120 pour battery, 0 sinon.")] int? minutes = null,
         [Description("Vrai seulement si la personne demande à être prévenue même la nuit, ou pendant ses heures calmes.")] bool urgent = false,
         CancellationToken stop = default)
     {
@@ -294,7 +296,7 @@ public sealed class RuleTools(KiwibiDbContext db, CatalogCache catalogs, AlertRu
         {
             one = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == device && d.ForAssistant, stop);
             if (one is null) return ReadingTools.Missing;
-            if (one.Ai.Hides(signal)) return ReadingTools.Confidential;
+            if (one.Ai.Hides(kind == AlertKind.Battery ? BatteryReader.Metric : signal)) return ReadingTools.Confidential;
         }
         else
         {
@@ -303,9 +305,9 @@ public sealed class RuleTools(KiwibiDbContext db, CatalogCache catalogs, AlertRu
         }
 
         // Une règle d'événement vaut pour « motion », jamais pour « motion.garden ».
-        signal = kind switch { AlertKind.Measure or AlertKind.Change => signal, AlertKind.Event => signal?.Split('.', 2)[0], _ => null };
+        signal = kind switch { AlertKind.Measure or AlertKind.Change => signal, AlertKind.Event => signal?.Split('.', 2)[0], AlertKind.Battery => BatteryReader.Metric, _ => null };
         var measured = kind.IsMeasured();
-        var delay = kind == AlertKind.Event ? 0 : minutes ?? kind switch { AlertKind.Offline => DefaultSilence, AlertKind.Change => DefaultSpan, _ => 0 };
+        var delay = kind == AlertKind.Event ? 0 : minutes ?? kind switch { AlertKind.Offline => DefaultSilence, AlertKind.Change => DefaultSpan, AlertKind.Battery => BatteryNotice.Usual, _ => 0 };
         var target = one?.Name ?? within?.Name ?? whole!.Name;
         var rule = new ProposedRule(target, whole?.Id, one?.Id, kind, signal, measured ? comparison : null, measured ? threshold : null, delay, RoomId: within?.Id, Urgent: urgent);
         if (await check.RefuseAsync(rule.ToCommand(), stop) is { } refusal) return ProposalDrafts.Refused(refusal.Message.ToString());
@@ -317,6 +319,7 @@ public sealed class RuleTools(KiwibiDbContext db, CatalogCache catalogs, AlertRu
         {
             AlertKind.Offline => "Hors ligne",
             AlertKind.Online => "Retour en ligne",
+            AlertKind.Battery => "Batterie bientôt vide",
             _ => catalog.Find(signal!, measured ? SignalKind.Measure : SignalKind.Event)!.Name,
         };
         rule = rule with { Name = ProposalDrafts.TitleOf(subject, target) };

@@ -38,6 +38,7 @@ const ROWS = 10;
               <circle class="dot" [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" />
             }
           }
+          @if (future(); as path) { <path class="ahead" [attr.d]="path" /> }
           @if (cursor(); as x) { <line class="moment" [attr.x1]="x" [attr.x2]="x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" /> }
           @if (reading(); as r) {
             <line class="cross" [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" />
@@ -58,6 +59,12 @@ const ROWS = 10;
         <p class="text-secondary mb-0">{{ loading() ? (text.loading | translate) : (text.empty | translate) }}</p>
       }
     </div>
+    @if (future()) {
+      <ul class="kb-chart-legend">
+        <li><span class="line" aria-hidden="true"></span>{{ 'Mesuré' | translate }}</li>
+        <li><span class="ahead" aria-hidden="true"></span>{{ 'Prévu' | translate }}</li>
+      </ul>
+    }
     @if (band().length) {
       <ul class="kb-chart-legend">
         <li><span class="line" aria-hidden="true"></span>{{ 'Mesure' | translate }}</li>
@@ -98,6 +105,8 @@ export class MeasureChart {
   readonly loading = input(false);
   /** La zone habituelle de chaque heure du jour ; vide : Kiwibi ne la connaît pas encore. */
   readonly usual = input<UsualRange[]>([]);
+  /** Ce qui est prévu après la dernière mesure, en pointillés ; « to » doit aller jusque-là. */
+  readonly ahead = input<{ at: string; level: number }[]>([]);
   /** Les mots à employer, si la page n'a pas le catalogue de la session (l'écran mural). */
   readonly words = input<Vocabulary | null>(null);
   /** Vrai : la courbe seule, sans le tableau des valeurs. */
@@ -126,9 +135,13 @@ export class MeasureChart {
   }
 
   private readonly zone = computed(() => (this.points().length ? usualBand(this.usual(), this.from(), this.to()) : []));
+  private readonly shown = computed(() => (this.points().length ? this.ahead() : []));
+  protected readonly future = computed(() => (this.shown().length < 2 ? null
+    : `M${this.shown().map((p) => `${this.x()(Date.parse(p.at)).toFixed(1)},${this.y()(p.level).toFixed(1)}`).join('L')}`));
   private readonly values = computed(() => {
     let [min, max] = [Infinity, -Infinity];
     for (const p of this.points()) [min, max] = [Math.min(min, p.min), Math.max(max, p.max)];
+    for (const p of this.shown()) [min, max] = [Math.min(min, p.level), Math.max(max, p.level)];
     for (const p of this.zone().flat()) [min, max] = [Math.min(min, p.low), Math.max(max, p.high)];
     return valueTicks(min, max, 4);
   });

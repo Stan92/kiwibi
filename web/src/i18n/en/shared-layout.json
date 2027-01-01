@@ -233,5 +233,7 @@
   "D'habitude : {{range}}": "Usually: {{range}}",
   "D'habitude à cette heure": "Usual at this hour",
   "« D'habitude » vient des 4 dernières semaines, à la même heure. Kiwibi compare, il ne sait pas pourquoi.": "“Usual” comes from the last 4 weeks, at the same hour. Kiwibi compares; it does not know why.",
-  "Retour": "Back"
+  "Retour": "Back",
+  "Mesuré": "Measured",
+  "Prévu": "Forecast"
 }

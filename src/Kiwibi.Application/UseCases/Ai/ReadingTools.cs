@@ -51,7 +51,7 @@ public sealed partial class ReadingTools(
     IQueryHandler<Kiwibi.Application.Alerts.GetAlertPreference, Kiwibi.Application.Alerts.AlertPreferenceView> quietHours,
     IQueryHandler<Kiwibi.Application.Bulletins.GetBulletin, Kiwibi.Application.Bulletins.BulletinView> bulletin,
     AiCalls aiCalls,
-    FleetReader fleet,
+    FleetReader fleet, BatteryReader batteries,
     IQueryHandler<ListWalls, List<WallScreenView>?> walls,
     IQueryHandler<Kiwibi.Application.History.ListSettingChanges, Page<Kiwibi.Application.History.SettingChangeView>?> settingChanges,
     OfflineDiagnoser offlineDiagnoser,

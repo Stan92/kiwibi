@@ -88,7 +88,7 @@ export class ProposalCard {
   protected readonly delay = computed(() => {
     const { kind, minutes } = this.proposal().rule;
     // Hors ligne, le délai court depuis la dernière nouvelle : il est peut-être déjà passé.
-    if (!minutes || kind === 'change') return t('tout de suite');
+    if (!minutes || kind === 'change' || kind === 'battery') return t('tout de suite');
     return kind === 'offline' ? t('dès que le silence aura duré {{delay}}', { delay: delayText(minutes) }) : t('si cela dure plus de {{delay}}', { delay: delayText(minutes) });
   });
 

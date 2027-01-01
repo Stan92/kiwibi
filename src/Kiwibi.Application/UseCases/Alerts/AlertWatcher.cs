@@ -1,11 +1,13 @@
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Mails;
 using Kiwibi.Application.Push;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Fleet;
 using Kiwibi.Core.Modes;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Core.Notifications;
@@ -51,7 +53,7 @@ public sealed class AlertWatcher(
             var shared = await OutageFollower.IsSharedAsync(db, now, stop);
             await EachAccountAsync(scopes, accounts, async (account, own) =>
             {
-                foreach (var (place, device) in await ApplyRulesAsync(own.GetRequiredService<KiwibiDbContext>(), shared, now, stop))
+                foreach (var (place, device) in await ApplyRulesAsync(own.GetRequiredService<KiwibiDbContext>(), own.GetRequiredService<BatteryReader>(), shared, now, stop))
                     await notifier.NotifyAsync(account, place, "alert", device);
             });
             var pushes = scope.ServiceProvider.GetRequiredService<IPushSender>();
@@ -63,13 +65,13 @@ public sealed class AlertWatcher(
 
     /// <summary>Les règles d'un compte : la base ne montre ici que ses données.</summary>
     private async Task<List<(Guid Place, string Device)>> ApplyRulesAsync(
-        KiwibiDbContext db, bool shared, DateTimeOffset now, CancellationToken stop)
+        KiwibiDbContext db, BatteryReader batteries, bool shared, DateTimeOffset now, CancellationToken stop)
     {
         var changed = new List<(Guid, string)>();
         var rules = await db.AlertRules.Where(r => r.Enabled).ToListAsync(stop);
         var devices = await db.Devices
             .Select(d => new Watched(d.Id, d.AccountId, d.PlaceId, d.RoomId, d.Online, d.LastSeenAt)).ToListAsync(stop);
-        var latest = rules.Any(r => r.Kind.IsMeasured())
+        var latest = rules.Any(r => r.Kind.IsMeasured() || r.Kind == AlertKind.Battery)
             ? (await db.LatestValues.AsNoTracking().ToListAsync(stop)).ToLookup(l => l.DeviceId)
             : null;
         var current = (await db.Alerts.Where(a => a.ClosedAt == null).ToListAsync(stop))
@@ -81,6 +83,10 @@ public sealed class AlertWatcher(
             && (rule.Modes.Length == 0 || !modes.TryGetValue(device.PlaceId, out var mode) || rule.Modes.Contains(mode));
         var events = await db.NewEventsAsync(rules, stop);
         var moves = await MovesAsync(db, rules, devices, Covers, latest, now, stop);
+        // Seulement celles qu'une règle surveille, et qui parlent encore.
+        string[] powered = [.. devices.Where(d => d.Online && rules.Any(r => r.Kind == AlertKind.Battery && Covers(r, d))
+            && latest![d.Id].Any(l => l.Metric == BatteryReader.Metric)).Select(d => d.Id)];
+        var ends = powered.Length == 0 ? [] : await batteries.ReadAsync(powered, now, stop);
         var opened = new List<(Alert Alert, Watched Device)>();
 
         foreach (var rule in rules)
@@ -115,6 +121,7 @@ public sealed class AlertWatcher(
                     AlertKind.Offline => (!device.Online && device.LastSeenAt is not null, device.LastSeenAt ?? now, null),
                     AlertKind.Measure => Measure(rule, device, latest!, now),
                     AlertKind.Change => Change(rule, device, moves, wasOpen, now),
+                    AlertKind.Battery => Battery(rule, ends.GetValueOrDefault(device.Id), latest![device.Id], alert, now),
                     _ => (seen > 0 || (alert is not null && now - alert.LastAt < EventHold), now, null),
                 };
 
@@ -129,7 +136,7 @@ public sealed class AlertWatcher(
                     if (rule.Kind == AlertKind.Change) alert.Before ??= moves[(rule.Id, device.Id)].From;
                     if (seen > 0) (alert.Count, alert.LastAt) = (alert.Count + seen, now);
                     // Pour un retour en ligne, le délai porte sur l'absence, déjà vérifiée : on prévient tout de suite.
-                    if (alert.OpenedAt is null && (rule.Kind is AlertKind.Online or AlertKind.Change || now - alert.Since >= TimeSpan.FromMinutes(rule.Minutes)))
+                    if (alert.OpenedAt is null && (rule.Kind is AlertKind.Online or AlertKind.Change or AlertKind.Battery || now - alert.Since >= TimeSpan.FromMinutes(rule.Minutes)))
                         alert.OpenedAt = now;
                     if (alert.OpenedAt is not null && !wasOpen) opened.Add((alert, device));
                 }
@@ -242,6 +249,18 @@ public sealed class AlertWatcher(
         // Muet, ou sans mesure récente, on ne sait pas si elle bouge encore : une alerte ouverte le reste.
         if (!moves.TryGetValue((rule.Id, device.Id), out var move)) return (open, now, null);
         return Variations.Holds(move.Size, rule.Threshold!.Value, open) ? (true, now, move.Latest) : (false, now, null);
+    }
+
+    /// <summary>Ouverte, elle dure jusqu'à la recharge : éteinte ou posée, la carte n'a pas plus de batterie.</summary>
+    private static (bool Active, DateTimeOffset Since, double? Value) Battery(
+        AlertRule rule, BatteryForecast? forecast, IEnumerable<LatestValue> latest, Alert? alert, DateTimeOffset now)
+    {
+        var level = latest.FirstOrDefault(l => l.Metric == BatteryReader.Metric)?.Value;
+        var near = forecast?.Left <= TimeSpan.FromMinutes(rule.Minutes);
+        if (alert is null) return (near, now, level);
+        // La prévision suit la recharge avec un peu de retard : fermer avant elle rouvrirait aussitôt la même alerte.
+        if (!near && level is { } charged && BatteryForecast.IsCharged(alert.Value ?? charged, charged)) return (false, now, null);
+        return (true, now, level < alert.Value ? level : null);
     }
 
     /// <remarks>Pour un état, une carte est regardée où qu'elle soit dans le lieu : ce qu'elle porte peut être rangé ailleurs qu'elle.</remarks>
