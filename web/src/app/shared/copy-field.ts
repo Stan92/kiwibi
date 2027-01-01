@@ -8,8 +8,13 @@ import { mark } from '../core/translation';
   imports: [TranslatePipe],
   template: `
     <label class="form-label" [for]="fieldId()">{{ label() }}</label>
-    <div class="input-group">
-      <input #field class="form-control kb-code" readonly [id]="fieldId()" [value]="value()" (focus)="field.select()" />
+    @if (lines()) {
+      <textarea #field class="form-control kb-code mb-2" readonly wrap="off" spellcheck="false" [rows]="lines()" [id]="fieldId()" [value]="value()"></textarea>
+    }
+    <div [class.input-group]="!lines()">
+      @if (!lines()) {
+        <input #field class="form-control kb-code" readonly [id]="fieldId()" [value]="value()" (focus)="$any($event.target).select()" />
+      }
       <button type="button" class="btn btn-plain" (click)="copy()">
         <i class="bi" [class]="copied() ? 'bi-check-lg' : 'bi-copy'" aria-hidden="true"></i>
         {{ copied() ? (text.copied | translate) : (text.copy | translate) }}
@@ -24,8 +29,10 @@ export class CopyField {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
   readonly value = input.required<string>();
+  /** Un texte de plusieurs lignes, et combien en montrer. */
+  readonly lines = input(0);
 
-  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('field');
   protected readonly copied = signal(false);
   protected readonly text = { copied: mark('Copié'), copy: mark('Copier') };
   protected readonly manual = signal(false);

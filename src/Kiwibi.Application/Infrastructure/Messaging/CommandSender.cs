@@ -31,6 +31,11 @@ public sealed class CommandSender(
         KiwibiDbContext db, Device device, DeviceCommand command, Topics topics, DeviceSecrets secrets,
         MessageStore.Publish publish, CancellationToken stop)
     {
+        if (device.Bought)
+        {
+            if (await Sensors.HomeOrders.SendAsync(db, command, stop)) await MarkSentAsync(db, command.Id, stop);
+            return;
+        }
         var topic = topics.Command(device.Id, command.Id.ToString());
         if (secrets.Close(device, topic, command.ToMessage()) is { } closed && await publish(topic, closed, stop))
             await MarkSentAsync(db, command.Id, stop);

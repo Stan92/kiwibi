@@ -200,7 +200,7 @@ public sealed class PasteSensorMessageHandler(KiwibiDbContext db, TimeProvider c
         var payload = Encoding.UTF8.GetBytes(text);
         if (payload.Length > MaxBytes) return Error.Invalid(T("Ce message est trop long : 16 Ko au plus."));
         if (topic.Length > SensorMessage.MaxTopic) return Error.Invalid(T($"L'adresse MQTT fait {SensorMessage.MaxTopic} caractères au plus."));
-        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId, stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId && !s.Home, stop) is not { } sensor) return Error.NotFound;
         if (await db.SensorMessages.CountAsync(m => m.SensorId == sensor.Id && m.Pasted, stop) >= MaxExamples)
             return new Error(ErrorKind.Conflict, T($"{MaxExamples} exemples au plus par capteur."));
         db.SensorMessages.Add(new SensorMessage { SensorId = sensor.Id, At = clock.GetUtcNow(), Topic = topic, Payload = payload, Pasted = true });
@@ -217,12 +217,13 @@ internal static class SensorDoorBell
 }
 
 /// <summary>Un message vient d'arriver par la porte : les pages ouvertes le montrent, et celui d'un capteur qualifié est lu.</summary>
-public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, SensorReader reader, ILogger<SensorMessageListener> logger)
+public sealed class SensorMessageListener(DatabaseConnection connection, IAccountNotifier notifier, SensorReader reader, HomeReader homes, ILogger<SensorMessageListener> logger)
     : DatabaseListener(connection, SensorChannels.Messages, logger)
 {
     protected override Task OnSignalAsync(string payload, CancellationToken stop)
     {
         reader.Wake();
+        homes.Wake();
         return payload.Split('/') is [var account, var place, var sensor] && Guid.TryParse(account, out var accountId) && Guid.TryParse(place, out var placeId)
             ? notifier.NotifyAsync(accountId, placeId, "sensor", sensor) : Task.CompletedTask;
     }
@@ -231,6 +232,7 @@ public sealed class SensorMessageListener(DatabaseConnection connection, IAccoun
     protected override Task CatchUpAsync(CancellationToken stop)
     {
         reader.Wake();
+        homes.Wake();
         return Task.CompletedTask;
     }
 }

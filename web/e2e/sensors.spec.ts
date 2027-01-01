@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, signUp } from './kiwibi';
+import { addThing, choose, signUp } from './kiwibi';
 
 test('des capteurs du commerce s\'ajoutent à la suite et attendent dans leur onglet', async ({ page }, info) => {
   test.slow();
@@ -12,7 +12,7 @@ test('des capteurs du commerce s\'ajoutent à la suite et attendent dans leur on
   // Sans capteur à qualifier, pas d'onglet.
   await expect(page.getByRole('tab')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Capteur du commerce' }).click();
+  await addThing(page, 'Un capteur du commerce');
   const add = page.getByRole('dialog', { name: 'Ajouter un capteur du commerce' });
   await add.getByLabel('Son nom').fill('Réserve');
   await shot('ajouter');
@@ -90,7 +90,7 @@ test('qualifier un capteur du commerce en fait un appareil', async ({ page }, in
   const user = await signUp(page);
   await user.addPlace('Magasin');
   await page.goto('/devices');
-  await page.getByRole('button', { name: 'Capteur du commerce' }).click();
+  await addThing(page, 'Un capteur du commerce');
   const add = page.getByRole('dialog', { name: 'Ajouter un capteur du commerce' });
   await add.getByLabel('Son nom').fill('Réserve');
   await add.getByRole('button', { name: 'Ajouter', exact: true }).click();

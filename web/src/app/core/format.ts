@@ -40,6 +40,10 @@ export function ago(date: string | null, now: number): string {
   return t('il y a {{days}} j', { days: Math.floor(seconds / 86_400) });
 }
 
+/** Un appareil du commerce qui se commande, ou Zigbee2MQTT : muet, il est hors ligne, pas seulement silencieux. */
+export const answers = (device: Partial<Pick<Device, 'kind' | 'elements'>>): boolean =>
+  device.kind?.category === 'gateway' || !!device.elements?.some((e) => e.orders?.length);
+
 /** « En ligne », « Hors ligne » (« Silencieux » pour un capteur du commerce), ou « Non reliée » si aucune carte ne peut plus se connecter sous ce nom. */
-export const stateOf = (device: Pick<Device, 'online' | 'linked' | 'bought'>): string =>
-  device.online ? t('En ligne') : device.bought ? t('Silencieux') : device.linked ? t('Hors ligne') : t('Non reliée');
+export const stateOf = (device: Pick<Device, 'online' | 'linked' | 'bought'> & Partial<Pick<Device, 'kind' | 'elements'>>): string =>
+  device.online ? t('En ligne') : device.bought && !answers(device) ? t('Silencieux') : device.linked ? t('Hors ligne') : t('Non reliée');

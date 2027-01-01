@@ -9,6 +9,7 @@ public sealed record SensorSuspendRequest(bool Suspended);
 public sealed record SensorExampleRequest(string? Topic, string? Text);
 public sealed record SensorRuleRequest(string? Model, List<ValueRule>? Values);
 public sealed record SensorSilenceRequest(int? Minutes);
+public sealed record ZigbeeAddRequest(List<ZigbeeChoice>? Devices);
 
 /// <summary>Les capteurs du commerce, leur accès et le sens de leurs messages : jamais pendant une assistance (aucune adresse n'est marquée pour elle).</summary>
 public static class SensorEndpoints
@@ -17,6 +18,12 @@ public static class SensorEndpoints
     {
         api.MapGet("/sensors", async (IQueryHandler<ListSensors, SensorDeskView?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new ListSensors(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
+        api.MapGet("/homes", async (IQueryHandler<ListHomes, List<HomeView>?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new ListHomes(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
+        api.MapPost("/homes", async (SensorRequest r, ICommandHandler<CreateHome, SensorAccessView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new CreateHome(r.Name, r.PlaceId), stop)).ToHttp());
+        api.MapPost("/homes/{id}/devices", async (string id, ZigbeeAddRequest r, ICommandHandler<AddZigbeeDevices, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new AddZigbeeDevices(id, r.Devices), stop)).ToHttp());
         api.MapGet("/sensors/{id}", async (string id, IQueryHandler<GetSensor, SensorView?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new GetSensor(id), stop) is { } found ? Results.Ok(found) : Results.NotFound());
         api.MapGet("/sensors/{id}/values", async (string id, IQueryHandler<GetSensorValues, SensorValuesView?> handler, CancellationToken stop) =>

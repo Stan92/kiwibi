@@ -23,8 +23,41 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
     public SensorAccess? Access { get; private set; }
     public string ClientName { get; private set; } = "";
 
+    /// <summary>Cette maison attend ses commandes.</summary>
+    public bool Listens { get; private set; }
+    private MqttChannelAdapter? _line;
+    /// <summary>Une commande peut partir pendant une réponse : un seul paquet s'écrit à la fois.</summary>
+    private readonly SemaphoreSlim _writing = new(1);
+
     public void Leave() => _leave.Cancel();
     public void Dispose() => _leave.Dispose();
+
+    /// <summary>Sans accusé : c'est le nouvel état de l'appareil qui dira que la commande a été suivie.</summary>
+    public async Task<bool> SendAsync(string topic, byte[] payload, CancellationToken stop)
+    {
+        if (_line is not { } line || _leave.IsCancellationRequested) return false;
+        try
+        {
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            wait.CancelAfter(door.Settings.Hello);
+            await WriteAsync(line, new MqttPublishPacket { Topic = topic, Payload = new ReadOnlySequence<byte>(payload) }, wait.Token);
+            return true;
+        }
+        catch (Exception e) when (!stop.IsCancellationRequested)
+        {
+            // Une écriture interrompue laisse un paquet à moitié parti : cette liaison n'est plus utilisable.
+            door.Logger.LogDebug(e, "Commande pas écrite, accès {Access}", Access?.Id);
+            try { Leave(); } catch (ObjectDisposedException) { }
+            return false;
+        }
+    }
+
+    private async Task WriteAsync(MqttChannelAdapter line, MqttPacket packet, CancellationToken stop)
+    {
+        await _writing.WaitAsync(stop);
+        try { await line.SendPacketAsync(packet, stop); }
+        finally { _writing.Release(); }
+    }
 
     public async Task RunAsync(SslStream tls, IPEndPoint? from, SslServerAuthenticationOptions options)
     {
@@ -37,7 +70,8 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
 
         if (await line.ReceivePacketAsync(hello.Token) is not MqttConnectPacket connect) return;
         if (await WelcomeAsync(line, connect, from, hello.Token) is not { } access) return;
-        channel.MaxPacket = door.Settings.MaxPacket;
+        channel.MaxPacket = MaxPacket(access);
+        _line = line;
 
         // La norme laisse une fois et demie le rythme annoncé.
         var silence = connect.KeepAlivePeriod > 0 ? TimeSpan.FromSeconds(connect.KeepAlivePeriod * 1.5) : door.Settings.Silence;
@@ -49,6 +83,8 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
             if (packet is null or MqttDisconnectPacket || !await AnswerAsync(line, packet, access)) return;
         }
     }
+
+    private int MaxPacket(SensorAccess access) => access.Home ? door.Settings.MaxHomePacket : door.Settings.MaxPacket;
 
     private async Task<SensorAccess?> WelcomeAsync(MqttChannelAdapter line, MqttConnectPacket connect, IPEndPoint? from, CancellationToken stop)
     {
@@ -76,7 +112,7 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         {
             ReturnCode = MqttConnectReturnCode.ConnectionAccepted, ReasonCode = MqttConnectReasonCode.Success,
             AssignedClientIdentifier = ClientName.Length == 0 ? Guid.NewGuid().ToString("N") : null,
-            MaximumPacketSize = (uint)door.Settings.MaxPacket, ReceiveMaximum = MaxUnfinished, MaximumQoS = MqttQualityOfServiceLevel.ExactlyOnce,
+            MaximumPacketSize = (uint)MaxPacket(access), ReceiveMaximum = MaxUnfinished, MaximumQoS = MqttQualityOfServiceLevel.ExactlyOnce,
             RetainAvailable = true,   // accepté et ignoré : beaucoup de capteurs s'en servent d'office
         }, stop);
         return access;
@@ -92,25 +128,33 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
                 return await TakeAsync(line, publish, access, stop);
             case MqttPubRelPacket release:
                 _unfinished.Remove(release.PacketIdentifier);
-                await line.SendPacketAsync(new MqttPubCompPacket { PacketIdentifier = release.PacketIdentifier }, stop);
+                await WriteAsync(line, new MqttPubCompPacket { PacketIdentifier = release.PacketIdentifier }, stop);
+                return true;
+            // Zigbee2MQTT s'arrête si on lui refuse son abonnement. Accepté, quoi qu'il demande : il ne recevra que ses commandes.
+            case MqttSubscribePacket subscribe when access.Home:
+                await WriteAsync(line, new MqttSubAckPacket
+                {
+                    PacketIdentifier = subscribe.PacketIdentifier, ReasonCodes = [.. subscribe.TopicFilters.Select(_ => MqttSubscribeReasonCode.GrantedQoS0)],
+                }, stop);
+                Listens = true;
                 return true;
             // Refusé sans fermer : certains capteurs s'abonnent d'office à leurs commandes au démarrage.
             case MqttSubscribePacket subscribe:
-                await line.SendPacketAsync(new MqttSubAckPacket
+                await WriteAsync(line, new MqttSubAckPacket
                 {
                     PacketIdentifier = subscribe.PacketIdentifier,
                     ReasonCodes = [.. subscribe.TopicFilters.Select(_ => MqttSubscribeReasonCode.UnspecifiedError)],
                 }, stop);
                 return true;
             case MqttUnsubscribePacket unsubscribe:
-                await line.SendPacketAsync(new MqttUnsubAckPacket
+                await WriteAsync(line, new MqttUnsubAckPacket
                 {
                     PacketIdentifier = unsubscribe.PacketIdentifier,
                     ReasonCodes = [.. unsubscribe.TopicFilters.Select(_ => MqttUnsubscribeReasonCode.NoSubscriptionExisted)],
                 }, stop);
                 return true;
             case MqttPingReqPacket:
-                await line.SendPacketAsync(MqttPingRespPacket.Instance, stop);
+                await WriteAsync(line, MqttPingRespPacket.Instance, stop);
                 return true;
             default:
                 return false;
@@ -124,10 +168,11 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         var again = level == MqttQualityOfServiceLevel.ExactlyOnce && !_unfinished.Add(publish.PacketIdentifier);
         if (_unfinished.Count > MaxUnfinished) return false;
 
-        if (!again)
+        if (!again && (!access.Home || HomeTopics.IsKept(publish.Topic, publish.Payload.Length, door.Settings.MaxPacket)))
         {
             // Trop bavard : on cesse de le lire jusqu'à la minute suivante. Lui seul attend.
-            while (!door.Rate.Add(access.Id)) await Task.Delay(door.Rate.UntilNext, door.Clock, stop);
+            var rate = access.Home ? door.HomeRate : door.Rate;
+            while (!rate.Add(access.Id)) await Task.Delay(rate.UntilNext, door.Clock, stop);
             // Un échec ferme la liaison sans accusé : le capteur renverra son message.
             try
             {
@@ -141,9 +186,9 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         }
 
         if (level == MqttQualityOfServiceLevel.AtLeastOnce)
-            await line.SendPacketAsync(new MqttPubAckPacket { PacketIdentifier = publish.PacketIdentifier }, stop);
+            await WriteAsync(line, new MqttPubAckPacket { PacketIdentifier = publish.PacketIdentifier }, stop);
         else if (level == MqttQualityOfServiceLevel.ExactlyOnce)
-            await line.SendPacketAsync(new MqttPubRecPacket { PacketIdentifier = publish.PacketIdentifier }, stop);
+            await WriteAsync(line, new MqttPubRecPacket { PacketIdentifier = publish.PacketIdentifier }, stop);
         return true;
     }
 }

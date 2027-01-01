@@ -36,7 +36,7 @@ public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount cu
 
     public async Task<SensorValuesView?> HandleAsync(GetSensorValues query, CancellationToken stop)
     {
-        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId, stop) is not { } sensor) return null;
+        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home, stop) is not { } sensor) return null;
         // Un vrai message vaut mieux qu'un exemple : il ne se regarde plus dès que le capteur a parlé.
         var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == sensor.Id && m.Pasted == (sensor.MessageCount == 0))
             .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(Looked).Select(m => new { m.Topic, m.Payload }).ToListAsync(stop);
@@ -100,7 +100,7 @@ public sealed class PreviewSensorRuleHandler(KiwibiDbContext db, CurrentAccount 
 
     public async Task<SensorPreviewView?> HandleAsync(PreviewSensorRule query, CancellationToken stop)
     {
-        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId, stop) is not { } sensor) return null;
+        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home, stop) is not { } sensor) return null;
         var catalog = await catalogs.GetAsync(Language.Current, stop);
         var common = Common(catalog);
         var (rule, error) = SensorRule.Check(query.Model, query.Values, sensor.Rule, common);
@@ -152,7 +152,7 @@ public sealed class QualifySensorHandler(KiwibiDbContext db, CatalogCache catalo
         var common = PreviewSensorRuleHandler.Common(await catalogs.GetAsync(stop));
         await using var transaction = await db.Database.BeginTransactionAsync(stop);
         // La porte range un message sous ce même verrou : aucun ne se glisse entre le compte et la règle.
-        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} AND NOT "Home" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
         var (rule, error) = SensorRule.Check(command.Model, command.Values, sensor.Rule, common);
         if (rule is null) return Error.Invalid(error!);
         // À la corbeille, il n'est plus visible : il en sort d'abord.

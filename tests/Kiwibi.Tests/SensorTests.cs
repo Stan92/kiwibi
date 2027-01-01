@@ -44,7 +44,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         var desk = new SensorDesk(_database);
         _door = new SensorDoor(new DoorSettings { Listen = new IPEndPoint(IPAddress.Loopback, 0) }, () => Certificate, desk, desk, NullLogger<SensorDoor>.Instance);
         _door.Start();
-        _watching = new AccessWatcher(_database, _door, NullLogger<AccessWatcher>.Instance).RunAsync(_stop.Token);
+        _watching = new AccessWatcher(_database, desk, _door, NullLogger<AccessWatcher>.Instance).RunAsync(_stop.Token);
         return Task.CompletedTask;
     }
 
@@ -205,6 +205,9 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
     [InlineData("SELECT * FROM public.\"AspNetUsers\"")]
     [InlineData("INSERT INTO public.\"Accounts\" DEFAULT VALUES")]
     [InlineData("DELETE FROM public.\"Sensors\"")]
+    [InlineData("SELECT * FROM public.\"ZigbeeThings\"")]
+    [InlineData("SELECT * FROM public.\"HomeOrders\"")]
+    [InlineData("INSERT INTO public.\"HomeOrders\" DEFAULT VALUES")]
     [InlineData("CREATE TABLE intake.t (a int)")]
     public async Task Le_role_de_la_porte_ne_peut_rien_d_autre(string sql)
     {
@@ -451,7 +454,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
 
     private static Task GoneAsync(IMqttClient client) => CloudFixture.UntilAsync(() => Task.FromResult(!client.IsConnected), "la coupure du capteur");
 
-    private static X509Certificate2 NewCertificate()
+    internal static X509Certificate2 NewCertificate()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var made = new CertificateRequest("CN=capteurs", key, HashAlgorithmName.SHA256)

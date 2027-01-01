@@ -32,8 +32,11 @@ internal static class OutageFollower
         // Le dernier départ de chacun, d'après le journal : le serveur qui perd sa liaison n'en écrit pas.
         var left = await db.Events.AsNoTracking().Where(e => e.Type == EventType.Offline && e.At >= now - Lookback)
             .GroupBy(e => e.DeviceId).Select(g => new { g.Key, At = g.Max(e => e.At) }).ToListAsync(stop);
+        var ids = left.Select(l => l.Key).ToArray();
+        var through = ids.Length == 0 ? [] : await db.ZigbeeThings.AsNoTracking().Where(t => t.DeviceId != null && ids.Contains(t.DeviceId))
+            .ToDictionaryAsync(t => t.DeviceId!, t => t.HomeId, stop);
         var fallen = left.Where(l => devices.TryGetValue(l.Key, out var d) && !d.Online)
-            .Select(l => new Fallen(l.Key, devices[l.Key].Place, l.At)).ToList();
+            .Select(l => new Fallen(l.Key, devices[l.Key].Place, l.At, through.GetValueOrDefault(l.Key))).ToList();
 
         foreach (var outage in active)
         {

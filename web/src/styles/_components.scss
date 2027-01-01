@@ -1977,6 +1977,15 @@ kiwibi-dialog > form {
   }
 }
 
+// Des appareils à cocher, ou à ouvrir : la pièce passe sous le nom sur un téléphone.
+.kb-things {
+  > li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .625rem 0; border-top: 1px solid var(--kb-border); &:first-child { border-top: 0; } }
+  .form-check-input { flex: none; margin: 0; width: 1.25rem; height: 1.25rem; }
+  .kb-shrink { flex: 1 1 10rem; }
+  .form-select { flex: 0 1 12rem; }
+  @media (max-width: 575.98px) { .form-select { flex: 1 1 100%; } }
+}
+
 // Deux ou trois réponses côte à côte
 .kb-segments { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; }
 

@@ -112,5 +112,7 @@ export class Sensors {
   /** Null tant que rien n'est arrivé. */
   readonly all = computed(() => this.desk()?.sensors ?? null);
   readonly open = computed(() => !!this.desk()?.open);
+  /** La toute première réponse n'est pas encore là : on ne sait pas si cette installation reçoit les capteurs du commerce. */
+  readonly asking = computed(() => !this.desk() && this.resource.isLoading());
   readonly reload = reloader(this.resource);
 }

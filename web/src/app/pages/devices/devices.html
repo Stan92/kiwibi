@@ -55,17 +55,20 @@
     </div>
   }
 
+  @for (one of news(); track one.home.id) {
+    <div class="kb-well d-flex align-items-center gap-3" role="status">
+      <i class="bi bi-plus-circle" aria-hidden="true"></i>
+      <span class="flex-grow-1 text-break">{{ one.text }}</span>
+      <button type="button" class="btn btn-plain" (click)="run(sensorActions.admitThings(one.home))">{{ 'Voir' | translate }}</button>
+    </div>
+  }
+
   <section class="card" [attr.aria-label]="'Liste des appareils' | translate">
     <div class="card-header kb-head flex-wrap">
       <h2 class="h3 mb-0 text-nowrap">{{ 'Liste des appareils' | translate }}</h2>
       <div class="d-flex flex-wrap gap-2">
-        @if (sensors.open() && park.places()?.length) {
-          <button type="button" class="btn btn-plain" (click)="addSensor()">
-            <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{{ 'Capteur du commerce' | translate }}
-          </button>
-        }
         @if (session.canManage() && session.member() && park.places()?.length) {
-          <button type="button" class="btn btn-primary" (click)="run(actions.edit(null))">
+          <button type="button" class="btn btn-primary" [disabled]="sensors.asking()" (click)="add()">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter' | translate }}
           </button>
         }

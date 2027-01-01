@@ -262,7 +262,8 @@ internal static class DeviceOrders
 
     /// <summary>« Salon (Passerelle) » pour une commande d'ampoule, sinon le nom de l'appareil.</summary>
     internal static string TargetName(Device device, string? type, string? element) =>
-        element is null ? device.Name : $"{ElementName(device, type, element)} ({device.Name})";
+        // Une ampoule Zigbee est à la fois l'appareil et son seul objet : son nom une fois suffit.
+        element is null || ElementName(device, type, element) is var name && name == device.Name ? device.Name : $"{name} ({device.Name})";
 
     /// <summary>Les valeurs en vigueur de ce réglage, celles d'une ampoule pour un ordre d'élément.</summary>
     internal static Dictionary<string, string> CurrentOf(Device device, Order order, IReadOnlyDictionary<string, string> data)

@@ -49,11 +49,12 @@ public sealed class ListThingsHandler(KiwibiDbContext db, CatalogCache catalogs)
         var devices = await db.Devices.AsNoTracking().OrderBy(d => db.Places.Where(p => p.Id == d.PlaceId).Select(p => p.Name).FirstOrDefault())
             .ThenBy(d => d.Name).ThenBy(d => d.Id).Select(d => new
             {
-                d.Id, d.Name, d.PlaceId, d.RoomId, d.Contract, d.Elements,
+                d.Id, d.Name, d.PlaceId, d.RoomId, d.Contract, d.Elements, d.Bought,
                 Kind = Categories.Of(d.Contract, d.Category, d.Latest.Select(l => l.Metric), d.Capabilities),
                 Chosen = d.ElementRooms.Select(r => new { r.Element, r.RoomId }).ToList(),
             }).ToListAsync(stop);
-        return [.. devices.Select(d => d.Elements.Select(e =>
+        // Une ampoule ou un capteur du commerce est un seul objet : ce qu'il porte n'est pas ailleurs que lui.
+        return [.. devices.Select(d => d.Elements.Where(_ => !d.Bought || d.Elements.Count > 1).Select(e =>
             {
                 var kind = d.Contract?.In(catalog.Language).Kinds?.FirstOrDefault(k => k.Kind == e.Kind);
                 // La même règle que l'écran : une lampe se reconnaît à ce qu'elle s'allume.
@@ -145,11 +146,21 @@ public sealed class PutInRoomHandler(KiwibiDbContext db, SettingTrail trail) : I
             return Elsewhere;
         if (command.Element is { } element) return await PutElementAsync(device, element, command.RoomId, stop);
 
+        if (device.Bought) await FollowAsync(device, command.RoomId, stop);
         if (device.RoomId == command.RoomId) return new Done();
         // Cette colonne seulement : la réception des mesures modifie les autres au même moment.
         await db.Devices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.RoomId, command.RoomId), stop);
         await trail.NoteAsync(db, device, ChangeAction.Updated, stop, new Dictionary<string, object?> { [nameof(Device.RoomId)] = command.RoomId });
         return new Done();
+    }
+
+    /// <summary>Acheté tel quel, un appareil emmène ce qu'il porte : son ampoule est là où il est.</summary>
+    private async Task FollowAsync(Device device, Guid? room, CancellationToken stop)
+    {
+        await db.ElementRooms.Where(r => r.DeviceId == device.Id).ExecuteDeleteAsync(stop);
+        if (room is not { } there) return;
+        db.ElementRooms.AddRange(device.Elements.Select(e => new ElementRoom { DeviceId = device.Id, Element = e.Id, RoomId = there }));
+        await db.SaveChangesAsync(stop);
     }
 
     private async Task<Result<Done>> PutElementAsync(Device device, string element, Guid? room, CancellationToken stop)

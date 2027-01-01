@@ -63,11 +63,18 @@
         <p class="kb-well mb-0" role="status">
           <i class="bi bi-moon me-2" aria-hidden="true"></i>
           @if (d.lastSeenAt) {
-            {{ "Il n'envoie plus rien depuis plus longtemps que d'habitude. Vérifiez sa pile ou sa prise, puis le Wi-Fi à cet endroit." | translate }}
+            {{ offlineHint() }}
           } @else {
-            {{ "Rien reçu de ce capteur pour l'instant. Ses mesures arriveront avec son premier message." | translate }}
+            {{ isHome() ? ("Zigbee2MQTT ne s'est pas encore connecté. Recopiez-y les réglages donnés par Kiwibi, puis redémarrez-le." | translate) : ("Rien reçu de ce capteur pour l'instant. Ses mesures arriveront avec son premier message." | translate) }}
           }
         </p>
+      }
+      @if (zigbee(); as from) {
+        @if (from.thing?.gone) {
+          <p class="kb-well mb-0" role="status"><i class="bi bi-question-circle me-2" aria-hidden="true"></i>{{ "Il n'est plus dans {{home}}. Son historique reste ici." | translate: { home: from.home.name } }}</p>
+        } @else if (from.thing) {
+          <p class="small text-secondary mb-0"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ 'Relié par' | translate }} <a [routerLink]="['/devices', from.home.id]">{{ from.home.name }}</a></p>
+        }
       }
       @if ((freshValues().length || lostValues().length) && session.canManage() && session.member()) {
         <div class="kb-well d-flex align-items-center gap-3" role="status">
@@ -111,6 +118,9 @@
       @switch (active()) {
         @case ('live') {
           <kiwibi-live [device]="d" [state]="live()!" [photo]="photoOrder()" [send]="send" (changed)="reloadLive()" />
+        }
+        @case ('things') {
+          <kiwibi-home-things [home]="zigbee()!.home" />
         }
         @case ('orders') {
           @if (!d.online && !d.bought && session.canManage()) {

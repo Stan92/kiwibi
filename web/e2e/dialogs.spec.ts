@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUp } from './kiwibi';
+import { addThing, signUp } from './kiwibi';
 
 // Un petit écran d'ordinateur portable, et un téléphone : la fenêtre d'un appareil y est plus haute que la place.
 for (const viewport of [{ width: 1100, height: 520 }, { width: 360, height: 560 }]) {
@@ -8,7 +8,7 @@ for (const viewport of [{ width: 1100, height: 520 }, { width: 360, height: 560 
     const account = await signUp(page);
     await account.addPlace('Maison');
     await page.goto('/devices');
-    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await addThing(page, 'Une carte Kiwibi');
 
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Touchez la carte pour placer un point.')).toBeAttached();

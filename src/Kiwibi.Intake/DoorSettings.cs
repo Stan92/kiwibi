@@ -20,6 +20,11 @@ public sealed record DoorSettings
     /// <summary>Liaisons pas encore présentées, toutes adresses ensemble.</summary>
     public int MaxStrangers { get; init; } = 500;
     public int MessagesPerMinute { get; init; } = 120;
+
+    /// <summary>Le plus grand message d'une maison (Zigbee2MQTT) : la liste de ses appareils. Les autres restent à <see cref="MaxPacket"/>.</summary>
+    public int MaxHomePacket { get; init; } = 1024 * 1024;
+    /// <summary>Une maison parle pour tous ses appareils.</summary>
+    public int HomeMessagesPerMinute { get; init; } = 1200;
     /// <summary>
     /// Refus par minute pour un même nom depuis une même adresse IP. Par nom : un capteur mal réglé ne doit pas fermer
     /// la porte aux autres capteurs du même magasin, qui sortent par la même box.
