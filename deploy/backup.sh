@@ -22,7 +22,7 @@ fi
 # Une ligne par jour. Ne pas pouvoir le noter (base arrêtée, version sans cette table) ne fait pas échouer la sauvegarde.
 #   arguments : la colonne de l'heure, puis pour une réussite la taille de cette sauvegarde et celle de toutes, en octets
 note() {
-  docker compose exec -T postgres psql -q -U kiwibi -d kiwibi >/dev/null 2>&1 <<SQL || echo "Résultat non noté dans la base." >&2
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U kiwibi -d kiwibi >/dev/null 2>&1 <<SQL || echo "Résultat non noté dans la base." >&2
 INSERT INTO "BackupDays" ("Day", "$1", "Bytes", "TotalBytes") VALUES ('$(date +%F)', now(), ${2:-NULL}, ${3:-NULL})
 ON CONFLICT ("Day") DO UPDATE SET "$1" = now(), "Bytes" = COALESCE(EXCLUDED."Bytes", "BackupDays"."Bytes"),
   "TotalBytes" = COALESCE(EXCLUDED."TotalBytes", "BackupDays"."TotalBytes");

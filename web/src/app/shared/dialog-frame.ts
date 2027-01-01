@@ -21,7 +21,9 @@ import { Component, ElementRef, afterRenderEffect, input, output, viewChild } fr
       </div>
       @if (!bare()) {
       <div class="modal-footer">
-        @if (back()) {
+        @if (other(); as text) {
+          <button type="button" class="btn btn-plain" (click)="previous.emit()">{{ text }}</button>
+        } @else if (back()) {
           <button type="button" class="btn btn-plain me-auto" (click)="previous.emit()"><i class="bi bi-chevron-left me-1" aria-hidden="true"></i>{{ 'Retour' | translate }}</button>
         } @else if (!closeOnly()) {
           <button type="button" class="btn btn-plain" (click)="cancel.emit()">{{ 'Annuler' | translate }}</button>
@@ -47,6 +49,8 @@ export class DialogFrame {
   readonly bare = input(false);
   /** Une fenêtre en étapes : « Retour » à la place d'« Annuler ». */
   readonly back = input(false);
+  /** Un second geste possible, à la place d'« Annuler » : « Ajouter le suivant ». Annoncé par « previous ». */
+  readonly other = input<string>();
   readonly previous = output<void>();
   readonly save = output<void>();
   readonly cancel = output<void>();

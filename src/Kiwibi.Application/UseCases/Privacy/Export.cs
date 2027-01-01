@@ -110,6 +110,9 @@ public sealed class ExportDataHandler(
         await RowsAsync(zip, "lieux.json", db.Places.OrderBy(p => p.Name)
             .Select(p => new { p.Id, p.Name, p.Latitude, p.Longitude, p.CreatedAt }), stop);
         await RowsAsync(zip, "pieces.json", db.Rooms.OrderBy(r => r.Name).Select(r => new { r.Id, r.PlaceId, r.Name, r.Icon, r.CreatedAt }), stop);
+        if (current.Role <= MemberRole.Administrator)
+            await RowsAsync(zip, "capteurs-du-commerce.json", db.Sensors.OrderBy(s => s.Name)
+                .Select(s => new { s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount, s.QualifiedAt, s.Rule, s.SilentMinutes }), stop);
         await RowsAsync(zip, "appareils.json", db.Devices.OrderBy(d => d.Name).Select(d => new
         {
             d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,

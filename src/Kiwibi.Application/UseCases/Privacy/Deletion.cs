@@ -69,6 +69,7 @@ internal static class AccountEraser
         // Le bac à sable arrête alors les cartes de l'espace et oublie son visiteur.
         if (kind == Kiwibi.Core.Accounts.AccountKind.Sandbox)
             await DatabaseSignals.SendAsync(db.Database, DatabaseSignals.Sandbox, [account.ToString()], stop);
+        await DatabaseSignals.SendAsync(db.Database, Kiwibi.Core.Sensors.SensorChannels.Access, [""], stop);
         await transaction.CommitAsync(stop);
     }
 }

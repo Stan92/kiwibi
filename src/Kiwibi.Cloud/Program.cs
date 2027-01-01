@@ -99,6 +99,7 @@ api.MapApps();
 api.MapAssistance();
 api.MapTrash();
 api.MapWebhooks();
+api.MapSensors();
 api.MapWalls();
 api.MapPasses();
 api.MapFleet();

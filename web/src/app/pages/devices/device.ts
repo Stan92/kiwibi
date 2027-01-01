@@ -31,6 +31,8 @@ import { Toasts } from '../../core/toasts';
 import { Band } from '../../shared/band';
 import { TabBar } from '../../shared/tab-bar';
 import { Dialogs } from '../../shared/dialogs';
+import { Sensor, SensorValues } from '../../core/sensors';
+import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
 import { EventList } from '../../shared/event-list';
 import { LiveView } from './live-view';
@@ -166,6 +168,11 @@ export class DevicePage {
   protected readonly ranges = ranges;
   protected readonly hours = linkedSignal(() => ranges.find((r) => String(r.hours) === this.askedHours())?.hours ?? 24);
   private readonly chosenMetric = linkedSignal<string | null>(() => this.askedMetric() ?? null);
+  /** En tête de page : trois mesures, celles de sa pile après les autres. */
+  protected readonly headTiles = computed(() => {
+    const own = (tile: { metric: string }) => tile.metric.startsWith('battery');
+    return [...this.tiles().filter((tile) => !own(tile)), ...this.tiles().filter(own)].slice(0, 3);
+  });
   protected readonly tiles = computed(() =>
     (this.device()?.latest ?? []).map((l) => ({
       metric: l.metric, name: this.words().name(l.metric), text: this.words().measure(l), at: ago(l.at, this.clock.now()),
@@ -229,11 +236,13 @@ export class DevicePage {
       orders, measures: !!this.metric() || !orders || this.healthKnown(), photos: this.photoTotal() > 0, journal: true, alerts: true, about: this.describable(),
     };
     return (Object.keys(tabNames) as TabCode[]).filter((code) => shown[code])
-      .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }));
+      .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }))
+      // Un capteur du commerce ne se commande pas : cette rubrique montre seulement ce qu'il dit.
+      .map((tab) => (tab.code === 'orders' && this.device()!.bought ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
   });
-  // Un direct éteint n'est pas ce qu'on vient voir : la page s'ouvre alors sur la rubrique suivante.
+  // Un direct éteint n'est pas ce qu'on vient voir, ni les automatismes : la page s'ouvre alors sur la rubrique suivante.
   protected readonly active = computed(() => (this.tabs().find((t) => t.code === this.tab())
-    ?? this.tabs().find((t) => t.code !== 'live' || this.live()?.on))!.code);
+    ?? this.tabs().find((t) => t.code !== 'automations' && (t.code !== 'live' || this.live()?.on)))!.code);
 
   protected aboutSaved(): void {
     this.reloadDevice();
@@ -317,6 +326,12 @@ export class DevicePage {
   protected menu(d: Device): MenuAction[] {
     const map = this.position() ? [{ icon: 'bi-map', name: t('Voir sur la carte'), link: '/map', params: { device: d.id } }] : [];
     if (!this.session.canManage()) return map;
+    if (d.bought) return [
+      { icon: 'bi-pencil', name: t('Modifier'), run: () => this.edit() },
+      ...map,
+      ...(this.session.member() ? this.sensorMenu(d) : []),
+      { icon: 'bi-trash', name: t('Mettre à la corbeille'), danger: true, run: () => this.remove() },
+    ];
     return [
       { icon: 'bi-pencil', name: t('Modifier'), run: () => this.edit() },
       ...map,
@@ -332,6 +347,50 @@ export class DevicePage {
       ] : [{ icon: 'bi-link-45deg', name: t('Relier une carte'), run: () => this.run(this.actions.renewKey(d)) }]),
       { icon: 'bi-trash', name: t('Mettre à la corbeille'), danger: true, run: () => this.remove() },
     ];
+  }
+
+  // Un capteur du commerce : son accès, et ce que veulent dire ses messages. Jamais pendant une assistance.
+  private readonly sensorActions = inject(SensorActions);
+  private readonly sensorResource = httpResource<Sensor>(() =>
+    this.device()?.bought && this.session.canManage() && this.session.member() ? `/api/sensors/${encodeURIComponent(this.id())}` : undefined);
+  private readonly sensor = latest(this.sensorResource, this.id);
+  protected readonly suspended = computed(() => !!this.sensor()?.suspended);
+  private readonly valuesResource = httpResource<SensorValues>(() => (this.sensor() ? `/api/sensors/${encodeURIComponent(this.id())}/values` : undefined));
+  /** Ce que le capteur s'est mis à envoyer et que Kiwibi croit reconnaître. Le reste ne vaut pas de déranger quelqu'un. */
+  protected readonly freshValues = computed(() =>
+    (this.valuesResource.hasValue() ? this.valuesResource.value().values : []).filter((v) => v.new && v.rule.use !== 'ignore').map((v) => v.rule.path || v.rule.topic));
+  /** Il parle, mais cette mesure n'arrive plus depuis longtemps : son programme a pu changer. */
+  protected readonly lostValues = computed(() => {
+    const d = this.device();
+    if (!d?.bought || !d.online || !d.lastSeenAt) return [];
+    return d.latest.filter((l) => Date.parse(d.lastSeenAt!) - Date.parse(l.at) > 72 * HOUR).map((l) => this.words().name(l.metric));
+  });
+
+  private sensorMenu(d: Device): MenuAction[] {
+    return [
+      { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
+      { icon: 'bi-envelope', name: t('Voir ses messages'), run: () => this.sensorActions.read(d) },
+      { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
+      { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) },
+      ...(this.sensor() ? [{
+        icon: this.suspended() ? 'bi-play-circle' : 'bi-pause-circle', name: this.suspended() ? t("Rétablir l'accès") : t("Suspendre l'accès"),
+        run: () => this.suspend(),
+      }] : []),
+    ];
+  }
+
+  protected async requalify(): Promise<void> {
+    if (!(await this.sensorActions.qualify(this.device()!))) return;
+    this.toasts.success(t('Enregistré.'));
+    this.valuesResource.reload();
+    this.reload();
+    // Ses courbes ont pu être refaites.
+    this.measures.reload();
+  }
+
+  protected async suspend(): Promise<void> {
+    await this.sensorActions.suspend(this.sensor()!);
+    this.sensorResource.reload();
   }
 
   /** Les gestes d'un réglage : le donner pour une durée, le programmer, le garder en favori. */

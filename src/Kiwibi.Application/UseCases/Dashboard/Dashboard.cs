@@ -95,7 +95,7 @@ public sealed class GetDashboardHandler(
     public async Task<DashboardView> HandleAsync(GetDashboard query, CancellationToken stop)
     {
         var devices = await db.Devices.AsNoTracking().OrderBy(d => d.Name).ThenBy(d => d.Id).Select(d => new Seen(
-            d.Id, d.Name, d.PlaceId, d.RoomId, d.Online, d.ProtectedSecret != null, d.OffExpected, d.LastSeenAt, d.ContractAt, d.Contract,
+            d.Id, d.Name, d.PlaceId, d.RoomId, d.Online, d.ProtectedSecret != null || d.Bought, d.OffExpected, d.LastSeenAt, d.ContractAt, d.Contract,
             d.Capabilities.Contains("switch"), d.State, d.Elements,
             Categories.Of(d.Contract, d.Category, d.Latest.Select(l => l.Metric), d.Capabilities),
             d.Latest.Select(l => new LatestView(l.Metric, l.Value, l.At)).ToList(),

@@ -97,6 +97,8 @@ export interface Device {
   kind: DeviceKind;
   /** Faux si aucune carte ne peut se connecter sous ce nom : il lui faut une nouvelle clé. */
   linked: boolean;
+  /** Un capteur du commerce : rien à lui envoyer, et il se tait entre deux messages. */
+  bought?: boolean;
   placeId: string;
   position: Position | null;
   online: boolean;

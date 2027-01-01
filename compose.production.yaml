@@ -59,6 +59,10 @@ services:
       Kiwibi__Sandbox__Secret: ${KIWIBI_SANDBOX_SECRET:-}
       Kiwibi__Sandbox__Url: ${KIWIBI_SANDBOX_PUBLIC_URL:-}
       Kiwibi__SandboxDatabasePassword: ${KIWIBI_SANDBOX_DB_PASSWORD:-}
+      # Les capteurs du commerce : l'adresse à leur donner, et le mot de passe du rôle de la porte. Vides : pas proposés.
+      Kiwibi__Intake__Host: ${KIWIBI_INTAKE_HOST:-}
+      Kiwibi__Intake__Port: ${KIWIBI_INTAKE_PORT:-8884}
+      Kiwibi__IntakeDatabasePassword: ${KIWIBI_INTAKE_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:${KIWIBI_HTTP_PORT:-5140}:8080"
     volumes:
@@ -225,6 +229,40 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
+    logging:
+      options: { max-size: 5m, max-file: "3" }
+
+  # La porte des capteurs du commerce, ouverte sur Internet : chiffrée, elle ne lit et n'écrit que par deux droits de la base.
+  intake:
+    profiles: [intake]
+    image: ${KIWIBI_INTAKE_IMAGE:-kiwibi-intake}:${KIWIBI_INTAKE_VERSION:-aucune}
+    restart: unless-stopped
+    depends_on:
+      # Kiwibi prépare la base et donne son mot de passe au rôle de la porte.
+      kiwibi: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Intake: Host=postgres;Database=kiwibi;Username=kiwibi_intake;GSS Encryption Mode=Disable
+      Kiwibi__IntakeDatabasePassword: ${KIWIBI_INTAKE_DB_PASSWORD:-}
+      Kiwibi__Intake__Certificate: /certificates/fullchain.pem
+      Kiwibi__Intake__Key: /certificates/privkey.pem
+    ports:
+      - "${KIWIBI_INTAKE_PORT:-8884}:8884"
+    volumes:
+      # Le dossier, pas les fichiers : un certificat renouvelé les remplace (deploy/intake-certificate.sh).
+      - ./docker/intake/certificates:/certificates:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    # Une liaison ouverte par capteur.
+    ulimits: { nofile: 65536 }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8884"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
     logging:
       options: { max-size: 5m, max-file: "3" }
 

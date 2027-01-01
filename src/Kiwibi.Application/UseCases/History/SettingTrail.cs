@@ -186,6 +186,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
         Webhook w => new(w.AccountId, ChangeSubject.Webhook, w.Id.ToString(), w.Name, w.PlaceIds),
         WallScreen w => new(w.AccountId, ChangeSubject.Wall, w.Id.ToString(), w.Name, w.PlaceIds),
         Pass p => new(p.AccountId, ChangeSubject.Pass, p.Id.ToString(), p.Name, [p.PlaceId]),
+        Sensor s => new(s.AccountId, ChangeSubject.Sensor, s.Id, s.Name, [s.PlaceId]),
         AiKey k => new(k.AccountId, ChangeSubject.AiKey, k.Provider.ToString(), ProviderName(k.Provider), []),
         SupportGrant g => new(g.AccountId, ChangeSubject.Assistance, g.Id.ToString(), g.Reason ?? "", []),
         _ => null,

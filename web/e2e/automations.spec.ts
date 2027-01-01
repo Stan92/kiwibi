@@ -330,6 +330,8 @@ test("prévenir quelqu'un, seulement quand il fait nuit, puis à toute heure", a
     await shot(page, `scenario-prevenir-${info.project.name}`);
     expect(await narrow(page)).toBeLessThanOrEqual(0);
     await ok.click();
+    // Le clavier revient au bloc un instant après : sinon, il pourrait reprendre la main au milieu de la suite.
+    await expect(flow.getByRole('button', { name: /^Prévenir/ })).toBeFocused();
     await flow.getByLabel('Nom du scénario').fill('Cave trop chaude');
 
     // Le « + » se place au clavier, et sa liste rend la main où on l'a prise.

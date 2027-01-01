@@ -7,6 +7,8 @@
   }
   @if (active() === 'rooms') {
     <div role="tabpanel" class="kb-panel" id="panel-rooms" aria-labelledby="tab-rooms"><kiwibi-tidy /></div>
+  } @else if (active() === 'sensors') {
+    <div role="tabpanel" class="kb-panel" id="panel-sensors" aria-labelledby="tab-sensors"><kiwibi-sensors /></div>
   } @else {
   <div class="kb-panel" id="panel-list" [attr.role]="tabbed() ? 'tabpanel' : null" [attr.aria-labelledby]="tabbed() ? 'tab-list' : null">
   <section class="card" [attr.aria-label]="'Filtres' | translate">
@@ -57,6 +59,11 @@
     <div class="card-header kb-head flex-wrap">
       <h2 class="h3 mb-0 text-nowrap">{{ 'Liste des appareils' | translate }}</h2>
       <div class="d-flex flex-wrap gap-2">
+        @if (sensors.open() && park.places()?.length) {
+          <button type="button" class="btn btn-plain" (click)="addSensor()">
+            <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{{ 'Capteur du commerce' | translate }}
+          </button>
+        }
         @if (session.canManage() && session.member() && park.places()?.length) {
           <button type="button" class="btn btn-primary" (click)="run(actions.edit(null))">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ 'Ajouter' | translate }}

@@ -1,0 +1,15 @@
+# La porte des capteurs du commerce : le seul programme qui leur parle, dans une image à part. La mettre à jour ne touche
+# pas Kiwibi, et l'inverse : les capteurs restent reliés pendant une mise à jour de Kiwibi.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /kiwibi
+COPY global.json .
+COPY src/Kiwibi.Core src/Kiwibi.Core
+COPY src/Kiwibi.Intake src/Kiwibi.Intake
+RUN dotnet publish src/Kiwibi.Intake -c Release -o /published
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+WORKDIR /app
+COPY --from=build /published .
+USER $APP_UID
+EXPOSE 8884
+ENTRYPOINT ["dotnet", "Kiwibi.Intake.dll"]

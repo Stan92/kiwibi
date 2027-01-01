@@ -1,0 +1,184 @@
+using Kiwibi.Application.Domain;
+using Kiwibi.Application.Infrastructure;
+using Kiwibi.Application.Infrastructure.Persistence;
+using Kiwibi.Application.Scenarios;
+using Kiwibi.Core.Alerts;
+using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Sensors;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kiwibi.Application.Sensors;
+
+/// <summary>
+/// Lit les messages des capteurs qualifiés, dans l'ordre où la porte les a rangés, et en fait les mesures et les états de leur
+/// appareil. Ce qui est arrivé pendant une mise à jour de Kiwibi est lu au démarrage. Dit aussi « silencieux » celui qui ne
+/// parle plus : il n'a pas de liaison permanente, et ne prévient pas de son départ.
+/// </summary>
+public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier notifier, ScenarioRunner scenarios, TimeProvider clock, ILogger<SensorReader> logger)
+    : PeriodicService(TimeSpan.FromSeconds(30), "Lecture des capteurs du commerce impossible", logger)
+{
+    private const int Batch = 200;
+    /// <summary>Le rythme et le ménage ne se refont pas à chaque message.</summary>
+    private const int Upkeep = 20;
+    private const int RhythmOver = 60;
+
+    protected override Task RunOnceAsync(CancellationToken stop) => RunAsync(stop);
+
+    private readonly SemaphoreSlim _running = new(1);
+
+    public async Task RunAsync(CancellationToken stop)
+    {
+        await _running.WaitAsync(stop);
+        try { await ReadAllAsync(stop); }
+        finally { _running.Release(); }
+    }
+
+    private async Task ReadAllAsync(CancellationToken stop)
+    {
+        List<(Guid Account, string Id)> due;
+        List<Guid> quiet;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>();
+            var now = clock.GetUtcNow();
+            var alive = db.Devices.IgnoreQueryFilters().Where(d => d.Bought && d.DeletedAt == null);
+            due = [.. (await db.Sensors.IgnoreQueryFilters().Where(s => s.QualifiedAt != null && s.ReadCount < s.MessageCount && alive.Any(d => d.Id == s.Id))
+                .OrderBy(s => s.LastMessageAt).Select(s => new { s.AccountId, s.Id }).ToListAsync(stop)).Select(s => (s.AccountId, s.Id))];
+            quiet = await Silent(db, alive, now).Select(d => d.AccountId).Distinct().ToListAsync(stop);
+        }
+        await EachAccountAsync(scopes, due.Select(d => d.Account).Distinct(), async (account, _) =>
+        {
+            foreach (var (_, id) in due.Where(d => d.Account == account)) await ReadAsync(account, id, stop);
+        });
+        await EachAccountAsync(scopes, quiet, (_, services) => SilenceAsync(services.GetRequiredService<KiwibiDbContext>(), stop));
+    }
+
+    /// <summary>Tous ses messages en attente, par paquets. Chaque paquet est enregistré en entier, ou pas du tout.</summary>
+    private async Task ReadAsync(Guid account, string id, CancellationToken stop)
+    {
+        while (true)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<CurrentAccount>().Id = account;
+            if (!await ReadBatchAsync(scope.ServiceProvider.GetRequiredService<KiwibiDbContext>(), id, stop)) return;
+        }
+    }
+
+    /// <summary>Vrai s'il en reste.</summary>
+    private async Task<bool> ReadBatchAsync(KiwibiDbContext db, string id, CancellationToken stop)
+    {
+        var sensor = await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, stop);
+        var device = await db.Devices.Include(d => d.Latest).SingleOrDefaultAsync(d => d.Id == id, stop);
+        if (sensor?.Rule is not { } rule || device is null) return false;
+        var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == id && m.Number > sensor.ReadCount && m.Number <= sensor.MessageCount)
+            .OrderBy(m => m.Number).Take(Batch).ToListAsync(stop);
+        var more = messages.Count == Batch;
+        // Un numéro peut manquer : au-delà de sa place d'une journée, un message est compté mais pas gardé.
+        var upTo = more ? messages[^1].Number : sensor.MessageCount;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(stop);
+        // La règle a changé pendant la lecture : ce paquet sera relu avec la nouvelle.
+        if (await db.Sensors.Where(s => s.Id == id && s.QualifiedAt == sensor.QualifiedAt && s.ReadCount == sensor.ReadCount)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadCount, upTo), stop) == 0) return true;
+        await ForgetAsync(db, sensor, messages, stop);
+        var (measured, moved) = Apply(db, device, sensor, rule, messages);
+        // Même au-delà de sa place d'une journée, il a parlé.
+        var back = Heard(db, device, sensor);
+        await db.SaveChangesAsync(stop);
+        await transaction.CommitAsync(stop);
+
+        if (sensor.MessageCount <= RhythmOver || sensor.ReadCount / Upkeep != upTo / Upkeep) await UpkeepAsync(db, sensor, stop);
+        if (measured) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "measure", id);
+        if (moved || back || !measured) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", id);
+        if (moved) scenarios.Wake();
+        return more;
+    }
+
+    /// <summary>Un message relu après un changement de règle : ses anciennes mesures laissent la place.</summary>
+    private static async Task ForgetAsync(KiwibiDbContext db, Sensor sensor, List<SensorMessage> messages, CancellationToken stop)
+    {
+        var again = messages.Where(m => m.Number <= sensor.QualifiedCount).ToList();
+        if (again.Count == 0) return;
+        var ids = again.Select(m => m.Id.ToString("N")).ToArray();
+        var (from, to) = (again.Min(m => m.At), again.Max(m => m.At));
+        await db.Measurements.Where(m => m.DeviceId == sensor.Id && ids.Contains(m.MessageId) && m.At >= from && m.At <= to).ExecuteDeleteAsync(stop);
+    }
+
+    private static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, Sensor sensor, SensorRule rule, List<SensorMessage> messages)
+    {
+        var (measured, moved) = (false, false);
+        var minutes = new Dictionary<string, long>();
+        foreach (var message in messages)
+        {
+            var read = SensorReading.Read(rule, message.Topic, message.Payload);
+            foreach (var (metric, value) in read.Measures)
+            {
+                measured = true;
+                var latest = device.Latest.FirstOrDefault(l => l.Metric == metric);
+                var minute = message.At.ToUnixTimeSeconds() / 60;
+                // Une par minute au plus dans l'historique : certains capteurs en envoient une par seconde.
+                if (!minutes.TryGetValue(metric, out var last) && latest is not null && latest.At <= message.At) last = latest.At.ToUnixTimeSeconds() / 60;
+                if (last != minute || message.Number <= sensor.QualifiedCount && !minutes.ContainsKey(metric))
+                    db.Measurements.Add(new Measurement
+                    {
+                        DeviceId = device.Id, MessageId = message.Id.ToString("N"), Metric = metric, Value = value, At = message.At, ReceivedAt = message.At,
+                    });
+                minutes[metric] = minute;
+                if (latest is null) device.Latest.Add(new LatestValue { DeviceId = device.Id, Metric = metric, Value = value, At = message.At });
+                else if (message.At >= latest.At) (latest.Value, latest.At) = (value, message.At);
+            }
+            if (read.States.Count == 0) continue;
+            List<Element> after = [.. device.Elements.Select(e => read.States.TryGetValue(e.Id, out var state)
+                ? e with { State = new() { [SensorStates.All.First(s => s.Kind == e.Kind).State] = state } } : e)];
+            if (Elements.Same(device.Elements, after)) continue;
+            // Une porte ouverte hier, lue aujourd'hui parce qu'on vient de la nommer, n'est pas un signe de vie nouveau.
+            if (message.Number > sensor.QualifiedCount)
+                db.ElementChanges.AddRange(Signs.Changes(device.Contract?.Kinds ?? [], device.Elements, after).Select(c => new ElementChange
+                {
+                    AccountId = device.AccountId, DeviceId = device.Id, At = message.At, Element = c.Element, Signal = c.Signal, Value = c.Value,
+                }));
+            (device.Elements, moved) = (after, true);
+        }
+        return (measured, moved);
+    }
+
+    /// <summary>Vrai s'il était silencieux.</summary>
+    private bool Heard(KiwibiDbContext db, Device device, Sensor sensor)
+    {
+        if (sensor.LastMessageAt is not { } at) return false;
+        if (device.LastSeenAt is null || device.LastSeenAt < at) device.LastSeenAt = at;
+        device.FirstSeenAt ??= sensor.CreatedAt > at ? at : sensor.CreatedAt;
+        if (device.Online || at <= clock.GetUtcNow() - TimeSpan.FromMinutes(sensor.SilentMinutes ?? sensor.UsualMinutes)) return false;
+        (device.Online, device.OffExpected) = (true, false);
+        db.Events.Add(new DeviceEvent { DeviceId = device.Id, At = at, Type = EventType.Online });
+        return true;
+    }
+
+    /// <summary>Son rythme, et ses messages les plus anciens : une fois lus, les derniers suffisent pour changer sa règle.</summary>
+    private static async Task UpkeepAsync(KiwibiDbContext db, Sensor sensor, CancellationToken stop)
+    {
+        var times = await db.SensorMessages.Where(m => m.SensorId == sensor.Id && !m.Pasted).OrderByDescending(m => m.Number).Take(RhythmOver).Select(m => m.At).ToListAsync(stop);
+        var usual = SensorRhythm.Limit(times);
+        if (usual != sensor.UsualMinutes) await db.Sensors.Where(s => s.Id == sensor.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.UsualMinutes, usual), stop);
+        await db.SensorMessages.Where(m => m.SensorId == sensor.Id && !m.Pasted && m.Number <= sensor.MessageCount - SensorMessage.KeptOnceRead && m.Number <= sensor.ReadCount)
+            .ExecuteDeleteAsync(stop);
+    }
+
+    /// <summary>Ceux que l'on croit là, et qui se taisent depuis trop longtemps.</summary>
+    private static IQueryable<Device> Silent(KiwibiDbContext db, IQueryable<Device> devices, DateTimeOffset now) =>
+        devices.Where(d => d.Bought && d.Online && db.Sensors.IgnoreQueryFilters()
+            .Any(s => s.Id == d.Id && (s.LastMessageAt ?? s.CreatedAt).AddMinutes(s.SilentMinutes ?? s.UsualMinutes) < now));
+
+    private async Task SilenceAsync(KiwibiDbContext db, CancellationToken stop)
+    {
+        var now = clock.GetUtcNow();
+        var devices = await Silent(db, db.Devices, now).ToListAsync(stop);
+        foreach (var device in devices)
+        {
+            device.Online = false;
+            db.Events.Add(new DeviceEvent { DeviceId = device.Id, At = now, Type = EventType.Offline });
+        }
+        await db.SaveChangesAsync(stop);
+        foreach (var device in devices) await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
+    }
+}

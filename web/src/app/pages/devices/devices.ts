@@ -11,6 +11,7 @@ import { Live } from '../../core/live';
 import { Device, DeviceList } from '../../core/models';
 import { DeviceElement, bulbOf, iconOf } from '../../core/elements';
 import { Park } from '../../core/park';
+import { refreshOnChange } from '../../core/refresh';
 import { Rooms, iconOfRoom } from '../../core/rooms';
 import { Session } from '../../core/session';
 import { Band } from '../../shared/band';
@@ -19,6 +20,9 @@ import { Pager } from '../../shared/pager';
 import { SearchBox } from '../../shared/search-box';
 import { Tab, TabBar } from '../../shared/tab-bar';
 import { Tidy } from '../rooms/tidy';
+import { SensorActions } from '../sensors/sensor-actions';
+import { SensorList } from '../sensors/sensor-list';
+import { Sensors } from '../../core/sensors';
 import { DeviceActions } from './device-actions';
 import { TranslatePipe } from '@ngx-translate/core';
 import { t } from '../../core/translation';
@@ -27,11 +31,11 @@ const states = ['all', 'online', 'offline'] as const;
 type State = (typeof states)[number];
 
 @Component({
-  imports: [Band, Fold, MoreMenu, Pager, RouterLink, SearchBox, TabBar, Tidy, TranslatePipe],
+  imports: [Band, Fold, MoreMenu, Pager, RouterLink, SearchBox, SensorList, TabBar, Tidy, TranslatePipe],
   templateUrl: './devices.html',
 })
 export class Devices {
-  /** La rubrique ouverte (« ?tab=rooms ») : la liste, ou le rangement par pièce. */
+  /** La rubrique ouverte (« ?tab=rooms ») : la liste, le rangement par pièce, ou les capteurs à qualifier. */
   readonly tab = input<string>();
   /** Le lieu choisi, gardé dans l'adresse : l'écran des lieux y renvoie. */
   readonly place = input<string>();
@@ -48,14 +52,20 @@ export class Devices {
   protected readonly park = inject(Park);
   protected readonly rooms = inject(Rooms);
   protected readonly session = inject(Session);
+  protected readonly sensors = inject(Sensors);
+  private readonly sensorActions = inject(SensorActions);
 
   protected readonly tabs = computed<readonly Tab[]>(() => [
     { code: 'list', name: t('Liste'), icon: 'bi-list-ul' },
-    { code: 'rooms', name: t('Rangement'), icon: 'bi-house-gear' },
+    ...(this.park.deviceCount() || this.tab() === 'rooms' ? [{ code: 'rooms', name: t('Rangement'), icon: 'bi-house-gear' }] : []),
+    ...(this.waiting() ? [{ code: 'sensors', name: t('À qualifier'), icon: 'bi-question-circle', count: this.waiting() }] : []),
   ]);
+  /** Les capteurs du commerce que Kiwibi ne sait pas encore lire : leur onglet n'existe que s'il y en a. */
+  protected readonly waiting = computed(() => this.sensors.all()?.length ?? 0);
   /** Ranger est réservé à ceux qui gèrent : les autres n'ont que la liste, sans onglets. */
-  protected readonly active = computed(() => (this.tab() === 'rooms' && this.session.canManage() ? 'rooms' : 'list'));
-  protected readonly tabbed = computed(() => this.active() === 'rooms' || (this.session.canManage() && !!this.park.deviceCount()));
+  protected readonly active = computed(() =>
+    this.tab() === 'rooms' && this.session.canManage() ? 'rooms' : this.tab() === 'sensors' && this.waiting() ? 'sensors' : 'list');
+  protected readonly tabbed = computed(() => this.active() !== 'list' || !!this.waiting() || (this.session.canManage() && !!this.park.deviceCount()));
 
   protected open(tab: string): void {
     // La liste se relit : des appareils ont pu changer de pièce.
@@ -72,7 +82,8 @@ export class Devices {
       { icon: 'bi-pencil', name: t('Modifier'), label: t('Modifier {{name}}', { name }), run: () => this.run(this.actions.edit(device)) },
       ...(this.park.positionOf(device) ? [{ icon: 'bi-map', name: t('Voir sur la carte'), label: t('Voir {{name}} sur la carte', { name }), link: '/map', params: { device: device.id } }] : []),
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
-      ...(!this.session.member() ? [] : device.linked ? [
+      // Ce qui est propre à un capteur du commerce est sur sa page.
+      ...(!this.session.member() || device.bought ? [] : device.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), label: t('Changer la clé de {{name}}', { name }), run: () => this.run(this.actions.renewKey(device)) },
         { icon: 'bi-plug', name: t('Délier la carte'), label: t('Délier la carte de {{name}}', { name }), run: () => this.run(this.actions.unlink(device)) },
       ] : [
@@ -159,6 +170,7 @@ export class Devices {
 
   constructor() {
     const live = inject(Live);
+    refreshOnChange(this.sensors.reload);
     effect(() => {
       if (live.changes() > 0) untracked(() => this.resource.reload());
     });
@@ -190,6 +202,10 @@ export class Devices {
   protected choosePlace(place: string): void {
     // Une pièce est dans un lieu : en changer la fait perdre.
     void this.router.navigate([], { queryParams: { place: place || null, room: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  protected async addSensor(): Promise<void> {
+    if (await this.sensorActions.add()) this.open('sensors');
   }
 
   /** Relit la liste si l'action a été faite. */

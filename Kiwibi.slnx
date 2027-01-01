@@ -5,6 +5,7 @@
     <Project Path="src/Kiwibi.Cloud/Kiwibi.Cloud.csproj" />
     <Project Path="src/Kiwibi.Core/Kiwibi.Core.csproj" />
     <Project Path="src/Kiwibi.Gateway/Kiwibi.Gateway.csproj" />
+    <Project Path="src/Kiwibi.Intake/Kiwibi.Intake.csproj" />
     <Project Path="src/Kiwibi.Sandbox/Kiwibi.Sandbox.csproj" />
   </Folder>
   <Folder Name="/tests/">

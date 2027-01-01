@@ -160,6 +160,8 @@ public sealed class Device : IAccountOwned, ITrashable
     public string? Category { get; set; }
     /// <summary>De quoi chiffrer ses messages, chiffré à son tour. Null : sa clé date d'avant, elle est à renouveler.</summary>
     public string? ProtectedSecret { get; set; }
+    /// <summary>Un capteur du commerce : ni clé, ni liaison par Mosquitto. Son accès et sa règle sont dans <see cref="Sensor"/>, sous le même identifiant.</summary>
+    public bool Bought { get; set; }
     /// <summary>Sa position propre ; vide, c'est celle de son lieu.</summary>
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
