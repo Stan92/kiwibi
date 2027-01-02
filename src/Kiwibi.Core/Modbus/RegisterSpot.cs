@@ -27,6 +27,8 @@ public sealed record RegisterSpot(RegisterArea Area, int Address, RegisterShape 
         _ => 1,
     };
 
+    public RegisterBlock Block => new(Area, Address, Count);
+
     private static bool HasBitsOnly(RegisterArea area) => area is RegisterArea.Coil or RegisterArea.Discrete;
 
     public override string ToString()
@@ -93,6 +95,39 @@ public sealed record RegisterSpot(RegisterArea Area, int Address, RegisterShape 
             _ => BinaryPrimitives.ReadDoubleBigEndian(bytes),
         };
         return double.IsFinite(value) ? value : null;
+    }
+
+    /// <summary>L'inverse de <see cref="Read"/> : ce qu'il faut écrire dans ces cases. Null si ce nombre n'y tient pas.</summary>
+    public ushort[]? Write(double value)
+    {
+        if (!double.IsFinite(value)) return null;
+        if (HasBitsOnly(Area)) return value is 0 or 1 ? [(ushort)value] : null;
+        Span<byte> bytes = stackalloc byte[Count * 2];
+        // Les bornes des grands entiers ne s'écrivent pas exactement en virgule flottante : la conversion les vérifie.
+        try
+        {
+            switch (Shape)
+            {
+                case RegisterShape.Int16: BinaryPrimitives.WriteInt16BigEndian(bytes, checked((short)value)); break;
+                case RegisterShape.UInt16: BinaryPrimitives.WriteUInt16BigEndian(bytes, checked((ushort)value)); break;
+                case RegisterShape.Int32: BinaryPrimitives.WriteInt32BigEndian(bytes, checked((int)value)); break;
+                case RegisterShape.UInt32: BinaryPrimitives.WriteUInt32BigEndian(bytes, checked((uint)value)); break;
+                case RegisterShape.Int64: BinaryPrimitives.WriteInt64BigEndian(bytes, checked((long)value)); break;
+                case RegisterShape.UInt64: BinaryPrimitives.WriteUInt64BigEndian(bytes, checked((ulong)value)); break;
+                case RegisterShape.Float32 when float.IsFinite((float)value): BinaryPrimitives.WriteSingleBigEndian(bytes, (float)value); break;
+                case RegisterShape.Float64: BinaryPrimitives.WriteDoubleBigEndian(bytes, value); break;
+                default: return null;
+            }
+        }
+        catch (OverflowException) { return null; }
+        var words = new ushort[Count];
+        for (var i = 0; i < Count; i++)
+        {
+            var word = BinaryPrimitives.ReadUInt16BigEndian(bytes[(i * 2)..]);
+            words[Order is RegisterOrder.Words or RegisterOrder.Both ? Count - 1 - i : i] =
+                Order is RegisterOrder.Bytes or RegisterOrder.Both ? BinaryPrimitives.ReverseEndianness(word) : word;
+        }
+        return words;
     }
 }
 

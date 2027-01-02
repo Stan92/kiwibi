@@ -2,6 +2,9 @@ using System.Text.Json;
 using Kiwibi.Core.Accounts;
 using Kiwibi.Demo;
 
+// « --machines » : de fausses machines Modbus, pour montrer Kiwibi sans matériel (deploy/modbus-demo).
+if (args is ["--machines", ..]) return await DemoMachines.RunAsync();
+
 // Fait vivre les cartes de démonstration décrites dans un fichier de réglages (voir demo.example.json), ou, sans
 // fichier, celles du compte de démonstration de Kiwibi d'après les variables KIWIBI_DEMO_* (conteneur « demo »).
 var file = args.FirstOrDefault() ?? "demo.json";

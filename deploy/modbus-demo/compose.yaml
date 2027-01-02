@@ -1,0 +1,41 @@
+# Trois machines Modbus simulées et leur boîtier : de quoi montrer Kiwibi sans aucun matériel. Mode d'emploi : LISEZMOI.md.
+# Aucun port n'est ouvert : les machines ne se voient que de leur boîtier, et lui seul va vers Kiwibi.
+name: kiwibi-modbus-demo
+
+services:
+  machines:
+    image: ${KIWIBI_IMAGE:-ghcr.io/stan92/kiwibi:latest}
+    restart: unless-stopped
+    entrypoint: ["dotnet", "demo/Kiwibi.Demo.dll", "--machines"]
+    healthcheck: { disable: true }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging: &logging
+      options: { max-size: 5m, max-file: "3" }
+
+  box:
+    image: ${GATEWAY_IMAGE:-ghcr.io/stan92/kiwibi-gateway:latest}
+    restart: unless-stopped
+    depends_on: [machines]
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      Kiwibi__Machines__Code: ${KIWIBI_CODE:?à définir dans .env}
+      Kiwibi__Machines__Hosts__0: machines:5021
+      Kiwibi__Machines__Hosts__1: machines:5022
+      Kiwibi__Machines__Hosts__2: machines:5023
+      # Elles sont fausses : les commander ne risque rien.
+      Kiwibi__Machines__Writes: "true"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging: *logging
+
+volumes:
+  data:

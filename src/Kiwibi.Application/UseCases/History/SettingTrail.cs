@@ -140,6 +140,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
             case Account when entry.State != EntityState.Modified:
             case AiKey when entry.State == EntityState.Modified:
             case PlaceMode when entry.State == EntityState.Deleted:
+            case Machine when entry.State != EntityState.Modified:   // son appareil est déjà noté
                 return null;
             // Réglés pour la première fois, les modes ne créent pas le lieu.
             case PlaceMode:
@@ -171,6 +172,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
         PlaceMode m => new(m.AccountId, ChangeSubject.Place, m.PlaceId.ToString(), await names.PlaceAsync(m.PlaceId, stop), [m.PlaceId]),
         Room r => new(r.AccountId, ChangeSubject.Room, r.Id.ToString(), r.Name, [r.PlaceId]),
         Device d => new(d.AccountId, ChangeSubject.Device, d.Id, d.Name, [d.PlaceId]),
+        Machine m => new(m.AccountId, ChangeSubject.Device, m.DeviceId, await names.DeviceAsync(m.DeviceId, stop), await names.PlacesOfAsync(m.DeviceId, stop)),
         Membership m => new(m.AccountId, ChangeSubject.Member, m.UserId.ToString(), await names.UserAsync(m.UserId, stop),
             await names.MemberPlacesAsync(m.AccountId, m.UserId, stop)),
         AlertRule r => new(r.AccountId, ChangeSubject.Rule, r.Id.ToString(), r.Name,

@@ -88,7 +88,7 @@ public sealed class CommandTools(
                 return new
                 {
                     o.Code, o.Name, o.Group, o.Warning, about = found.Ai.About(o), forElement = Elements.Split(o.Code) is not null ? true : (bool?)null,
-                    forDuration = Timed.Fits(o) ? true : (bool?)null,
+                    forDuration = Timed.Fits(o) ? true : (bool?)null, nowOnly = o.Manual ? true : (bool?)null,
                     values = o.Parameters.Select(p => new
                     {
                         p.Code, p.Name, p.Kind, p.Required, p.Min, p.Max, p.Unit,
@@ -211,7 +211,7 @@ public sealed class CommandTools(
         var (ready, refused) = await ReadAsync(device, command, values, element, stop, later: when is not null);
         if (ready is null) return refused!;
         var (found, known, data) = ready;
-        if (when is not null && !Elements.CanPlan(known.Code)) return ProposalDrafts.Refused("Cette commande ne se programme pas.");
+        if (when is not null && (known.Manual || !Elements.CanPlan(known.Code))) return ProposalDrafts.Refused("Cette commande ne se programme pas.");
         if (minutes is { } length && TimedRefusal(found, known, data, length) is { } untimed) return ProposalDrafts.Refused(untimed);
         var target = ReadingTools.ElementsOf(found.Elements, found.Contract, found.Ai)?.FirstOrDefault(e => e.Id == data.GetValueOrDefault(Elements.DataKey));
         var all = data.GetValueOrDefault(Elements.DataKey) == Elements.All ? DeviceOrders.ElementName(found, known.Code, Elements.All) : null;
@@ -260,7 +260,7 @@ public sealed class CommandTools(
         var catalog = await catalogs.GetAsync(stop);
         if (catalog.For(found.Contract).FindOrder(command) is not { } known || AvailableOf(found, catalog).All(o => o.Code != known.Code))
             return (null, ProposalDrafts.Refused("Cet appareil n'a pas cette commande : lis-les avec list_commands."));
-        if (!DeviceOrders.CanPrepare(known)) return (null, ProposalDrafts.Refused("Cette commande ne se propose pas ici : elle se fait sur la page de l'appareil."));
+        if (!DeviceOrders.CanPrepare(known) || known.Unassisted) return (null, ProposalDrafts.Refused("Cette commande ne se propose pas ici : elle se fait sur la page de l'appareil."));
 
         var order = known.WithChoices(found.State);
         var data = order.Current(found.State);   // « le réveil à 7 h » garde ses jours
@@ -295,7 +295,7 @@ public sealed class CommandTools(
             .Concat(own.Orders.Where(o => Elements.Split(o.Code) is var (kind, _) && kinds.Contains(kind)));
     }
 
-    private static IEnumerable<Order> ProposableOf(Device device, Catalog catalog) => AvailableOf(device, catalog).Where(DeviceOrders.CanPrepare);
+    private static IEnumerable<Order> ProposableOf(Device device, Catalog catalog) => AvailableOf(device, catalog).Where(o => DeviceOrders.CanPrepare(o) && !o.Unassisted);
 
     /// <summary>Ses valeurs, sans les textes : ils ont pu être écrits par quelqu'un d'autre.</summary>
     private static Dictionary<string, string> ShortOf(Schedule schedule, Catalog catalog, AiView ai) =>

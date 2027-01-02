@@ -1,5 +1,5 @@
 # Le boîtier Modbus, près de la machine : un Raspberry Pi 64 bits, ou tout ordinateur avec Docker.
-# Aucun port n'est ouvert : il va vers la machine et vers Kiwibi, jamais l'inverse. Il ne fait que lire.
+# Aucun port n'est ouvert : il va vers la machine et vers Kiwibi, jamais l'inverse. Au départ, il ne fait que lire.
 name: kiwibi-modbus
 
 services:
@@ -12,6 +12,9 @@ services:
       Kiwibi__Machines__Ports__0: /dev/modbus
       # Une machine du réseau local, en plus de l'adaptateur. Vide : aucune.
       Kiwibi__Machines__Hosts__0: ${MACHINE_HOST:-}
+      # « true » : il peut aussi écrire dans les machines que Kiwibi aura permis de commander, réglage par réglage. Un mauvais
+      # ordre peut abîmer une machine, ou blesser : ne le permettez que si vous savez ce qu'elle fait.
+      Kiwibi__Machines__Writes: ${MACHINE_WRITES:-false}
     devices:
       - ${MODBUS_ADAPTER:?à définir dans .env}:/dev/modbus
     # Le groupe « dialout », qui a le droit d'ouvrir un adaptateur série.

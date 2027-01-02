@@ -12,7 +12,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Kiwibi.Application.Machines;
 
 /// <summary>Un boîtier qui sait lire des machines, et ses lignes.</summary>
-public sealed record MachineBoxView(string Id, string Name, Guid PlaceId, bool Online, List<MachineLine> Lines);
+/// <param name="Writes">Il peut aussi y écrire : réglé sur place, Kiwibi n'y change rien.</param>
+public sealed record MachineBoxView(string Id, string Name, Guid PlaceId, bool Online, List<MachineLine> Lines, bool Writes);
 
 /// <summary>Comment joindre une machine, avant de l'ajouter ou ensuite.</summary>
 public sealed record MachineWay(string? BoxId, string? Line, int Unit, int Speed, string? Parity, int StopBits)
@@ -35,7 +36,7 @@ public sealed class ListMachineBoxesHandler(KiwibiDbContext db, CurrentAccount c
         if (current.Role > MemberRole.Administrator || current.Kind == AccountKind.Sandbox) return null;
         var boxes = await db.Devices.AsNoTracking().Where(d => d.Capabilities.Contains(MachineTalk.Read))
             .OrderByDescending(d => d.Online).ThenBy(d => d.Name).Select(d => new { d.Id, d.Name, d.PlaceId, d.Online, d.State }).ToListAsync(stop);
-        return [.. boxes.Select(b => new MachineBoxView(b.Id, b.Name, b.PlaceId, b.Online, MachineTalk.ReadLines(b.State.GetValueOrDefault(MachineTalk.Lines))))];
+        return [.. boxes.Select(b => new MachineBoxView(b.Id, b.Name, b.PlaceId, b.Online, MachineTalk.ReadLines(b.State.GetValueOrDefault(MachineTalk.Lines)), MachineBoxes.Writes(b.State)))];
     }
 }
 
@@ -43,6 +44,8 @@ public sealed class ListMachineBoxesHandler(KiwibiDbContext db, CurrentAccount c
 public sealed class MachineBoxes(KiwibiDbContext db, MachineQuestions questions)
 {
     internal static readonly Error Quiet = new(ErrorKind.Conflict, T("Le boîtier n'a pas répondu. Réessayez dans un instant."));
+
+    internal static bool Writes(IReadOnlyDictionary<string, string> state) => state.GetValueOrDefault(MachineTalk.Writes) == "on";
 
     /// <summary>Un boîtier en ligne, et cette ligne parmi les siennes.</summary>
     public async Task<Result<Device>> FindAsync(string? id, string? line, CancellationToken stop)
@@ -108,15 +111,17 @@ public sealed class ReadMachineCellsHandler(MachineBoxes boxes) : ICommandHandle
 public sealed record MachineGuessView(string Spot, RegisterArea Area, int Address, double Factor, double Value, bool Likely);
 
 /// <param name="Silent">La machine n'a pas répondu du tout. Sinon, sans lecture possible, elle refuse ce numéro.</param>
-public sealed record MachineGuessesView(bool Silent, List<MachineGuessView> Guesses);
+/// <param name="Unread">Pour un bouton : les cases qu'elle ne montre pas, et qui s'écrivent peut-être quand même.</param>
+public sealed record MachineGuessesView(bool Silent, List<MachineGuessView> Guesses, List<string> Unread);
 
 /// <summary>Lit une valeur d'après son numéro dans la notice, et propose les façons de la comprendre.</summary>
 /// <param name="Measure">Ce que la personne cherche. Null : une mesure à elle.</param>
 /// <param name="State">Elle cherche un état : marche, ouverture, alerte.</param>
 /// <param name="Area">Une case trouvée en explorant : sa table est déjà connue, et son numéro est le vrai. Null : toutes.</param>
+/// <param name="Writable">Elle cherche ce qu'elle pourra régler : seulement les deux tables qui s'écrivent.</param>
 [AllowedFor(MemberRole.Administrator)]
 [NotInSandbox]
-public sealed record GuessMachineValue(MachineWay Way, string? Number, string? Measure, string? Unit, bool State, RegisterArea? Area = null);
+public sealed record GuessMachineValue(MachineWay Way, string? Number, string? Measure, string? Unit, bool State, RegisterArea? Area = null, bool Writable = false);
 
 public sealed class GuessMachineValueHandler(MachineBoxes boxes) : ICommandHandler<GuessMachineValue, MachineGuessesView>
 {
@@ -130,24 +135,27 @@ public sealed class GuessMachineValueHandler(MachineBoxes boxes) : ICommandHandl
         if (command.Area is { } area) places = [(area, places[^1].Address)];
         else if (command.State)
             places = [.. places, .. places.Select(p => p.Address).Distinct().SelectMany(a => new[] { (RegisterArea.Coil, a), (RegisterArea.Discrete, a) })];
+        if (command.Writable) places = [.. places.Where(p => p.Area is RegisterArea.Holding or RegisterArea.Coil)];
+        if (places.Count == 0) return Error.Invalid(T("Ce numéro est celui d'une mesure : elle se lit, et ne se règle pas."));
         List<RegisterBlock> blocks = [.. places.SelectMany(p => (command.State ? [1] : Sizes).Where(s => p.Address + s - 1 <= RegisterSpot.MaxAddress)
             .Select(s => new RegisterBlock(p.Area, p.Address, s))).Take(MachineTalk.MaxBlocks)];
         var read = await boxes.ReadAsync(command.Way, blocks, stop);
         if (read.Value is not { } answers) return read.Error!;
-        if (answers.Words is not { } words) return new MachineGuessesView(true, []);
+        if (answers.Words is not { } words) return new MachineGuessesView(true, [], []);
 
         var guesses = blocks.Zip(words).Where(a => a.Second is not null).DistinctBy(a => (a.First.Area, a.First.Start)).SelectMany(a => command.State
             ? [Raw(a.First, a.Second![0])]
             : RegisterGuesses.Of(a.First.Area, a.First.Start, a.Second, command.Measure, command.Unit)
                 .Select(g => new MachineGuessView(g.Spot.ToString(), g.Spot.Area, g.Spot.Address, g.Factor, g.Value, g.Likely)));
-        return new MachineGuessesView(false, [.. guesses.OrderByDescending(g => g.Likely).Take(RegisterGuesses.Most)]);
+        List<string> unread = command is { Writable: true, State: true }
+            ? [.. blocks.Zip(words).Where(a => a.Second is null).Select(a => StateSpot(a.First).ToString()).Distinct()] : [];
+        return new MachineGuessesView(false, [.. guesses.OrderByDescending(g => g.Likely).Take(RegisterGuesses.Most)], unread);
     }
 
-    private static MachineGuessView Raw(RegisterBlock block, ushort word)
-    {
-        var shape = block.Area is RegisterArea.Coil or RegisterArea.Discrete ? RegisterShape.Bit : RegisterShape.UInt16;
-        return new(new RegisterSpot(block.Area, block.Start, shape).ToString(), block.Area, block.Start, 1, word, word <= 1);
-    }
+    private static MachineGuessView Raw(RegisterBlock block, ushort word) => new(StateSpot(block).ToString(), block.Area, block.Start, 1, word, word <= 1);
+
+    private static RegisterSpot StateSpot(RegisterBlock block) =>
+        new(block.Area, block.Start, block.Area is RegisterArea.Coil or RegisterArea.Discrete ? RegisterShape.Bit : RegisterShape.UInt16);
 }
 
 /// <summary>Les adresses qui répondent, et la suite à essayer.</summary>

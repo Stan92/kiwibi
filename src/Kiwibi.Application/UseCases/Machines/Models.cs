@@ -36,7 +36,7 @@ public sealed class SearchMachineModelsHandler(CurrentAccount current, IModelLib
 }
 
 /// <param name="Values">De quoi choisir ; les sortes de mesures et d'états sont celles des capteurs du commerce.</param>
-public sealed record MachineModelView(string Name, int Unit, int Speed, string Parity, int StopBits, List<ModelValue> Values);
+public sealed record MachineModelView(string Name, int Unit, int Speed, string Parity, int StopBits, List<ModelValue> Values, List<MachineControl> Controls);
 
 [AllowedFor(MemberRole.Administrator)]
 [NotInSandbox]
@@ -50,7 +50,7 @@ public sealed class OpenMachineModelHandler(IModelLibrary? library = null) : ICo
     public async Task<Result<MachineModelView>> HandleAsync(OpenMachineModel command, CancellationToken stop)
     {
         if (library is null || await library.OpenAsync(command.Id, stop) is not { } model) return Error.NotFound;
-        return new MachineModelView(model.Name, model.Unit, model.Speed, model.Parity, model.StopBits, [.. model.Values.Take(MaxValues)]);
+        return new MachineModelView(model.Name, model.Unit, model.Speed, model.Parity, model.StopBits, [.. model.Values.Take(MaxValues)], [.. model.Controls.Take(MaxValues)]);
     }
 }
 

@@ -171,7 +171,7 @@ export function startBox(connection: string, port: number) {
   const folder = mkdtempSync(join(tmpdir(), 'kiwibi-box-'));
   const box = spawn('dotnet', ['bin/Debug/net10.0/Kiwibi.Gateway.dll'], {
     cwd: '../src/Kiwibi.Gateway', stdio: 'ignore',
-    env: { ...process.env, Kiwibi__DataDirectory: folder, Kiwibi__Machines__Code: connection, Kiwibi__Machines__Hosts__0: `127.0.0.1:${port}` },
+    env: { ...process.env, Kiwibi__DataDirectory: folder, Kiwibi__Machines__Code: connection, Kiwibi__Machines__Hosts__0: `127.0.0.1:${port}`, Kiwibi__Machines__Writes: 'true' },
   });
   return {
     /** Ses fils débranchés. */

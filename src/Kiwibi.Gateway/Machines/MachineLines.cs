@@ -64,8 +64,7 @@ public sealed class NetworkWire(string host) : IMachineWire
 }
 
 /// <summary>
-/// Pose les questions d'une ligne, une seule à la fois : deux machines sur les mêmes fils se couperaient la parole. Ce
-/// programme ne sait que lire : aucune fonction d'écriture de Modbus n'y est appelée.
+/// Parle aux machines d'une ligne, une seule à la fois : deux machines sur les mêmes fils se couperaient la parole.
 /// </summary>
 public sealed class MachineLineReader(IMachineWire wire) : IDisposable
 {
@@ -79,16 +78,37 @@ public sealed class MachineLineReader(IMachineWire wire) : IDisposable
     public MachineLine Line => wire.Line;
 
     /// <exception cref="MachineException">Elle n'a pas répondu, ou elle refuse cette question.</exception>
-    public async Task<ushort[]> ReadAsync(MachineReach reach, RegisterBlock block, CancellationToken stop, TimeSpan? patience = null)
+    public Task<ushort[]> ReadAsync(MachineReach reach, RegisterBlock block, CancellationToken stop, TimeSpan? patience = null) =>
+        AskAsync(reach, client => Read(client, (byte)reach.Unit, block), patience ?? Patience, stop);
+
+    /// <summary>Écrit ces cases, une seule fois : sans réponse, personne ne sait si la machine a obéi. À relire ensuite.</summary>
+    /// <param name="until">Après cette heure, rien n'est écrit : d'autres questions ont pu faire attendre celle-ci.</param>
+    /// <returns>Faux : trop tard.</returns>
+    /// <exception cref="MachineException">Elle n'a pas répondu, ou elle refuse.</exception>
+    public Task<bool> WriteAsync(MachineReach reach, RegisterSpot spot, ushort[] words, DateTimeOffset until, CancellationToken stop) =>
+        AskAsync(reach, client =>
+        {
+            if (DateTimeOffset.UtcNow > until) return false;
+            var (unit, address) = ((byte)reach.Unit, (ushort)spot.Address);
+            var bytes = new byte[words.Length * 2];
+            for (var i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(i * 2), words[i]);
+            // Une seule case : la fonction que toutes les machines connaissent. Plusieurs : toutes ensemble, jamais la moitié d'un nombre.
+            if (spot.Area == RegisterArea.Coil) client.WriteSingleCoil(unit, address, words[0] != 0);
+            else if (words.Length == 1) client.WriteSingleRegister(unit, address, bytes);
+            else client.WriteMultipleRegisters(unit, address, bytes);
+            return true;
+        }, Patience, stop);
+
+    private async Task<T> AskAsync<T>(MachineReach reach, Func<ModbusClient, T> ask, TimeSpan patience, CancellationToken stop)
     {
         await _turn.WaitAsync(stop);
         try
         {
             // Sur les mêmes fils, deux machines peuvent parler à deux vitesses ; changer d'adresse ne demande rien.
-            var settings = (Reach: reach with { Unit = 0 }, Patience: patience ?? Patience);
+            var settings = (Reach: reach with { Unit = 0 }, Patience: patience);
             if (_open is { } last && (last.Reach != settings.Reach || last.Patience != settings.Patience || !last.Client.IsConnected)) Close();
-            // Ouvrir et lire bloquent : pas dans la file commune des tâches.
-            return await Task.Run(() => Read(settings, reach.Unit, block), stop);
+            // Ouvrir et attendre bloquent : pas dans la file commune des tâches.
+            return await Task.Run(() => Ask(settings, ask), stop);
         }
         finally
         {
@@ -97,24 +117,25 @@ public sealed class MachineLineReader(IMachineWire wire) : IDisposable
         }
     }
 
-    private ushort[] Read((MachineReach Reach, TimeSpan Patience) settings, int unit, RegisterBlock block)
+    private static ushort[] Read(ModbusClient client, byte unit, RegisterBlock block)
     {
-        try
+        var (start, count) = ((ushort)block.Start, (ushort)block.Count);
+        if (block.Area is RegisterArea.Coil or RegisterArea.Discrete)
         {
-            var client = (_open ??= (settings.Reach, settings.Patience, wire.Open(settings.Reach, settings.Patience))).Client;
-            var (id, start, count) = ((byte)unit, (ushort)block.Start, (ushort)block.Count);
-            if (block.Area is RegisterArea.Coil or RegisterArea.Discrete)
-            {
-                var bits = block.Area == RegisterArea.Coil ? client.ReadCoils(id, start, count) : client.ReadDiscreteInputs(id, start, count);
-                var all = new ushort[block.Count];
-                for (var i = 0; i < all.Length; i++) all[i] = (ushort)(bits[i / 8] >> i % 8 & 1);
-                return all;
-            }
-            var bytes = block.Area == RegisterArea.Input ? client.ReadInputRegisters(id, start, count) : client.ReadHoldingRegisters(id, start, count);
-            var words = new ushort[block.Count];
-            for (var i = 0; i < words.Length; i++) words[i] = BinaryPrimitives.ReadUInt16BigEndian(bytes[(i * 2)..]);
-            return words;
+            var bits = block.Area == RegisterArea.Coil ? client.ReadCoils(unit, start, count) : client.ReadDiscreteInputs(unit, start, count);
+            var all = new ushort[block.Count];
+            for (var i = 0; i < all.Length; i++) all[i] = (ushort)(bits[i / 8] >> i % 8 & 1);
+            return all;
         }
+        var bytes = block.Area == RegisterArea.Input ? client.ReadInputRegisters(unit, start, count) : client.ReadHoldingRegisters(unit, start, count);
+        var words = new ushort[block.Count];
+        for (var i = 0; i < words.Length; i++) words[i] = BinaryPrimitives.ReadUInt16BigEndian(bytes[(i * 2)..]);
+        return words;
+    }
+
+    private T Ask<T>((MachineReach Reach, TimeSpan Patience) settings, Func<ModbusClient, T> ask)
+    {
+        try { return ask((_open ??= (settings.Reach, settings.Patience, wire.Open(settings.Reach, settings.Patience))).Client); }
         // Elle a répondu, pour dire non : la ligne va bien.
         catch (ModbusException e) when (e.ExceptionCode is >= ModbusExceptionCode.IllegalFunction and <= ModbusExceptionCode.ServerDeviceFailure)
         {

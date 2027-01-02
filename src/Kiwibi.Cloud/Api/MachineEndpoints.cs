@@ -6,6 +6,7 @@ namespace Kiwibi.Cloud.Api;
 
 public sealed record MachineRequest(string? BoxId, string? Name, Guid PlaceId, MachineSheet? Sheet);
 public sealed record MachineMoveRequest(string? BoxId, string? Line);
+public sealed record MachineControlsRequest(bool Allowed, string? Password);
 
 /// <summary>Les machines Modbus et les boîtiers qui les lisent : jamais pendant une assistance (aucune adresse n'est marquée pour elle).</summary>
 public static class MachineEndpoints
@@ -33,6 +34,8 @@ public static class MachineEndpoints
             await handler.HandleAsync(new GetMachine(id), stop) is { } found ? Results.Ok(found) : Results.NotFound());
         api.MapPut("/machines/{id}", async (string id, MachineSheet r, ICommandHandler<UpdateMachine, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new UpdateMachine(id, r), stop)).ToHttp());
+        api.MapPut("/machines/{id}/controls", async (string id, MachineControlsRequest r, ICommandHandler<AllowMachineControls, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new AllowMachineControls(id, r.Allowed, r.Password), stop)).ToHttp());
         api.MapPost("/machines/{id}/move", async (string id, MachineMoveRequest r, ICommandHandler<MoveMachine, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new MoveMachine(id, r.BoxId, r.Line), stop)).ToHttp());
     }

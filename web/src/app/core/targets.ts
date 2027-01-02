@@ -22,7 +22,7 @@ interface Card {
 
 /** Même règle que le serveur : renommer un élément, ou le retirer, se fait devant l'écran. */
 const canPlan = (order: Order): boolean =>
-  canPrepare(order) && ![lightCodes.name, lightCodes.remove].includes(split(order.code)?.code ?? '');
+  canPrepare(order) && !order.manual && ![lightCodes.name, lightCodes.remove].includes(split(order.code)?.code ?? '');
 
 /** « Allumée : oui ou non » décrit un état. Pour une commande, on choisit un geste : allumer, ou éteindre. */
 export function asAction(order: Order): Order {

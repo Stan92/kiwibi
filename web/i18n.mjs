@@ -52,8 +52,8 @@ function filesOf(main) {
 
 /** Les clés d'un fichier. Dans un modèle écrit dans un littéral de gabarit, « \\' » vaut « ' ». */
 function keysOf(file) {
-  // Sans les commentaires, qui donnent des exemples.
-  const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  // Sans les commentaires, qui donnent des exemples. « by-id/* » ou « image/* » n'en ouvre pas un.
+  const text = readFileSync(file, 'utf8').replace(/(?<!\S)\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const keys = new Set();
   const unescape = (s) => s.replace(/\\+(['"`\\])/g, '$1');
   const quoted = String.raw`(["'])((?:\\+.|(?!\1)[^\\])*)\1`;

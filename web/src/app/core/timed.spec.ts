@@ -15,6 +15,11 @@ describe('durées', () => {
     expect(['text', 'drawing', 'time'].some((kind) => canTime(order(kind)))).toBe(false);
   });
 
+  it("ne valent pas pour une commande réservée à la main", () => {
+    const manual = { ...order('number'), manual: true } as Order;
+    expect(canTime(manual)).toBe(false);
+  });
+
   it("partent de l'inverse d'une bascule, sinon de la valeur en vigueur", () => {
     expect(timedStart(order('switch', 'state'), { state: 'off' })).toEqual({ state: 'on' });
     expect(timedStart(order('number'), { value: '40' })).toEqual({ value: '40' });

@@ -261,10 +261,11 @@ const box: GuideStep[] = [
     text: [
       { say: mark("Cherchez son modèle : s'il est connu, ses valeurs sont déjà prêtes. Sinon, Kiwibi explore la machine avec vous, ou lit les numéros de sa notice.") },
     ],
-    careful: mark('Kiwibi ne fait que lire la machine : il ne peut rien y dérégler.'),
+    careful: mark('Au départ, Kiwibi ne fait que lire la machine : il ne peut rien y dérégler. Vous pourrez permettre de la commander, plus tard, réglage par réglage.'),
     troubles: [
       { seen: mark('La machine ne répond pas'), answer: mark("Kiwibi vous montre quoi vérifier, et sait chercher son adresse et sa vitesse à votre place.") },
       { seen: mark("Les valeurs n'ont aucun sens"), answer: mark("Ce n'est sans doute pas le bon modèle. Retirez-les, puis explorez la machine.") },
+      { seen: mark('Je veux aussi la commander'), answer: mark("Sur la page de la machine : « Autres actions », puis « La commander ». Kiwibi vous dit quoi régler sur le boîtier.") },
     ],
   },
 ];
@@ -595,7 +596,7 @@ export const guides: Guide[] = [
   },
   {
     code: 'machine', name: mark('Machine Modbus'), scheme: 'computer', ways: machineWays,
-    intro: mark("Chambre froide, pompe, compteur, onduleur : beaucoup de machines parlent Modbus. Un petit ordinateur branché à côté lit leurs valeurs et les envoie à Kiwibi, sans jamais rien y changer."),
+    intro: mark("Chambre froide, pompe, compteur, onduleur : beaucoup de machines parlent Modbus. Un petit ordinateur branché à côté lit leurs valeurs et les envoie à Kiwibi. Si vous le permettez, il peut aussi changer leurs réglages."),
     question: mark('Avez-vous déjà un petit ordinateur toujours allumé ?'),
   },
   {

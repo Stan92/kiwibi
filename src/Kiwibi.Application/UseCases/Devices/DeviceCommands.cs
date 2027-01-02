@@ -340,12 +340,15 @@ internal static class DeviceOrders
     internal static bool CanPrepare(Order order) => order is { Internal: false, Code: not Order.Shutdown }
         && order.Parameters.All(p => p.Kind is not (ParameterKind.Drawing or ParameterKind.Stations));
 
+    internal static readonly Error ByHand = Error.Invalid(T("Cette commande n'est pas permise aux automatismes."));
+
     /// <summary>Comme <see cref="Read"/>, pour une commande qui partira plus tard.</summary>
     internal static Result<(Order Order, Dictionary<string, string> Data)> ReadLater(
         Device device, Catalog catalog, string? type, IReadOnlyDictionary<string, string>? given)
     {
         var read = Read(device, catalog, type, given, later: true);
         if (read.Error is not null) return read;
+        if (read.Value.Order.Manual) return ByHand;
         if (!CanPrepare(read.Value.Order) || !Elements.CanPlan(read.Value.Order.Code))
             return Error.Invalid(T("Cette commande ne se programme pas."));
         // Les choix annoncés par la carte elle-même : ses stations de radio, par exemple.
@@ -367,6 +370,9 @@ public sealed class SendDeviceCommandHandler(
     : ICommandHandler<SendDeviceCommand, DeviceCommandView>
 {
     private static readonly Error Offline = new(ErrorKind.Conflict, T("Cet appareil est hors ligne : il ne peut rien recevoir pour l'instant."));
+    /// <summary>Entre deux écritures d'une même case par un automatisme.</summary>
+    private static readonly TimeSpan MachineRest = TimeSpan.FromMinutes(1);
+    private static readonly Error TooSoon = new(ErrorKind.Conflict, T("Un automatisme a déjà réglé cette machine il y a moins d'une minute."));
     internal static readonly Error Untimed = Error.Invalid(T("Cette commande ne se donne pas pour une durée."));
     internal static readonly Error Unknown = Error.Invalid(T("La carte n'annonce pas la valeur actuelle de ce réglage : Kiwibi ne saurait pas la remettre."));
 
@@ -386,6 +392,16 @@ public sealed class SendDeviceCommandHandler(
             if (!Timed.Fits(kind) || !DeviceOrders.CanPrepare(kind)) return Untimed;
             if (command.TimeZone is not { Length: > 0 and <= 64 } name || !TimeZoneInfo.TryFindSystemTimeZoneById(name, out zone))
                 return Error.Invalid(T("Ce fuseau horaire n'existe pas."));
+        }
+        // Une permission retirée depuis arrête ce qui était prévu ; la fin d'une durée, elle, remet tout en ordre.
+        if (kind.Manual && command is { Scheduled: true, Ending: false }) return DeviceOrders.ByHand;
+        if (await db.Machines.AnyAsync(m => m.DeviceId == device.Id, stop))
+        {
+            // Une machine ne se commande pas à la place du client.
+            if (current.Assistance is not null) return Error.Forbidden;
+            // Beaucoup gardent leurs réglages dans une mémoire qui s'use : un automatisme qui s'emballe ne doit pas l'épuiser.
+            var since = clock.GetUtcNow() - MachineRest;
+            if (command is { Scheduled: true, Ending: false } && await db.Commands.AnyAsync(c => c.DeviceId == device.Id && c.Type == kind.Code && c.Scheduled && c.CreatedAt > since, stop)) return TooSoon;
         }
         // Personne n'attend devant un écran qu'une carte revienne : mieux vaut le dire tout de suite.
         if (!device.Online) return Offline;

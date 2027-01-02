@@ -9,7 +9,7 @@ public static class Timed
     public const int MinMinutes = 1, MaxMinutes = 24 * 60;
 
     /// <summary>Un réglage dont la carte annonce la valeur : sans elle, Kiwibi ne saurait pas quoi remettre.</summary>
-    public static bool Fits(Order order) => order.Parameters.Length > 0
+    public static bool Fits(Order order) => !order.Manual && order.Parameters.Length > 0
         && order.Parameters.All(p => p.Kind is ParameterKind.Switch or ParameterKind.Number or ParameterKind.Choice or ParameterKind.Color);
 
     public static Text? Check(int minutes) =>

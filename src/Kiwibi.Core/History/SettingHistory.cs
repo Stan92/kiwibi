@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using Kiwibi.Core.Languages;
+using Kiwibi.Core.Modbus;
 using Kiwibi.Core.Walls;
 using static Kiwibi.Core.Languages.Text;
 
@@ -150,6 +151,9 @@ public static class SettingHistory
             new("about-accepted", T("Descriptions montrées à l'assistant"), FieldKind.Hidden, "AboutAccepted"),
             new("abouts", T("Descriptions écrites dans Kiwibi"), FieldKind.Count, "Abouts"),
             new("live", T("Direct allumé"), FieldKind.Flag, "LiveAllowed") { OffByDefault = true },
+            // Une machine Modbus : voir Machine.Sheet.
+            new("machine-controls", T("Commandes de la machine permises"), FieldKind.Flag, "Sheet") { OffByDefault = true },
+            new("machine-sheet", T("Description de la machine"), FieldKind.Hidden, "Sheet"),
         ],
         [ChangeSubject.Member] =
         [
@@ -333,6 +337,9 @@ public static class SettingHistory
         // Une liste vide n'est pas une valeur : rien à dire à la création, « 2 → — » quand elle se vide.
         _ when field.Kind == FieldKind.Count => (value is ICollection c ? c.Count : value is IEnumerable e ? e.Cast<object?>().Count() : 1) is var n and > 0
             ? n.ToString(CultureInfo.InvariantCulture) : null,
+        MachineSheet sheet when field.Kind == FieldKind.Flag => sheet.Commanded ? "true" : "false",
+        // L'accord a son propre champ.
+        MachineSheet sheet => JsonSerializer.Serialize(sheet with { Commanded = false }),
         string s => s,
         bool b => b ? "true" : "false",
         byte[] bytes => Convert.ToBase64String(bytes),
