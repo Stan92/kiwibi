@@ -5,9 +5,12 @@ Une chambre froide, un compteur électrique et une pompe, qui parlent Modbus com
 ## Les mettre en route
 
 1. Dans Kiwibi, ajoutez une carte nommée « Boîtier de démonstration », et copiez son code de connexion.
-2. Dans ce dossier, créez le fichier `.env` avec une ligne : `KIWIBI_CODE='le code copié'`.
-3. Lancez `docker compose up -d`. Le boîtier passe en ligne dans Kiwibi.
-4. « Ajouter », « Une machine Modbus », choisissez la ligne de la machine, puis « Décrire la machine », « J'ai la notice ».
+2. Dans ce dossier, préparez l'image de Kiwibi, qui contient les machines :
+   - sur le serveur où Kiwibi tourne déjà : `grep -E '^KIWIBI_(IMAGE|VERSION)=' /opt/kiwibi/.env > .env` ;
+   - ailleurs, à la racine du dépôt : `docker build -t kiwibi .`.
+3. Ajoutez au fichier `.env` la ligne `KIWIBI_CODE='le code copié'`.
+4. Lancez `docker compose up -d`. Le boîtier passe en ligne dans Kiwibi.
+5. « Ajouter », « Une machine Modbus », choisissez la ligne de la machine, puis « Décrire la machine », « J'ai la notice ».
 
 Toutes ont l'adresse 1. Voici leurs notices.
 

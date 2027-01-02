@@ -2286,6 +2286,7 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .kb-guide-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .kb-guide-care { background: var(--kb-warn-tint); .bi { color: var(--kb-warn); } }
+.kb-film { display: block; width: 100%; max-width: 32rem; aspect-ratio: 1; margin-inline: auto; border-radius: .75rem; background: var(--kb-bar); }
 .kb-guide .kb-guide-rail { margin: 0; }
 .kb-guide .kb-ways a { text-decoration: none; }
 // Une commande se voit en entier, sur autant de lignes qu'il faut.
