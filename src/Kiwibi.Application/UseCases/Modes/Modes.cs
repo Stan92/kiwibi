@@ -175,7 +175,7 @@ public sealed class ChangeModeHandler(
 }
 
 /// <summary>Écrit un changement de mode, quelle qu'en soit la cause.</summary>
-public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAccountNotifier notifier, Scenarios.ScenarioRunner scenarios)
+public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAccountNotifier notifier, Scenarios.ScenarioRunner scenarios, Cameras.SurveillanceClock cameras)
 {
     /// <returns>Faux si le mode a changé entre-temps : rien n'est alors écrit.</returns>
     internal async Task<bool> ChangeAsync(PlaceMode known, HouseMode to, DateTimeOffset? until, ModeOrigin origin, DateTimeOffset now, CancellationToken stop)
@@ -198,7 +198,11 @@ public sealed class ModeChanger(KiwibiDbContext db, CurrentAccount current, IAcc
                     .ExecuteUpdateAsync(s => s.SetProperty(r => r.WatchedFrom, now), stop);
         }
         await transaction.CommitAsync(stop);
-        if (!same) scenarios.Wake();
+        if (!same)
+        {
+            scenarios.Wake();
+            cameras.Wake();
+        }
         await notifier.NotifyAsync(known.AccountId, known.PlaceId, "mode", "");
         return true;
     }

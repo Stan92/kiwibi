@@ -151,6 +151,7 @@ public static class SettingHistory
             new("about-accepted", T("Descriptions montrées à l'assistant"), FieldKind.Hidden, "AboutAccepted"),
             new("abouts", T("Descriptions écrites dans Kiwibi"), FieldKind.Count, "Abouts"),
             new("live", T("Direct allumé"), FieldKind.Flag, "LiveAllowed") { OffByDefault = true },
+            new("surveillance", T("Surveillance"), FieldKind.Hidden, "Surveillance"),
             // Une machine Modbus : voir Machine.Sheet.
             new("machine-controls", T("Commandes de la machine permises"), FieldKind.Flag, "Sheet") { OffByDefault = true },
             new("machine-sheet", T("Description de la machine"), FieldKind.Hidden, "Sheet"),

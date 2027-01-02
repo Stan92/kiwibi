@@ -121,7 +121,7 @@ public sealed class ExportDataHandler(
                 .Select(s => new { s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount, s.QualifiedAt, s.Rule, s.SilentMinutes }), stop);
         await RowsAsync(zip, "appareils.json", db.Devices.OrderBy(d => d.Name).Select(d => new
         {
-            d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
+            d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Surveillance, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
         }), stop);
         await RowsAsync(zip, "machines-modbus.json", db.Machines.OrderBy(m => m.DeviceId).Select(m => new { m.DeviceId, m.BoxId, m.Sheet }), stop);
         await RowsAsync(zip, "evenements.json", db.Events.OrderBy(e => e.Id)

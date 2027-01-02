@@ -401,6 +401,8 @@ public static class ServiceRegistration
         services.AddHostedService(provider => provider.GetRequiredService<Support.AssistanceEnder>());
         services.AddSingleton<LiveKeeper>();
         services.AddHostedService(provider => provider.GetRequiredService<LiveKeeper>());
+        services.AddSingleton<Cameras.SurveillanceClock>();
+        services.AddHostedService(provider => provider.GetRequiredService<Cameras.SurveillanceClock>());
         services.AddSingleton<Modes.ModeClock>();
         services.AddHostedService(provider => provider.GetRequiredService<Modes.ModeClock>());
         services.AddSingleton<ScheduleRunner>();

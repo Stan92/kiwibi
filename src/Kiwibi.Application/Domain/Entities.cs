@@ -4,6 +4,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Ai;
 using Kiwibi.Core.Alerts;
+using Kiwibi.Core.Cameras;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Messages;
 using Kiwibi.Core.Scenarios;
@@ -177,6 +178,10 @@ public sealed class Device : IAccountOwned, ITrashable
     public bool OffExpected { get; set; }
     /// <summary>Le direct de cette caméra peut être regardé par qui voit son lieu. Éteint tant qu'un administrateur ne l'a pas allumé.</summary>
     public bool LiveAllowed { get; set; }
+    /// <summary>Quand cette caméra surveille. Null : toujours.</summary>
+    public Surveillance? Surveillance { get; set; }
+    /// <summary>En pause depuis ce moment ; null : elle surveille.</summary>
+    public DateTimeOffset? PausedSince { get; set; }
     /// <summary>Le premier message reçu de la carte.</summary>
     public DateTimeOffset? FirstSeenAt { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
@@ -849,6 +854,8 @@ public enum EventType
     LiveWatched,
     /// <summary>Une autre carte a pris la place de la précédente : de quoi expliquer une marche dans une courbe.</summary>
     CardReplaced,
+    /// <summary>La caméra ne garde plus rien, ou surveille de nouveau : voir <see cref="Device.Surveillance"/>.</summary>
+    WatchPaused, WatchResumed,
 }
 
 /// <summary>

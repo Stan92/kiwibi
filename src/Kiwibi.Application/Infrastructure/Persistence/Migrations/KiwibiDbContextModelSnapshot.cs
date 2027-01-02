@@ -914,6 +914,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Online")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("PausedSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("PlaceId")
                         .HasColumnType("uuid");
 
@@ -942,6 +945,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("State")
                         .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Surveillance")
                         .HasColumnType("jsonb");
 
                     b.Property<string>("Swap")

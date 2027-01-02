@@ -423,6 +423,8 @@ public sealed partial class ReadingTools(
             EventType.Online => "En ligne",
             EventType.Offline => "Hors ligne",
             EventType.CardReplaced => "Carte remplacée par une autre",
+            EventType.WatchPaused => "Surveillance de la caméra en pause : ni mouvement ni personne gardés",
+            EventType.WatchResumed => "Surveillance de la caméra reprise",
             EventType.CommandDone => $"Commande faite : {order}",
             EventType.CommandFailed => $"Commande échouée : {order}",
             EventType.CommandExpired => $"Commande sans réponse : {order}",
