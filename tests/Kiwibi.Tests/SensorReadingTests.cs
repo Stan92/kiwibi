@@ -78,6 +78,25 @@ public class SensorReadingTests
         Assert.Equal("off", SensorReading.Read(rule, "stat/cave/POWER", Bytes("OFF")).States["running_1"]);
     }
 
+    /// <summary>Les deux messages d'un LHT52, tels que le vrai ChirpStack 4.20 les donne avec le décodeur de Dragino.</summary>
+    [Fact]
+    public void Un_LHT52_de_Dragino_est_reconnu_sans_sa_sonde_absente()
+    {
+        const string status = """{"Node_type":"LHT52","Sensor_Model":9.0,"Firmware_Version":"100","Freq_Band":1.0,"Sub_Band":255.0,"Bat_mV":2980.0}""";
+        string Data(string probe) => $$"""{"TempC_SHT":21.4,"Hum_SHT":48.2,"TempC_DS":{{probe}},"Ext":1.0,"Systimestamp":1798916814.0,"Node_type":"LHT52"}""";
+        var alone = Guess(("up", status), ("up", Data("327.67")));
+        Assert.Equal(["Bat_mV=battery_voltage mV", "TempC_SHT=temperature °C", "Hum_SHT=humidity %"], Useful(alone));
+        Assert.Contains("sonde", alone.Single(g => g.Rule.Path == "TempC_DS").Why!.ToString());
+
+        // Branchée, elle garde son nom : deux températures ne se confondent pas.
+        var both = Guess(("up", status), ("up", Data("-18.5")));
+        Assert.Equal(["Bat_mV=battery_voltage mV", "TempC_SHT=temperature °C", "Hum_SHT=humidity %", "TempC_DS=temperature °C"], Useful(both));
+        Assert.Equal("DS", both.Single(g => g.Rule.Path == "TempC_DS").Rule.Name);
+
+        // Un réglage du capteur n'est pas une mesure.
+        Assert.Equal(["soil_temperature=temperature °C"], Useful(Guess(("up", """{"soil_temperature":12.5,"temperature_offset":0,"humidity_calibration":2,"temp_max":30}"""))));
+    }
+
     [Theory]
     [InlineData("zigbee2mqtt/porte", """{"contact":false,"battery":91,"voltage":2985,"linkquality":80}""", "contact=Opening", "battery=battery %")]
     [InlineData("usine/porte", "open", "=Opening")]

@@ -32,6 +32,8 @@ public sealed class HttpDoorTests : ISensorAccesses, IRawMessages, ILogger<HttpD
     Task<SensorAccess?> ISensorAccesses.FindAsync(string name, byte[] password, CancellationToken stop) =>
         Task.FromResult(Encoding.UTF8.GetString(password) == "bon:mot" ? new SensorAccess(name, Home: name == "maison", Relay: name == "lora") : null);
 
+    Task<SensorAccess?> ISensorAccesses.FindByKeyAsync(string key, CancellationToken stop) => Task.FromResult(key == "cle-secrete" ? new SensorAccess("sonde") : null);
+
     Task<IReadOnlyDictionary<string, string>> ISensorAccesses.StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop) => throw new NotSupportedException();
 
     Task<KeptAs[]> IRawMessages.KeepAsync(IReadOnlyList<RawMessage> messages, CancellationToken stop)
@@ -73,6 +75,49 @@ public sealed class HttpDoorTests : ISensorAccesses, IRawMessages, ILogger<HttpD
     {
         Assert.Equal(status, (await SayAsync(path, body, name)).Status);
         Assert.Empty(_kept);
+    }
+
+    [Fact]
+    public async Task Une_adresse_avec_cle_suffit_a_un_appareil_qui_ne_sait_qu_appeler_une_adresse()
+    {
+        using var answer = await _http.GetAsync(new Uri(_door.Address, "/v1/k/cle-secrete/salon?temp=21.4&pi%C3%A8ce=%C3%A9t%C3%A9&hum=&temp=21.6"));
+        Assert.Equal((HttpStatusCode.Accepted, true), (answer.StatusCode, answer.Headers.CacheControl!.NoStore));
+        // Un outil qui sait envoyer un contenu, mais pas s'identifier.
+        using var posted = await _http.PostAsync(new Uri(_door.Address, "/v1/k/cle-secrete"), new StringContent("{\"t\":4}"));
+        Assert.Equal(HttpStatusCode.Accepted, posted.StatusCode);
+        Assert.Equal([("sonde", "salon", "{\"temp\":\"21.6\",\"pièce\":\"été\",\"hum\":\"\"}"), ("sonde", "", "{\"t\":4}")], _kept.Select(m => (m.AccessId, m.Topic, Encoding.UTF8.GetString(m.Payload))));
+    }
+
+    [Theory]
+    [InlineData("GET", "/v1/k/cle-secrete", 400)]           // ouverte telle quelle : rien à garder
+    [InlineData("GET", "/v1/k/cle-secrete?temp=", 400)]
+    [InlineData("HEAD", "/v1/k/cle-secrete?temp=1", 405)]
+    [InlineData("GET", "/v1/k/cle-fausse?temp=1", 401)]
+    [InlineData("GET", "/v1/k/?temp=1", 401)]
+    [InlineData("GET", "/v1/k?temp=1", 401)]
+    [InlineData("GET", "/v1/kcle-secrete?temp=1", 404)]
+    [InlineData("GET", "/v1/messages?temp=1", 405)]
+    public async Task Une_adresse_avec_cle_ne_garde_rien_sans_valeur_ni_bonne_cle(string method, string path, int status)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(_door.Address, path));
+        using var answer = await _http.SendAsync(request);
+        Assert.Equal((status, 0), ((int)answer.StatusCode, answer.Headers.WwwAuthenticate.Count));
+        Assert.Empty(_kept);
+    }
+
+    [Fact]
+    public async Task Les_essais_de_cle_sont_freines_et_aucune_cle_n_est_ecrite_dans_les_journaux()
+    {
+        await OpenAsync(new DoorSettings { RefusalsPerMinute = 2 });
+        for (var i = 0; i < 3; i++)
+        {
+            using var refused = await _http.GetAsync(new Uri(_door.Address, "/v1/k/cle-fausse?temp=1"));
+            Assert.Equal(i < 2 ? 401 : 429, (int)refused.StatusCode);
+        }
+        _broken = true;
+        using var failed = await _http.GetAsync(new Uri(_door.Address, "/v1/k/cle-secrete?temp=1"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.DoesNotContain("cle-", Assert.Single(_logs));
     }
 
     [Fact]

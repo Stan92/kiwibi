@@ -31,11 +31,14 @@ public sealed class RelayedMessagesTests
         var chirp = Read(ChirpStack("0101010101010101"));
         Assert.Equal(("0101010101010101", "Frigo du bas", "up", "3ac7e3c4-4401-4b8d-9386-a5c902f9202d"), (chirp.Number, chirp.Name, chirp.Topic, chirp.SendNumber));
         Assert.Equal("""{"temperature":21.5,"humidity":48}""", Encoding.UTF8.GetString(chirp.Payload));
+        Assert.Equal("EM300", chirp.Model);
         Assert.Equal(new DateTimeOffset(2027, 1, 2, 9, 34, 15, 775, TimeSpan.Zero), chirp.At!.Value, TimeSpan.FromMilliseconds(1));
 
         var actility = Read(Actility("20635f0106000123"));
         Assert.Equal(("20635F0106000123", "Chambre froide 2", "up"), (actility.Number, actility.Name, actility.Topic));
         Assert.Equal("""{"temperature":4.2,"batteryVoltage":3.6}""", Encoding.UTF8.GetString(actility.Payload));
+        Assert.Null(actility.Model);
+        Assert.Equal("adeunis field-test", Read(Actility("20635F0106000123").Replace("\"CustomerID\"", "\"DriverCfg\":{\"mod\":{\"pId\":\"adeunis\",\"mId\":\"field-test\",\"ver\":\"1\"},\"app\":{\"pId\":\"x\",\"mId\":\"y\"}},\"CustomerID\"")).Model);
         // Son compteur repart de zéro quand il se relie de nouveau : l'heure fait partie du numéro.
         Assert.NotEqual(actility.SendNumber, Read(Actility("20635F0106000123", "2027-01-03T09:16:55.911+00:00")).SendNumber);
         Assert.Equal(actility.SendNumber, Read(Actility("20635F0106000123")).SendNumber);
@@ -45,6 +48,10 @@ public sealed class RelayedMessagesTests
             """));
         Assert.Equal(("0004A30B001C0530", "frigo-3", "up"), (things.Number, things.Name, things.Topic));
         Assert.Equal("""{"temperature":7}""", Encoding.UTF8.GetString(things.Payload));
+        Assert.Null(things.Model);
+        Assert.Equal("dragino lht52", Read(TheThings("""
+            "uplink_message":{"f_cnt":12,"decoded_payload":{"temperature":7},"version_ids":{"brand_id":"dragino","model_id":"lht52","band_id":"EU_863_870"}}
+            """)).Model);
     }
 
     [Fact]

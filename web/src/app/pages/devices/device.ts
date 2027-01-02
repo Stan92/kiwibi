@@ -35,7 +35,7 @@ import { TabBar } from '../../shared/tab-bar';
 import { Dialogs } from '../../shared/dialogs';
 import { Homes } from '../../core/homes';
 import { MachineView } from '../../core/machines';
-import { Sensor, SensorValues } from '../../core/sensors';
+import { Sensor, SensorValues, Sensors } from '../../core/sensors';
 import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
 import { RuleActions } from '../alerts/rule-actions';
@@ -45,7 +45,7 @@ import { PlaceMapDialog } from './place-map-dialog';
 import { SurveillanceCard } from './surveillance-card';
 import { MachineMoveDialog } from '../machines/machine-move';
 import { MeasureChart } from '../../shared/measure-chart';
-import { Gaps, gapsText } from '../../core/gaps';
+import { Gaps, gapsText, keptText } from '../../core/gaps';
 import { ExportDialog } from './export-dialog';
 import { KeptDialog } from './kept-dialog';
 import { Face } from '../../shared/face';
@@ -246,6 +246,7 @@ export class DevicePage {
     this.metric() ? { url: `/api/devices/${encodeURIComponent(this.id())}/gaps`, params: { metric: this.metric()!, hours: this.hours() } } : undefined);
   protected readonly gaps = latest(this.gapsResource, () => `${this.id()}|${this.metric()}|${this.hours()}`);
   protected readonly gapsText = gapsText;
+  protected readonly keptText = keptText;
 
   protected showKept(): void {
     void this.dialogs.open(KeptDialog, { device: this.id(), metric: this.metric()!, keeps: !this.device()!.bought, start: Math.max(24, this.hours()) });
@@ -418,6 +419,7 @@ export class DevicePage {
   // Un capteur du commerce : son accès, et ce que veulent dire ses messages. Jamais pendant une assistance.
   private readonly ruleActions = inject(RuleActions);
   private readonly sensorActions = inject(SensorActions);
+  private readonly sensors = inject(Sensors);
   private readonly homes = inject(Homes);
   /** Son Zigbee2MQTT, s'il en vient ou s'il en est un. Pour qui gère seulement. */
   protected readonly zigbee = computed(() => this.homes.of(this.id()));
@@ -480,7 +482,11 @@ export class DevicePage {
     // Un appareil Zigbee n'a pas d'accès à lui : tout passe par son Zigbee2MQTT. Pas encore lu : rien à proposer.
     const sensor = this.sensor();
     if (!sensor) return [];
-    if (sensor.relay) return [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renewRelay(d) }, access];
+    if (sensor.relay) return [
+      { icon: 'bi-collection', name: t('Nouveaux capteurs'), run: () => this.sensorActions.newcomers(d) },
+      { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renewRelay(d) },
+      access,
+    ];
     return [
       { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
       ...(sensor.commanded === null ? [] : [this.commandable()
@@ -490,8 +496,14 @@ export class DevicePage {
       { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
       // Relayé, il n'a pas de mot de passe à lui.
       ...(sensor.source ? [] : [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) }]),
+      ...(sensor.source || !this.sensors.web() ? [] : [{ icon: 'bi-link-45deg', name: t('Adresse avec clé'), run: () => this.key(sensor) }]),
       access,
     ];
+  }
+
+  private async key(sensor: Sensor): Promise<void> {
+    await this.sensorActions.key(sensor);
+    this.sensorResource.reload();
   }
 
   protected async requalify(): Promise<void> {

@@ -493,7 +493,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         await ListenAsync();
         Assert.False((await OrderAsync("off")).IsSuccessStatusCode);
         // Même si une commande se trouvait là, elle ne sortirait pas.
-        Assert.Empty(await new SensorDesk(_database).TakeOrdersAsync(access.Id, CancellationToken.None));
+        Assert.Empty(await new SensorDesk(_database).ClaimOrdersAsync(access.Id, CancellationToken.None));
         Assert.Single(heard);
 
         Task SayAsync(bool on) => SendAsync(plug, "prise/events/rpc", """{"method":"NotifyStatus","params":{"switch:0":{"id":0,"output":#}}}""".Replace("#", on ? "true" : "false"));
@@ -512,6 +512,74 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         async Task<SensorView> SensorAsync() => (await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!;
         async Task<CommandStatus> StatusAsync(Guid id) =>
             (await user.GetFromJsonAsync<Page<DeviceCommandView>>($"/api/devices/{access.Id}/commands", Json))!.Items.Single(c => c.Id == id).Status;
+    }
+
+    [Fact]
+    public async Task Une_commande_attend_le_retour_de_la_prise_et_ne_part_qu_une_fois()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var (access, heard) = (await CreateAsync(user, place, "Prise"), new ConcurrentQueue<string>());
+        var plug = await ConnectAsync(access);
+        await SendAsync(plug, "stat/prise/POWER", "OFF");
+        await QualifyAsync(user, access.Id, new ValueRule("stat/prise/POWER", "", ValueUse.Running, Name: "Prise", On: "ON", Off: "OFF"));
+        await ReadMessagesAsync();
+        await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(true)));
+        await GoneAsync(plug);
+
+        // Coupée, et Kiwibi ne le sait pas encore : deux commandes attendent, dans l'ordre.
+        await OrderAsync("on");
+        await OrderAsync("off");
+        await Task.Delay(500);
+        Assert.Equal([false, false], (await WaitingAsync()).Select(o => o.TakenAt is not null));
+        plug = await ListenAsync();
+        await CloudFixture.UntilAsync(async () => heard.Count == 2 && (await WaitingAsync()).Count == 0, "les deux commandes");
+        Assert.Equal(["cmnd/prise/POWER ON", "cmnd/prise/POWER OFF"], heard);
+
+        // Reliée de nouveau, elle ne les reçoit pas une seconde fois.
+        plug.Dispose();
+        plug = await ListenAsync();
+        await Task.Delay(500);
+        Assert.Equal(2, heard.Count);
+        plug.Dispose();
+        await CloudFixture.UntilAsync(() => Task.FromResult(_door.Listeners().Length == 0), "la prise coupée");
+
+        // Trop tard, ou peut-être déjà partie quand la porte s'est arrêtée : elle ne part plus. Même par une porte plus ancienne.
+        await OrderAsync("on");
+        await OrderAsync("off");
+        await Task.Delay(500);
+        var two = await WaitingAsync();
+        await cloud.QueryAsync(db => db.HomeOrders.IgnoreQueryFilters().Where(o => o.Id == two[0].Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.ExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1))));
+        await cloud.QueryAsync(db => db.HomeOrders.IgnoreQueryFilters().Where(o => o.Id == two[1].Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.TakenAt, DateTimeOffset.UtcNow)));
+        plug = await ListenAsync();
+        await CloudFixture.UntilAsync(async () => (await WaitingAsync()).Count == 1, "la commande périmée effacée");
+        await using (var old = _database.CreateCommand("SELECT count(*) FROM intake.take_orders($1)"))
+        {
+            old.Parameters.AddWithValue(access.Id);
+            Assert.Equal(0L, await old.ExecuteScalarAsync());
+        }
+        await Task.Delay(300);
+        Assert.Equal(2, heard.Count);
+
+        // Annoncée pendant que la porte n'entendait plus la base : trouvée dès qu'elle l'entend de nouveau.
+        await cloud.QueryAsync(db => db.HomeOrders.IgnoreQueryFilters().Where(o => o.Id == two[1].Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.TakenAt, (DateTimeOffset?)null)));
+        await Task.Delay(300);
+        Assert.Equal(2, heard.Count);
+        using var stop = new CancellationTokenSource();
+        var watching = new AccessWatcher(_database, new SensorDesk(_database), _door, NullLogger<AccessWatcher>.Instance).RunAsync(stop.Token);
+        await CloudFixture.UntilAsync(() => Task.FromResult(heard.Count == 3), "la commande retrouvée");
+        await stop.CancelAsync();
+        await watching;
+
+        async Task OrderAsync(string value) =>
+            await DoneAsync(user.PostAsJsonAsync($"/api/devices/{access.Id}/commands", new CommandRequest("running.on", new() { ["element"] = "running_1", ["value"] = value })));
+        Task<List<HomeOrder>> WaitingAsync() => cloud.QueryAsync(db => db.HomeOrders.IgnoreQueryFilters().AsNoTracking().Where(o => o.HomeId == access.Id).OrderBy(o => o.Id).ToListAsync());
+        async Task<IMqttClient> ListenAsync()
+        {
+            var client = await ConnectAsync(access);
+            client.ApplicationMessageReceivedAsync += e => { heard.Enqueue($"{e.ApplicationMessage.Topic} {e.ApplicationMessage.ConvertPayloadToString()}"); return Task.CompletedTask; };
+            await client.SubscribeAsync("cmnd/prise/#");
+            return client;
+        }
     }
 
     [Fact]

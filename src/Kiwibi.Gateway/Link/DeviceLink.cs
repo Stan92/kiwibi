@@ -1,8 +1,6 @@
 using System.Buffers;
-using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Kiwibi.Core;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Messages;
@@ -18,14 +16,6 @@ namespace Kiwibi.Gateway.Link;
 public sealed class DeviceLink : IAsyncDisposable
 {
     private const int MaxRemembered = 200;
-    private static readonly TimeSpan ResendAfter = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan SaveEvery = TimeSpan.FromMinutes(5);
-
-    /// <param name="Id">Il suit l'heure : le plus petit est le plus ancien.</param>
-    private sealed record Waiting(string Id, string Topic, byte[] Message)
-    {
-        [JsonIgnore] public DateTimeOffset SentAt { get; set; }
-    }
 
     private readonly ConnectionCode _code;
     private readonly byte[] _secret;
@@ -36,21 +26,24 @@ public sealed class DeviceLink : IAsyncDisposable
     private readonly Topics _topics;
     private readonly IMqttClient _client = new MqttClientFactory().CreateMqttClient();
     private readonly MqttClientOptions _options;
-    private readonly ConcurrentDictionary<string, Waiting> _waiting = [];
+    private readonly KeptSends _sends;
+    /// <summary>L'adresse de ses mesures : une seule fois en mémoire, pour des milliers d'envois gardés.</summary>
+    private readonly string _telemetry;
+    /// <summary>Les envois perdus que Kiwibi connaît déjà.</summary>
+    private int _toldLost;
     /// <summary>Par ordre : sa réponse, ou null s'il est en train de s'exécuter.</summary>
     private readonly Dictionary<string, Reply?> _executed = [];
     private readonly Queue<string> _remembered = [];
     private string? _lastFailure;
-    /// <summary>Quand la file a été écrite sur le disque. Null : rien n'y est.</summary>
-    private DateTimeOffset? _savedAt;
-    private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
 
-    public DeviceLink(ConnectionCode code, string contract, string version, ILogger log)
+    /// <param name="sends">Les envois gardés pendant une coupure. Sans précision, les 20 derniers, en mémoire.</param>
+    public DeviceLink(ConnectionCode code, string contract, string version, ILogger log, KeptSends? sends = null)
     {
-        (_code, _version, _log) = (code, version, log);
+        (_code, _version, _log, _sends) = (code, version, log, sends ?? new KeptSends(20, null));
         _contract = Read(contract);
         _secret = DeviceKey.Secret(code.Key);
         _topics = new Topics(code.Root);
+        _telemetry = _topics.Telemetry(code.DeviceId);
         var trust = new ServerTrust(code);
         _options = new MqttClientOptionsBuilder()
             .WithTcpServer(code.Host, code.Port)
@@ -77,10 +70,6 @@ public sealed class DeviceLink : IAsyncDisposable
         return (text, [.. (DeviceContract.Read(text).Value ?? throw new ArgumentException("contrat illisible", nameof(contract))).Orders.Select(o => o.Code)]);
     }
 
-    /// <summary>Les envois gardés pendant une coupure : au-delà, les plus anciens sont perdus.</summary>
-    public int MaxWaiting { get; init; } = 20;
-    /// <summary>Où les garder aussi, pour qu'ils survivent à une coupure de courant pendant la coupure d'Internet. Null : en mémoire seulement.</summary>
-    public string? WaitingFile { get; init; }
     /// <summary>Ce qui répond à une question de Kiwibi, en prenant son temps. Null : ce n'en est pas une, voir <see cref="Obey"/>.</summary>
     public Func<CommandMessage, Task<Reply>?> Answer { get; set; } = _ => null;
     /// <summary>Ce qui exécute un ordre. Doit rendre la main vite.</summary>
@@ -97,48 +86,23 @@ public sealed class DeviceLink : IAsyncDisposable
     public async Task RunAsync(CancellationToken stop)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        LoadWaiting();
+        if (!_sends.Load()) _log.LogWarning("Une partie des mesures gardées pendant la dernière coupure est illisible");
         try
         {
             do
             {
                 try { await KeepAsync(stop); }
                 catch (Exception e) when (!stop.IsCancellationRequested) { Fail(e); }
-                SaveWaiting(SaveEvery);
+                SaveSends();
             } while (await timer.WaitForNextTickAsync(stop));
         }
         catch (OperationCanceledException) { /* arrêt demandé */ }
-        finally { SaveWaiting(TimeSpan.Zero); }
+        finally { SaveSends(now: true); }
     }
 
-    private void LoadWaiting()
+    private void SaveSends(bool now = false)
     {
-        if (WaitingFile is null || !File.Exists(WaitingFile)) return;
-        try
-        {
-            foreach (var one in JsonSerializer.Deserialize<Waiting[]>(File.ReadAllText(WaitingFile)) ?? []) _waiting.TryAdd(one.Id, one);
-            _savedAt = DateTimeOffset.UtcNow;
-        }
-        catch (JsonException) { _log.LogWarning("Les mesures gardées pendant la dernière coupure sont illisibles"); }
-    }
-
-    /// <summary>La mémoire d'un petit ordinateur s'use : rien n'est écrit tant que les envois passent, et peu souvent sinon.</summary>
-    private void SaveWaiting(TimeSpan every)
-    {
-        if (WaitingFile is null || DateTimeOffset.UtcNow - (_savedAt ?? _startedAt) < every) return;
-        try
-        {
-            if (_waiting.IsEmpty)
-            {
-                if (_savedAt is not null) File.Delete(WaitingFile);
-                _savedAt = null;
-            }
-            else if (every == TimeSpan.Zero || !_client.IsConnected)
-            {
-                KeptFile.Write(WaitingFile, JsonSerializer.Serialize(_waiting.Values.OrderBy(w => w.Id, StringComparer.Ordinal)));
-                _savedAt = DateTimeOffset.UtcNow;
-            }
-        }
+        try { _sends.Save(now); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(e); }
     }
 
@@ -155,7 +119,7 @@ public sealed class DeviceLink : IAsyncDisposable
     public Task SendAsync(IReadOnlyDictionary<string, double> values, DateTimeOffset at)
     {
         var measured = new Telemetry(NewId(), at, values);
-        return QueueAsync(new(measured.Id, _topics.Telemetry(_code.DeviceId), Json(measured)));
+        return QueueAsync(new(measured.Id, _telemetry, Json(measured)));
     }
 
     /// <summary>L'état du moment de ses éléments. Hors ligne, seul le dernier partira.</summary>
@@ -176,11 +140,9 @@ public sealed class DeviceLink : IAsyncDisposable
 
     private static string NewId() => Guid.CreateVersion7().ToString("N");
 
-    private async Task QueueAsync(Waiting one)
+    private async Task QueueAsync(KeptSend one)
     {
-        _waiting[one.Id] = one;
-        while (_waiting.Count > MaxWaiting && _waiting.Keys.Min(StringComparer.Ordinal) is { } oldest) _waiting.TryRemove(oldest, out _);
-        if (!_client.IsConnected) return;
+        if (!_sends.Add(one, _client.IsConnected)) return;
         try { await SendAsync(one, default); }
         catch (Exception e) { Fail(e); }   // il repartira à la reconnexion
     }
@@ -195,10 +157,19 @@ public sealed class DeviceLink : IAsyncDisposable
             await LeaveAsync();
             return;
         }
-        var back = !_client.IsConnected;
-        if (back) await ConnectAsync(stop);
-        foreach (var one in _waiting.Values.Where(w => back || DateTimeOffset.UtcNow - w.SentAt > ResendAfter).OrderBy(w => w.Id, StringComparer.Ordinal))
-            await SendAsync(one, stop);
+        if (!_client.IsConnected)
+        {
+            await ConnectAsync(stop);
+            _sends.Restart();
+        }
+        // Après une longue coupure, des milliers d'envois : par paquets, sans attendre la réponse de chacun.
+        while (Present && _client.IsConnected && _sends.Next() is { Count: > 0 } next)
+        {
+            await Task.WhenAll(next.Select(one => SendAsync(one, stop)));
+            SaveSends();
+            await _sends.RoomAsync(TimeSpan.FromSeconds(2), stop);
+        }
+        if (_client.IsConnected && _sends.LostByHour.Values.Sum() != _toldLost) await PublishStatusAsync(stop);
     }
 
     private async Task ConnectAsync(CancellationToken stop)
@@ -236,7 +207,7 @@ public sealed class DeviceLink : IAsyncDisposable
         {
             if (topic.Kind == MessageKind.Ack)
             {
-                _waiting.TryRemove(id, out _);
+                _sends.Remove(id);
                 if (JsonSerializer.Deserialize<Ack>(payload, DeviceMessages.Json) is { IsStored: false } refused)
                     _log.LogWarning("Envoi refusé par Kiwibi : {Reason}", refused.Reason);
             }
@@ -303,16 +274,18 @@ public sealed class DeviceLink : IAsyncDisposable
     private Task ReplyAsync(string id, Reply reply) => PublishAsync(_topics.Reply(_code.DeviceId, id),
         Json(new { status = reply.Ok ? "done" : "failed", error = reply.Error, data = reply.Data }), false, default);
 
-    private Task SendAsync(Waiting one, CancellationToken stop)
-    {
-        one.SentAt = DateTimeOffset.UtcNow;
-        return PublishAsync(one.Topic, one.Message, false, stop);
-    }
+    private Task SendAsync(KeptSend one, CancellationToken stop) => PublishAsync(one.Topic, one.Message, false, stop);
 
-    private Task PublishStatusAsync(CancellationToken stop) => PublishAsync(_topics.Status(_code.DeviceId), Json(new
+    private Task PublishStatusAsync(CancellationToken stop)
     {
-        online = true, version = _version, capabilities = (string[])[.. _contract.Orders, .. Skills], state = State(), contract = DeviceContract.Format,
-    }), true, stop);
+        var lost = _sends.LostByHour;
+        _toldLost = lost.Values.Sum();
+        return PublishAsync(_topics.Status(_code.DeviceId), Json(new
+        {
+            online = true, version = _version, capabilities = (string[])[.. _contract.Orders, .. Skills], state = State(), contract = DeviceContract.Format,
+            lost = LostSends.Write(lost),
+        }), true, stop);
+    }
 
     private Task PublishAsync(string topic, byte[] message, bool retain, CancellationToken stop) =>
         _client.PublishAsync(new MqttApplicationMessageBuilder()

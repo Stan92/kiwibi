@@ -26,7 +26,7 @@ public sealed class MachineBox(
     public async Task RunAsync(CancellationToken stop)
     {
         foreach (var kept in Load()) Start(kept, stop);
-        link.State = () => new Dictionary<string, string> { [MachineTalk.Lines] = MachineTalk.Write(lines.Select(l => l.Line)), [MachineTalk.Writes] = writes ? "on" : "off" };
+        link.State = () => new Dictionary<string, string> { [MachineTalk.Lines] = MachineTalk.Write(lines.Select(l => l.Line)), [MachineTalk.Writes] = writes ? "on" : "off", [MachineTalk.Kept] = MachineTalk.MaxKept.ToString(CultureInfo.InvariantCulture) };
         link.Answer = question => question.Type switch
         {
             MachineTalk.Read => ReadAsync(question.Data, stop),

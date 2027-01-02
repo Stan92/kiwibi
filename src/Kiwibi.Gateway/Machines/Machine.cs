@@ -11,8 +11,6 @@ public sealed class Machine : IAsyncDisposable
 {
     /// <summary>Une question perdue arrive sur de longs fils ; trois passages de suite, non.</summary>
     private const int Misses = 3;
-    /// <summary>Une journée de mesures toutes les 30 secondes : gardées si Internet est coupé.</summary>
-    private const int Kept = 2880;
     /// <summary>Absente, elle n'est plus cherchée qu'à ce rythme : chaque essai fait attendre les autres machines de la ligne.</summary>
     private static readonly TimeSpan Away = TimeSpan.FromSeconds(30);
 
@@ -37,7 +35,7 @@ public sealed class Machine : IAsyncDisposable
     public Machine(ConnectionCode code, MachineSheet sheet, Func<string, MachineLineReader?> lines, bool writes, string version, string waiting, ILogger log, CancellationToken stop)
     {
         (_sheet, _lines, _writes, _waiting, _log) = (sheet, lines, writes, waiting, log);
-        _link = new DeviceLink(code, sheet.ToContract(writes).ToWire(), version, log) { MaxWaiting = Kept, WaitingFile = waiting };
+        _link = new DeviceLink(code, sheet.ToContract(writes).ToWire(), version, log, new KeptSends(MachineTalk.MaxKept, waiting));
         _end = CancellationTokenSource.CreateLinkedTokenSource(stop);
         _link.State = () => _state;
         _link.Answer = command => ObeyAsync(command, _end.Token);

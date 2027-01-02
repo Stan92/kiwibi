@@ -36,6 +36,8 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
     Task<SensorAccess?> ISensorAccesses.FindAsync(string name, byte[] password, CancellationToken stop) =>
         Task.FromResult(Encoding.UTF8.GetString(password) == "bon-" + name ? _accesses.GetValueOrDefault(name) : null);
 
+    Task<SensorAccess?> ISensorAccesses.FindByKeyAsync(string key, CancellationToken stop) => throw new NotSupportedException();
+
     Task<IReadOnlyDictionary<string, string>> ISensorAccesses.StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(
             _accesses.Where(a => ids.Contains(a.Value.Id)).ToDictionary(a => a.Value.Id, a => a.Value.Stamp));
@@ -133,14 +135,15 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
         var heard = new ConcurrentQueue<string>();
         mine.ApplicationMessageReceivedAsync += m => { heard.Enqueue($"maison {m.ApplicationMessage.Topic}"); return Task.CompletedTask; };
         other.ApplicationMessageReceivedAsync += m => { heard.Enqueue($"voisin {m.ApplicationMessage.Topic}"); return Task.CompletedTask; };
-        Assert.False(await _door.SendAsync("maison", "z/a/set", [1], default));   // pas encore abonnée
+        Assert.Equal(Delivery.Absent, await _door.SendAsync("maison", "z/a/set", [1], default));   // pas encore abonnée
         foreach (var client in new[] { mine, other }) Assert.All((await client.SubscribeAsync("#")).Items, i => Assert.True((int)i.ResultCode < 128));
 
         // Le même nom d'appareil dans les deux maisons, et un message de chacune : rien ne passe de l'une à l'autre.
         await SendAsync(other, "zigbee2mqtt/Lampe", "{}");
         await SendAsync(other, "zigbee2mqtt/Lampe/set", "{}");
-        Assert.True(await _door.SendAsync("maison", "zigbee2mqtt/0xa4c1380000000001/set", "{}"u8.ToArray(), default));
-        Assert.False(await _door.SendAsync("inconnue", "x", [1], default));
+        Assert.Equal(Delivery.Written, await _door.SendAsync("maison", "zigbee2mqtt/0xa4c1380000000001/set", "{}"u8.ToArray(), default));
+        Assert.Equal(Delivery.Absent, await _door.SendAsync("inconnue", "x", [1], default));
+        Assert.Equal(["maison", "voisin"], _door.Listeners().Order());
         await UntilAsync(() => heard.Count > 0);
         await Task.Delay(200);
         Assert.Equal(["maison zigbee2mqtt/0xa4c1380000000001/set"], heard);

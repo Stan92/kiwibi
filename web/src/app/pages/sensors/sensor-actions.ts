@@ -6,12 +6,15 @@ import { errorMessage } from '../../core/errors';
 import { HomeWay } from '../../core/guides';
 import { Home, Homes, addable } from '../../core/homes';
 import { Park } from '../../core/park';
-import { Sensor, SensorAccess, Sensors } from '../../core/sensors';
+import { Sensor, SensorAccess, SensorGroup, Sensors } from '../../core/sensors';
 import { Toasts } from '../../core/toasts';
 import { t } from '../../core/translation';
 import { Dialogs } from '../../shared/dialogs';
 import { AddChoice } from './add-choice';
+import { RelayModelsDialog } from './auto-model';
+import { GroupDialog } from './group-dialog';
 import { HomeAccessDialog, HomeDevicesDialog, HomeDialog } from './home-dialogs';
+import { KeyDialog } from './key-address';
 import { MessagesDialog } from './messages-dialog';
 import { QualifyDialog } from './qualify-dialog';
 import { RelayAccessDialog } from './relay-dialogs';
@@ -105,6 +108,29 @@ export class SensorActions {
     return (await this.dialogs.open(QualifyDialog, { sensor }, true)).done;
   }
 
+  /** Plusieurs capteurs qui se ressemblent, en une fois. */
+  async qualifyGroup(group: SensorGroup): Promise<void> {
+    if (!(await this.dialogs.open(GroupDialog, { ids: group.ids, announced: group.model }, true)).done) return;
+    this.sensors.reload();
+    this.park.reload();
+  }
+
+  /** Le même modèle qu'un autre : ses réglages, sans les revoir. */
+  async accept(sensor: Pick<Sensor, 'id' | 'name'>): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post(`/api/sensors/${sensor.id}/accept`, null));
+      this.settled(sensor);
+    } catch (error) {
+      this.toasts.failure(errorMessage(error));
+      this.sensors.reload();
+    }
+  }
+
+  /** Les modèles dont les nouveaux capteurs entrent tout seuls. */
+  async newcomers(relay: { id: string }): Promise<void> {
+    await this.dialogs.open(RelayModelsDialog, { relay });
+  }
+
   /** La première fois : il devient un appareil, et sa page s'ouvre. */
   async admit(sensor: Sensor): Promise<void> {
     if (!(await this.qualify(sensor))) return;
@@ -135,6 +161,12 @@ export class SensorActions {
     if (!access) return;
     if (zigbee) await this.dialogs.open(HomeAccessDialog, { access, way, renewed: true });
     else await this.dialogs.open(SensorAccessDialog, { access, renewed: true });
+  }
+
+  /** Une adresse qui contient une clé, pour un appareil qui ne sait pas s'identifier. */
+  async key(sensor: Pick<Sensor, 'id' | 'name' | 'keyed'>): Promise<void> {
+    await this.dialogs.open(KeyDialog, { sensor });
+    this.sensors.reload();
   }
 
   /** « warning » : ce qui s'arrête en attendant, si ce n'est pas un simple capteur. Null : abandonné. */

@@ -29,10 +29,11 @@ public sealed record IntakeSettings
 /// <param name="Source">Le serveur LoRaWAN qui transmet ses messages : il n'a pas d'accès à lui.</param>
 /// <param name="Serial">Son numéro (DevEUI) chez lui.</param>
 /// <param name="Commanded">Une prise que l'on a permis de commander. Null : pas un modèle que Kiwibi sait commander.</param>
+/// <param name="Keyed">Il peut envoyer par une adresse qui contient une clé.</param>
 public sealed record SensorView(
     string Id, string Name, Guid PlaceId, string UserName, bool Suspended, DateTimeOffset CreatedAt,
     DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null, bool Thinned = false,
-    bool Relay = false, string? Source = null, string? Serial = null)
+    bool Relay = false, string? Source = null, string? Serial = null, bool Keyed = false)
 {
     internal static Expression<Func<Sensor, SensorView>> Of(KiwibiDbContext db, DateTimeOffset now)
     {
@@ -40,7 +41,7 @@ public sealed record SensorView(
         return s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
             db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
             s.LastMessageAt == null && s.CreatedAt < old, (s.QualifiedAt == null || s.Relay) && s.SkippedAt >= today, null, s.ThinnedAt >= today,
-            s.Relay, db.Sensors.Where(o => o.Id == s.SourceId).Select(o => o.Name).FirstOrDefault(), s.Serial);
+            s.Relay, db.Sensors.Where(o => o.Id == s.SourceId).Select(o => o.Name).FirstOrDefault(), s.Serial, s.KeyHash != null);
     }
 }
 
@@ -167,6 +168,45 @@ public sealed class RenewSensorPasswordHandler(KiwibiDbContext db, IntakeSetting
         await db.SaveChangesAsync(stop);
         await db.TellDoorAsync(sensor.Id, stop);
         return SensorAccessView.Of(sensor, intake, password);
+    }
+}
+
+/// <summary>Cette adresse n'est montrée qu'ici : Kiwibi n'en garde que l'empreinte de la clé.</summary>
+public sealed record SensorKeyView(string Address);
+
+/// <summary>
+/// Une adresse qui contient une clé, pour un appareil qui ne sait qu'appeler une adresse. Son mot de passe ne change pas ; la
+/// clé d'avant, s'il y en avait une, ne marche plus.
+/// </summary>
+[AllowedFor(MemberRole.Administrator)]
+[NotInSandbox]
+public sealed record NewSensorKey(string Id);
+
+public sealed class NewSensorKeyHandler(KiwibiDbContext db, IntakeSettings intake) : ICommandHandler<NewSensorKey, SensorKeyView>
+{
+    public async Task<Result<SensorKeyView>> HandleAsync(NewSensorKey command, CancellationToken stop)
+    {
+        if (intake.Url.Length == 0) return new Error(ErrorKind.Conflict, T("Cette installation de Kiwibi ne reçoit rien par une adresse web."));
+        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id && !s.Home && !s.Relay && s.Serial == null, stop) is not { } sensor) return Error.NotFound;
+        var key = SensorCredentials.NewPassword();
+        sensor.KeyHash = SensorCredentials.Hash(key);
+        await db.SaveChangesAsync(stop);
+        return new SensorKeyView($"{intake.Url}/v1/k/{key}");
+    }
+}
+
+/// <summary>Cette adresse ne marche plus ; le nom et le mot de passe, si.</summary>
+[AllowedFor(MemberRole.Administrator)]
+public sealed record RemoveSensorKey(string Id);
+
+public sealed class RemoveSensorKeyHandler(KiwibiDbContext db) : ICommandHandler<RemoveSensorKey, Done>
+{
+    public async Task<Result<Done>> HandleAsync(RemoveSensorKey command, CancellationToken stop)
+    {
+        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id, stop) is not { } sensor) return Error.NotFound;
+        sensor.KeyHash = null;
+        await db.SaveChangesAsync(stop);
+        return new Done();
     }
 }
 

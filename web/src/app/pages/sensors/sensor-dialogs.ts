@@ -10,6 +10,7 @@ import { t } from '../../core/translation';
 import { CopyField } from '../../shared/copy-field';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { KeyAddress } from './key-address';
 
 /** Ajouter ou modifier un capteur du commerce. Après un ajout, « access » contient ce qu'il faut y recopier. */
 @Component({
@@ -72,7 +73,7 @@ export class SensorDialog extends DialogBase implements OnInit {
 
 /** Ce qu'il faut recopier dans le capteur, montré une seule fois, et l'attente de son premier message. */
 @Component({
-  imports: [CopyField, DialogFrame, TranslatePipe],
+  imports: [CopyField, DialogFrame, KeyAddress, TranslatePipe],
   template: `
     <kiwibi-dialog
       [heading]="access.name" [label]="main()" [closeOnly]="renewed" [other]="renewed ? undefined : ('Ajouter le suivant' | translate)"
@@ -103,6 +104,10 @@ export class SensorDialog extends DialogBase implements OnInit {
           <summary>{{ 'Essayer depuis un ordinateur' | translate }}</summary>
           <p class="small text-secondary my-2">{{ "Cette ligne envoie la valeur 21.5, comme le ferait le capteur. Elle contient le mot de passe : ne la partagez pas." | translate }}</p>
           <kiwibi-copy fieldId="sensor-try" [label]="'À recopier' | translate" [value]="example()" [lines]="2" [wrap]="true" />
+        </details>
+        <details class="mb-2">
+          <summary>{{ "Il ne demande qu'une adresse ?" | translate }}</summary>
+          <kiwibi-key-address class="my-2" [sensorId]="access.id" [keyed]="keyed()" />
         </details>
       }
       <div class="d-flex align-items-center gap-3 py-2" role="status">
@@ -139,6 +144,7 @@ export class SensorAccessDialog extends DialogBase {
   // Lu après l'ouverture de la fenêtre : « access » est alors posé.
   private readonly resource = httpResource<Sensor>(() => `/api/sensors/${this.access.id}`);
   private readonly received = computed(() => (this.resource.hasValue() ? this.resource.value().messages : null));
+  protected readonly keyed = computed(() => this.resource.hasValue() && this.resource.value().keyed);
   /** Avec un nouveau mot de passe, les messages d'avant ne prouvent rien. Null : pas encore lus. */
   private readonly before = signal<number | null>(null);
   protected readonly heard = computed(() => this.before() !== null && (this.received() ?? 0) > this.before()!);

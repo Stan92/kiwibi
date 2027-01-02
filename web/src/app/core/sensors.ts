@@ -1,6 +1,8 @@
 import { httpResource } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
+import { withUnit } from './catalog';
 import { latest } from './latest';
+import { locale } from './locale';
 import { reloader } from './refresh';
 import { Session } from './session';
 
@@ -30,6 +32,8 @@ export interface Sensor {
   source: string | null;
   /** Son numéro chez ce serveur (DevEUI). */
   serial: string | null;
+  /** Il peut envoyer par une adresse qui contient une clé. */
+  keyed: boolean;
 }
 
 interface SensorDesk {
@@ -113,11 +117,46 @@ export interface SensorValues {
   states: { use: StateUse; name: string }[];
   silent: number | null;
   usual: number;
+  /** Combien d'autres du même modèle ont encore exactement les mêmes réglages. */
+  twins: number;
+}
+
+/** Une valeur lue, comme elle se montrera ensuite. */
+export interface Reading {
+  name: string;
+  value: number | null;
+  unit: string | null;
+  decimals: number;
+  state: string | null;
 }
 
 export interface SensorPreview {
   problem: string | null;
-  lines: { at: string; items: { name: string; value: number | null; unit: string | null; decimals: number; state: string | null }[] }[];
+  lines: { at: string; items: Reading[] }[];
+}
+
+const quantity = (one: Reading): string => withUnit(one.value!.toLocaleString(locale(), { maximumFractionDigits: one.decimals }), one.unit);
+
+/** « Température 21,5 °C · Porte : Ouverte ». */
+export const readingText = (items: Reading[]): string => items.map((i) => (i.value === null ? `${i.name} : ${i.state}` : `${i.name} ${quantity(i)}`)).join(' · ');
+/** Sans les noms des mesures : « 21,5 °C · 48 % ». Pour une liste, où les lignes se ressemblent. */
+export const readingShort = (items: Reading[]): string => items.map((i) => (i.value === null ? `${i.name} : ${i.state}` : quantity(i))).join(' · ');
+
+/** Des capteurs à qualifier qui se ressemblent. */
+export interface SensorGroup {
+  /** Le nom que leur serveur donne à ce modèle. Null : ils envoient seulement les mêmes valeurs. */
+  model: string | null;
+  source: string | null;
+  ids: string[];
+}
+
+/** Un capteur seul, du même modèle qu'un autre déjà qualifié : un geste suffit. */
+export interface KnownSensor {
+  id: string;
+  like: string;
+  /** Le serveur à qui l'on peut demander de qualifier seul les prochains. */
+  relayId: string | null;
+  items: Reading[];
 }
 
 /** Les capteurs à qualifier des lieux que gère la personne ; rien pour les autres. */

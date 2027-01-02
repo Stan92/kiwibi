@@ -11,7 +11,8 @@ namespace Kiwibi.Core.Sensors;
 /// <param name="Payload">Ses valeurs décodées par le serveur, en JSON ; à défaut, les octets du capteur.</param>
 /// <param name="At">Quand le réseau l'a reçu.</param>
 /// <param name="SendNumber">Ce qui distingue cet envoi d'un autre. Le même, reçu deux fois, ne compte qu'une fois.</param>
-public sealed record RelayedMessage(string Number, string? Name, string Topic, byte[] Payload, DateTimeOffset? At, string? SendNumber);
+/// <param name="Model">Le modèle que ce serveur lui donne : des capteurs du même modèle se qualifient ensemble.</param>
+public sealed record RelayedMessage(string Number, string? Name, string Topic, byte[] Payload, DateTimeOffset? At, string? SendNumber, string? Model = null);
 
 /// <summary>
 /// Reconnaît les envois de ChirpStack 4, de The Things Stack 3 et d'Actility ThingPark X, d'après leurs documentations. Rien à
@@ -50,7 +51,7 @@ public static class RelayedMessages
         // Le niveau de pile, annoncé à part. Zéro avec « externalPowerSource » veut dire branché, pas vide.
         if (values is null && root.TryGetProperty("batteryLevel", out var level) && level.ValueKind == JsonValueKind.Number && !IsTrue(root, "externalPowerSource") && !IsTrue(root, "batteryLevelUnavailable"))
             (topic, values) = ("status", Encoding.UTF8.GetBytes($$"""{"batteryLevel":{{level.GetRawText()}}}"""));
-        return values is null ? null : new(number, Name(info, "deviceName"), topic, values, Time(root, "time"), Text(root, "deduplicationId"));
+        return values is null ? null : new(number, Name(info, "deviceName"), topic, values, Time(root, "time"), Text(root, "deduplicationId"), Name(info, "deviceProfileName"));
     }
 
     private static RelayedMessage? TheThings(JsonElement root, JsonElement ids, string number)
@@ -58,7 +59,7 @@ public static class RelayedMessages
         if (Object(root, "uplink_message") is not { } uplink || (Values(uplink, "decoded_payload") ?? Base64(uplink, "frm_payload")) is not { } values) return null;
         // Pas de numéro d'envoi chez eux : l'heure de réception, au milliardième de seconde, en tient lieu avec le compteur.
         var at = Text(uplink, "received_at") ?? Text(root, "received_at");
-        return new(number, Name(ids, "device_id"), Up, values, ReadTime(at), at is null ? null : $"{at}/{Raw(uplink, "f_cnt")}");
+        return new(number, Name(ids, "device_id"), Up, values, ReadTime(at), at is null ? null : $"{at}/{Raw(uplink, "f_cnt")}", Model(Object(uplink, "version_ids"), "brand_id", "model_id"));
     }
 
     private static RelayedMessage? Actility(JsonElement uplink, string number)
@@ -66,7 +67,16 @@ public static class RelayedMessages
         if ((Values(uplink, "payload") ?? Hex(uplink, "payload_hex")) is not { } values) return null;
         // Le compteur repart de zéro quand le capteur se relie de nouveau au réseau : seul, il ne suffit pas.
         var at = Text(uplink, "Time");
-        return new(number, Object(uplink, "CustomerData") is { } customer ? Name(customer, "name") : null, Up, values, ReadTime(at), at is null ? null : $"{at}/{Raw(uplink, "FCntUp")}");
+        return new(number, Object(uplink, "CustomerData") is { } customer ? Name(customer, "name") : null, Up, values, ReadTime(at),
+            at is null ? null : $"{at}/{Raw(uplink, "FCntUp")}", Object(uplink, "DriverCfg") is { } driver ? Model(Object(driver, "mod") ?? Object(driver, "app"), "pId", "mId") : null);
+    }
+
+    /// <summary>La marque, puis le modèle.</summary>
+    private static string? Model(JsonElement? node, string brand, string model)
+    {
+        if (node is not { } given || Name(given, model) is not { } name) return null;
+        var full = Name(given, brand) is { } maker ? $"{maker} {name}" : name;
+        return full.Length > MaxName ? full[..MaxName].TrimEnd() : full;
     }
 
     /// <summary>Une heure écrite par un appareil ou par un serveur : « 2027-01-02T10:00:00Z », ou des secondes ou des millisecondes depuis 1970. Sans fuseau : UTC.</summary>

@@ -225,7 +225,10 @@ Facultatif aussi. La porte écoute sur `127.0.0.1:8885` ; le nginx du serveur lu
 | Demande | Ce qu'elle fait |
 |---|---|
 | `POST /v1/messages` ou `/v1/messages/nom` | Un message : JSON, texte ou nombre, 16 Ko au plus (64 Ko pour un serveur LoRaWAN) |
+| `GET /v1/k/clé?temperature=21.4` ou `POST /v1/k/clé` | Le même message, pour un appareil qui n'a qu'un champ « adresse ». La clé se crée capteur par capteur dans Kiwibi, et remplace l'identification |
 | `POST /v1/batch` | Une liste de `{"topic", "id", "time", "data"}`, seul `data` étant obligatoire : 1 000 éléments et 1 Mo au plus, 10 envois par minute |
+
+Une adresse avec clé est un secret : gardez le bloc `location /v1/k` de `nginx-intake.conf`, sans lequel nginx peut écrire la clé dans son journal d'erreurs.
 
 Identification « Basic », ou `Authorization: Bearer nom:motdepasse`. `202` : gardé ; `200` : rien de nouveau n'est gardé, et `status` dit pourquoi (`duplicate`, `ignored`, `full`) ; `429` et `503` : à renvoyer plus tard. L'en-tête `Idempotency-Key`, ou `id` dans une liste, évite de compter deux fois un envoi refait dans les 7 jours. `time` ne remonte pas à plus de 30 jours.
 

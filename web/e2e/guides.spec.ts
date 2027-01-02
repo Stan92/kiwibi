@@ -231,7 +231,7 @@ test('un capteur à une adresse web et un serveur LoRaWAN se relient depuis leur
     await expect(page.getByRole('heading', { name: 'Dire ce que mesurent vos capteurs' })).toBeFocused();
     await shot('lorawan-capteurs');
     await page.getByRole('link', { name: 'Ouvrir « À qualifier »' }).click();
-    await expect(page.getByRole('button', { name: 'Qualifier Chambre froide 1' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Qualifier les 3 ensemble' })).toBeVisible({ timeout: 20_000 });
   } finally {
     stop();
   }

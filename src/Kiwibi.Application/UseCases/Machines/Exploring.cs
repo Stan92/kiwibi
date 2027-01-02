@@ -47,6 +47,10 @@ public sealed class MachineBoxes(KiwibiDbContext db, MachineQuestions questions)
 
     internal static bool Writes(IReadOnlyDictionary<string, string> state) => state.GetValueOrDefault(MachineTalk.Writes) == "on";
 
+    /// <summary>Combien de mesures ce boîtier garde par machine pendant une coupure.</summary>
+    internal static int Keeps(IReadOnlyDictionary<string, string> state) =>
+        int.TryParse(state.GetValueOrDefault(MachineTalk.Kept), NumberStyles.None, CultureInfo.InvariantCulture, out var kept) && kept is > 0 and <= 1_000_000 ? kept : MachineTalk.OldKept;
+
     /// <summary>Un boîtier en ligne, et cette ligne parmi les siennes.</summary>
     public async Task<Result<Device>> FindAsync(string? id, string? line, CancellationToken stop)
     {

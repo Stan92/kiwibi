@@ -2467,6 +2467,25 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
 .kb-sense-path { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; font-size: 1rem; font-weight: 600; }
 .kb-sense-seen { overflow-wrap: anywhere; color: var(--kb-muted); }
 .kb-sense-doubt { color: var(--kb-warn); }
+.kb-sense-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li { min-width: 0; overflow-wrap: anywhere; }
+  strong, span { display: block; }
+}
+// Plusieurs capteurs à vérifier : une case, ce qu'il lit, et de quoi le renommer.
+.kb-batch {
+  border: 1px solid var(--kb-border);
+  border-radius: 5px;
+  li { display: grid; grid-template-columns: 1fr auto; gap: .5rem .75rem; align-items: start; padding: .625rem .75rem; }
+  li + li { border-top: 1px solid var(--kb-border); }
+  .kb-sense-words { grid-column: 1 / -1; }
+}
+.kb-odd { background: var(--kb-warn-tint); }
 .kb-sense-choice { display: flex; gap: .5rem; > :first-child { flex: 1; min-width: 0; } }
 .kb-sense-unit { flex: 0 0 6.5rem; }
 .kb-sense-words {

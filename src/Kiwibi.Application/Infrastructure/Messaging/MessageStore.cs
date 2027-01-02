@@ -103,6 +103,7 @@ public sealed class MessageStore(
 
         private readonly Dictionary<Device, (DateTimeOffset From, DateTimeOffset To, DateTimeOffset ReceivedAt)> _late = [];
         private readonly Dictionary<(Device Device, DateTimeOffset Hour), int> _lateHours = [];
+        private readonly Dictionary<Device, IReadOnlyDictionary<DateTimeOffset, int>> _lost = [];
 
         public List<(Device Device, string Id, Ack Ack)> Acks { get; } = [];
         public HashSet<(string Device, Guid Place, string Kind)> Changes { get; } = [];
@@ -139,6 +140,7 @@ public sealed class MessageStore(
 
             // Après l'enregistrement seulement : un essai raté ne compte pas.
             await LateReadings.CountAsync(db, _lateHours.Select(l => (l.Key.Device, l.Key.Hour, l.Value)), stop);
+            foreach (var (device, lost) in _lost.OrderBy(l => l.Key.Id, StringComparer.Ordinal)) await LateReadings.CountLostAsync(db, device, lost, stop);
             metrics.Telemetry("stored", _stored);
             metrics.Telemetry("duplicate", _duplicates);
             metrics.Telemetry("rejected", _rejected);
@@ -322,6 +324,9 @@ public sealed class MessageStore(
                     if (health.Uptime is { } uptime && !message.Retained)
                         device.StartedAt = Kiwibi.Core.Fleet.Restarts.StartedAt(message.ReceivedAt, uptime, device.StartedAt);
                 }
+                var oldest = message.ReceivedAt.AddDays(-DeviceMessages.MaxLostDays - 1);
+                var lost = status.Lost.Where(l => l.Key >= oldest && l.Key <= message.ReceivedAt).ToDictionary();
+                if (lost.Count > 0) _lost[device] = lost;
                 device.Capabilities = [.. status.Capabilities];
                 device.State = new Dictionary<string, string>(status.State);
                 // Un programme sans contrat a remplacé l'autre : tout revient au catalogue.

@@ -1553,6 +1553,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2376,6 +2379,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<int>("Late")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Lost")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Skipped")
                         .HasColumnType("integer");
 
@@ -2922,6 +2928,20 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Announced")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.PrimitiveCollection<List<string>>("AutoModels")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("AutoToldAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("AutoUntold")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("ChattyToldAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2946,6 +2966,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly?>("KeptDay")
                         .HasColumnType("date");
+
+                    b.Property<byte[]>("KeyHash")
+                        .HasColumnType("bytea");
 
                     b.Property<DateTimeOffset?>("LastMessageAt")
                         .HasColumnType("timestamp with time zone");
@@ -3014,6 +3037,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
 
                     b.HasIndex("PlaceId");
 

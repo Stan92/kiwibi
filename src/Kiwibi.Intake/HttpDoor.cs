@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Kiwibi.Core.Sensors;
 using Microsoft.AspNetCore.Builder;
@@ -19,8 +20,12 @@ public sealed class HttpDoor(
 {
     private const string Messages = "/v1/messages";
     private const string Batch = "/v1/batch";
+    private const string Keyed = "/v1/k";
     private const int MaxText = 200;
     private const int MaxTopic = 500;
+
+    /// <summary>Lu par une personne, à la qualification : les accents restent des accents.</summary>
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private WebApplication? _app;
@@ -55,10 +60,12 @@ public sealed class HttpDoor(
         catch (Exception e) { logger.LogError(e, "Envoi par le web pas gardé"); }
 
         if (status is StatusCodes.Status503ServiceUnavailable) http.Response.Headers.RetryAfter = "30";
-        if (status is StatusCodes.Status401Unauthorized) http.Response.Headers.WWWAuthenticate = "Basic realm=\"Kiwibi\"";
+        // Ouverte dans un navigateur, une adresse avec clé ne doit pas lui faire demander un mot de passe.
+        if (status is StatusCodes.Status401Unauthorized && !http.Request.Path.StartsWithSegments(Keyed, StringComparison.Ordinal)) http.Response.Headers.WWWAuthenticate = "Basic realm=\"Kiwibi\"";
         http.Response.StatusCode = status;
         // Le reste d'un envoi refusé n'est pas lu jusqu'au bout.
         if (status >= 400) http.Response.Headers.Connection = "close";
+        http.Response.Headers.CacheControl = "no-store";
         http.Response.ContentType = "application/json";
         await http.Response.Body.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(body), http.RequestAborted);
     }
@@ -66,23 +73,33 @@ public sealed class HttpDoor(
     private async Task<(int, object)> TakeAsync(HttpContext http)
     {
         var path = http.Request.Path;
-        var topic = "";
+        var (topic, secret) = ("", (string?)null);
         var batch = path == Batch;
-        if (!batch)
+        if (path.StartsWithSegments(Keyed, StringComparison.Ordinal, out var rest))
         {
-            if (!path.StartsWithSegments(Messages, StringComparison.Ordinal, out var rest)) return No(StatusCodes.Status404NotFound, "Unknown address. Use /v1/messages or /v1/batch.");
+            var parts = rest.Value!.TrimStart('/').Split('/', 2);
+            (secret, topic) = (parts[0], parts.Length > 1 ? parts[1].Trim('/') : "");
+        }
+        else if (!batch)
+        {
+            if (!path.StartsWithSegments(Messages, StringComparison.Ordinal, out rest)) return No(StatusCodes.Status404NotFound, "Unknown address. Use /v1/messages or /v1/batch.");
             topic = rest.Value!.Trim('/');
         }
-        if (!HttpMethods.IsPost(http.Request.Method)) return No(StatusCodes.Status405MethodNotAllowed, "Use POST.");
+        // Un appareil qui ne sait qu'appeler une adresse y écrit ses valeurs.
+        var written = secret is not null && HttpMethods.IsGet(http.Request.Method);
+        if (!written && !HttpMethods.IsPost(http.Request.Method)) return No(StatusCodes.Status405MethodNotAllowed, secret is null ? "Use POST." : "Use GET or POST.");
         if (topic.Length > MaxTopic) return No(StatusCodes.Status400BadRequest, $"Address too long: {MaxTopic} characters at most.");
 
-        if (Credentials(http.Request.Headers.Authorization) is not var (name, password)) return No(StatusCodes.Status401Unauthorized, "Name and password required.");
-        var key = $"{From(http)} {name}";
-        if (limits.Refusals.IsOver(key)) return Wait(http, limits.Refusals, "Too many refusals. Check the name and password.");
-        if (await accesses.FindAsync(name, password, http.RequestAborted) is not { } access)
+        var given = Credentials(http.Request.Headers.Authorization);
+        if (secret is null && given is null) return No(StatusCodes.Status401Unauthorized, "Name and password required.");
+        if (secret?.Length is 0 or > MaxText) return No(StatusCodes.Status401Unauthorized, "Unknown key.");
+        var from = $"{From(http)} {secret ?? given!.Value.Name}";
+        if (limits.Refusals.IsOver(from)) return Wait(http, limits.Refusals, secret is null ? "Too many refusals. Check the name and password." : "Too many refusals. Check the key.");
+        var found = secret is null ? await accesses.FindAsync(given!.Value.Name, given.Value.Password, http.RequestAborted) : await accesses.FindByKeyAsync(secret, http.RequestAborted);
+        if (found is not { } access)
         {
-            limits.Refusals.Add(key);
-            return No(StatusCodes.Status401Unauthorized, "Unknown name or password.");
+            limits.Refusals.Add(from);
+            return No(StatusCodes.Status401Unauthorized, secret is null ? "Unknown name or password." : "Unknown key.");
         }
         if (access.Home) return No(StatusCodes.Status403Forbidden, "This access is for Zigbee2MQTT, over MQTT only.");
 
@@ -95,10 +112,10 @@ public sealed class HttpDoor(
         var rate = batch ? limits.Batches : limits.Rate(access);
         if (!rate.Add(access.Id)) return Wait(http, rate, "Too many requests.");
         var max = batch ? settings.MaxBatch : settings.MaxMessage(access);
-        var (content, late) = await ReadAsync(http, max);
+        var (content, late) = written ? (Written(http.Request.Query), false) : await ReadAsync(http, max);
         if (late) return No(StatusCodes.Status408RequestTimeout, "Too slow.");
         if (content is null) return No(StatusCodes.Status413PayloadTooLarge, $"Too large: {max / 1024} KB at most.");
-        if (content.Length == 0) return No(StatusCodes.Status400BadRequest, "Empty message.");
+        if (content.Length == 0) return No(StatusCodes.Status400BadRequest, written ? "No value. Add some to the address: ?temperature=21.4" : "Empty message.");
         if (batch) return await TakeBatchAsync(access, content, http.RequestAborted);
 
         var (message, problem) = Prepare(access, new RawMessage(access.Id, "HTTPS", topic, content, _clock.GetUtcNow(), SendNumber: number is "" ? null : number));
@@ -140,6 +157,10 @@ public sealed class HttpDoor(
             ignored = kept.Count(k => k is KeptAs.Ignored or KeptAs.Full), rejected,
         });
     }
+
+    /// <summary>« ?temp=21.4&amp;hum=48 » devient { "temp": "21.4", "hum": "48" }. Vide si aucune n'a de valeur : l'adresse a été ouverte telle quelle.</summary>
+    private static byte[] Written(IQueryCollection values) =>
+        values.All(v => v.Value.All(string.IsNullOrWhiteSpace)) ? [] : JsonSerializer.SerializeToUtf8Bytes(values.ToDictionary(v => v.Key, v => v.Value[^1]), Readable);
 
     /// <summary>Un élément d'un envoi groupé : { "topic", "id", "time", "data" }.</summary>
     private (RawMessage?, string?) ReadOne(SensorAccess access, JsonElement one, DateTimeOffset now)

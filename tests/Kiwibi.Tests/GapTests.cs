@@ -70,7 +70,7 @@ public class GapTests(CloudFixture cloud)
     public async Task Chaque_trou_a_sa_cause_ou_dit_qu_on_ne_sait_pas()
     {
         var (user, place, id) = await DeviceAsync();
-        await MeasuredAsync(id, 30, (25, 23), (20, 18), (15, 14), (10, 9), (5, 4), (1, -1));
+        await MeasuredAsync(id, 30, (25, 23), (20, 18), (15, 14), (10, 9), (7.5, 6.5), (5, 4), (1, -1));
         await cloud.AsAccountOfAsync(id, async db =>
         {
             void Move(double hour, EventType type) => db.Events.Add(new DeviceEvent { DeviceId = id, Type = type, At = _now.AddHours(-hour) });
@@ -82,16 +82,17 @@ public class GapTests(CloudFixture cloud)
             db.Outages.Add(new Outage { PlaceId = place, Since = _now.AddHours(-14.9), EndedAt = _now.AddHours(-14), Devices = [id, "autre"], Total = 2, Cause = OutageCause.Network });
             // Celle-ci ne le concerne pas.
             db.Outages.Add(new Outage { PlaceId = place, Since = _now.AddHours(-10), EndedAt = _now.AddHours(-9), Devices = ["autre", "encore"], Total = 3, Cause = OutageCause.Power });
+            db.ReadingHours.Add(new ReadingHour { DeviceId = id, Hour = new DateTimeOffset(_now.AddHours(-7).UtcDateTime.Date.AddHours(_now.AddHours(-7).Hour), TimeSpan.Zero), Lost = 120 });
             db.ReadingHours.Add(new ReadingHour { DeviceId = id, Hour = new DateTimeOffset(_now.AddHours(-4.5).UtcDateTime.Date.AddHours(_now.AddHours(-4.5).Hour), TimeSpan.Zero), Skipped = 12 });
             await db.SaveChangesAsync();
         });
 
         var found = await GapsAsync(user, id);
-        Assert.Equal([GapCause.Unknown, GapCause.Offline, GapCause.Network, GapCause.Unknown, GapCause.TooMany, GapCause.Unknown], found.Gaps.Select(g => g.Cause));
-        Assert.Equal([false, false, false, false, false, true], found.Gaps.Select(g => g.Ongoing));
-        Assert.Equal((6, 12, 0), (found.Count, found.Skipped, found.Late));
+        Assert.Equal([GapCause.Unknown, GapCause.Offline, GapCause.Network, GapCause.Unknown, GapCause.BoxFull, GapCause.TooMany, GapCause.Unknown], found.Gaps.Select(g => g.Cause));
+        Assert.Equal([false, false, false, false, false, false, true], found.Gaps.Select(g => g.Ongoing));
+        Assert.Equal((7, 12, 0, 120, null), (found.Count, found.Skipped, found.Late, found.Lost, found.KeptSeconds));
         // Le premier a commencé avant la journée demandée : une seule de ses deux heures compte, et son vrai début est dit.
-        Assert.InRange(found.Missing, 7 * 60 - 2, 7 * 60 + 2);
+        Assert.InRange(found.Missing, 8 * 60 - 2, 8 * 60 + 2);
         Assert.Equal(-25, (found.Gaps[0].Since - _now).TotalHours, 1);
         Assert.Equal(1, (await GapsAsync(user, id, 1)).Count);
     }

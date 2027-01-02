@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
@@ -36,8 +37,40 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         finally { _running.Release(); }
     }
 
+    /// <summary>Ceux qu'un modèle choisi n'a pas suffi à qualifier, et leur dernier message d'alors : rien de neuf, rien à refaire.</summary>
+    private readonly ConcurrentDictionary<string, long> _followed = new();
+
+    /// <summary>Un modèle vient d'être choisi : ceux qui attendent sont regardés de nouveau.</summary>
+    internal void FollowAgain()
+    {
+        _followed.Clear();
+        Wake();
+    }
+
+    /// <summary>Les nouveaux capteurs d'un modèle choisi deviennent des appareils, avant la lecture de leurs messages.</summary>
+    private async Task FollowAsync(CancellationToken stop)
+    {
+        List<(Guid Account, string Id)> waiting;
+        List<Guid> untold;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var sensors = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Sensors.IgnoreQueryFilters();
+            waiting = [.. (await SensorFollower.Waiting(sensors, sensors).Select(s => new { s.AccountId, s.Id, s.MessageCount }).ToListAsync(stop))
+                .Where(s => _followed.GetValueOrDefault(s.Id) != s.MessageCount).Select(s => { _followed[s.Id] = s.MessageCount; return (s.AccountId, s.Id); })];
+        }
+        await EachAccountAsync(scopes, waiting.Select(w => w.Account).Distinct(),
+            (account, services) => services.GetRequiredService<SensorFollower>().FollowAsync([.. waiting.Where(w => w.Account == account).Select(w => w.Id)], stop));
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var sensors = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>().Sensors.IgnoreQueryFilters();
+            untold = await SensorFollower.Untold(sensors, sensors, clock.GetUtcNow()).Select(s => s.AccountId).Distinct().ToListAsync(stop);
+        }
+        await EachAccountAsync(scopes, untold, (account, services) => services.GetRequiredService<SensorFollower>().TellAsync(account, stop));
+    }
+
     private async Task ReadAllAsync(CancellationToken stop)
     {
+        await FollowAsync(stop);
         List<(Guid Account, string Id)> due;
         List<Guid> quiet, chatty;
         await using (var scope = scopes.CreateAsyncScope())

@@ -25,7 +25,8 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 256m
+    # Une semaine de mesures pendant une coupure : environ 10 Mo par machine, et 50 machines au plus.
+    mem_limit: 768m
     logging:
       options: { max-size: 5m, max-file: "3" }
 

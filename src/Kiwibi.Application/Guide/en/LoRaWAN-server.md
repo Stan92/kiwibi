@@ -28,7 +28,15 @@ Your server, your antenna and your sensors stay as they are.
 Each sensor appears under **To identify** with its first message, with the name it has in your server and its number (DevEUI).
 
 1. Choose **Identify**, and say what each value means, as for an off-the-shelf sensor.
-2. Give this model a name: the next identical sensors arrive already filled in, and you only have to check.
+2. Several of the same model? **Identify all 12 together**: once is enough for all of them (how to do it).
+
+### The next ones, automatically
+
+Once one sensor is identified, the next ones of the same model can be accepted in one tap. You can also let them in by themselves: on the server's page, **More actions**, then **New sensors**.
+
+- They must come from the same server, have the same model and send the same values. If anything differs, the sensor waits for your approval.
+- You are notified of each one added.
+- Your server must report the model: ChirpStack gives the name of the device profile; Actility and The Things Stack give the brand and model when they know them.
 
 Don't need a sensor? **More actions**, then **Ignore this sensor**. If you delete it, it comes back with its next message.
 

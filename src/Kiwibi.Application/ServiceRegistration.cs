@@ -304,6 +304,7 @@ public static class ServiceRegistration
                 }
                 if (contract.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)) services.AddCommand(contract, type);
             }
+        services.AddScoped<Sensors.SensorGroup>().AddScoped<Sensors.SensorQualifier>().AddScoped<Sensors.SensorFollower>();
         return services;
     }
 

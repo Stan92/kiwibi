@@ -241,6 +241,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         GapCause.Place => T("Plusieurs appareils de ce lieu se sont tus en même temps."),
         GapCause.Kiwibi => T("La panne venait peut-être de Kiwibi."),
         GapCause.TooMany => T("L'appareil envoyait trop de messages."),
+        GapCause.BoxFull => T("La mémoire du boîtier était pleine : la coupure a duré trop longtemps."),
         _ => T("Kiwibi ne sait pas pourquoi."),
     };
 
