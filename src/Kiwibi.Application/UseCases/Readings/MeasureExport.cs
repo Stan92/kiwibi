@@ -13,8 +13,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kiwibi.Application.Readings;
 
-/// <summary>Toutes les mesures gardées, ou une ligne par heure.</summary>
-public enum ExportDetail { All, Hourly }
+/// <summary>Toutes les mesures gardées, ou une ligne par heure ou par jour.</summary>
+public enum ExportDetail { All, Hourly, Daily }
+
+/// <summary>À qui vont les mesures : à la personne, à l'assistant, ou hors de Kiwibi. Les deux derniers ne voient rien de confidentiel.</summary>
+internal enum MeasureReader { Person, Assistant, Outside }
 
 public enum ExportFormat { Excel, Csv, Pdf, Json }
 
@@ -51,18 +54,14 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         int most = MaxDevices)
     {
         if (devices.Count == 0 || devices.Count > most) return Error.Invalid(T($"Choisissez de 1 à {most} appareils."));
-        if (await SourcesAsync(devices, language, forAssistant, stop) is not { } sources) return Error.NotFound;
+        if (await SourcesAsync(devices, language, forAssistant ? MeasureReader.Assistant : MeasureReader.Person, stop) is not { } sources) return Error.NotFound;
         if (sources.Count == 0) return Error.Invalid(T("Choisissez au moins une mesure."));
 
         var now = clock.GetUtcNow();
         if (period.To > now) period = period with { To = now };
         if (period.From >= period.To) return Error.Invalid(T("Cette période n'a pas encore commencé."));
         var ids = sources.Select(s => s.Device).Distinct().ToArray();
-        var metrics = sources.Select(s => s.Metric).Distinct().ToArray();
-        // Au plus : deux appareils peuvent ne pas avoir les mêmes mesures cochées.
-        var rows = detail == ExportDetail.Hourly
-            ? sources.Count * (long)Math.Ceiling((period.To - period.From).TotalHours + 1)
-            : await db.Measurements.LongCountAsync(m => ids.Contains(m.DeviceId) && metrics.Contains(m.Metric) && m.At >= period.From && m.At < period.To, stop);
+        var rows = await CountAsync(sources, period, detail, stop);
         // Plus qu'Excel n'accepte : d'autres logiciels le liront.
         if (format == ExportFormat.Excel && rows > ExcelFile.MaxRows - 100) format = ExportFormat.Csv;
 
@@ -79,25 +78,50 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
             (output, cancel) => WriteAsync(output, sources, period, zone, detail, format, language, cancel));
     }
 
-    /// <summary>Les mesures choisies, par nom d'appareil. Null si l'un d'eux n'est pas visible par la personne.</summary>
-    private async Task<List<MeasureSource>?> SourcesAsync(IReadOnlyList<ExportedDevice> devices, string language, bool forAssistant, CancellationToken stop)
+    /// <summary>Pour un tableur ou un programme : les mesures de ses appareils, rien de confidentiel.</summary>
+    /// <param name="devices">Vide : tous ceux qu'il voit.</param>
+    /// <param name="codes">« temperature » prend aussi « temperature.outside » ; vide : toutes.</param>
+    public async Task<Result<IAsyncEnumerable<MeasureRow>>> OpenAsync(
+        string[] devices, string[] codes, Span period, TimeZoneInfo zone, ExportDetail detail, string language, int most, CancellationToken stop)
     {
-        var ids = devices.Select(d => d.Id).Distinct().ToArray();
-        var found = await db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id) && (!forAssistant || d.ForAssistant))
+        if (await SourcesAsync(devices.Length == 0 ? null : [.. devices.Select(d => new ExportedDevice(d))], language, MeasureReader.Outside, stop) is not { } sources)
+            return Error.NotFound;
+        if (codes.Length > 0) sources.RemoveAll(s => !codes.Any(c => s.Metric == c || s.Metric.StartsWith(c + ".", StringComparison.Ordinal)));
+        return await CountAsync(sources, period, detail, stop) > most
+            ? Error.Invalid(T($"Trop de lignes pour une seule lecture ({most} au plus). Demandez moins de jours, moins d'appareils, ou « detail=day »."))
+            : new Result<IAsyncEnumerable<MeasureRow>>(RowsAsync(sources, period, zone, detail, stop), null);
+    }
+
+    /// <summary>Le nombre de lignes, ou le plus qu'il puisse y en avoir : deux appareils peuvent ne pas avoir les mêmes mesures choisies.</summary>
+    private async Task<long> CountAsync(List<MeasureSource> sources, Span period, ExportDetail detail, CancellationToken stop)
+    {
+        var length = period.To - period.From;
+        if (detail != ExportDetail.All) return sources.Count * (long)Math.Ceiling((detail == ExportDetail.Daily ? length.TotalDays : length.TotalHours) + 1);
+        var (ids, metrics, from, to) = (sources.Select(s => s.Device).Distinct().ToArray(), sources.Select(s => s.Metric).Distinct().ToArray(),
+            period.From.ToUniversalTime(), period.To.ToUniversalTime());
+        return await db.Measurements.LongCountAsync(m => ids.Contains(m.DeviceId) && metrics.Contains(m.Metric) && m.At >= from && m.At < to, stop);
+    }
+
+    /// <summary>Les mesures choisies, par nom d'appareil. Null si l'un d'eux n'est pas visible par la personne.</summary>
+    /// <param name="devices">Null : tous ceux qu'elle voit.</param>
+    private async Task<List<MeasureSource>?> SourcesAsync(IReadOnlyList<ExportedDevice>? devices, string language, MeasureReader reader, CancellationToken stop)
+    {
+        var ids = devices?.Select(d => d.Id).Distinct().ToArray();
+        var found = await db.Devices.AsNoTracking().Where(d => (ids == null || ids.Contains(d.Id)) && (reader != MeasureReader.Assistant || d.ForAssistant))
             .Select(d => new
             {
                 d.Id, d.Name, Place = db.Places.Where(p => p.Id == d.PlaceId).Select(p => p.Name).First(), d.Contract, d.AboutAccepted, d.Closed, d.Abouts,
                 Metrics = d.Latest.Select(l => l.Metric).ToList(),
             }).ToListAsync(stop);
-        if (found.Count != ids.Length) return null;
+        if (ids is not null && found.Count != ids.Length) return null;
 
         var catalog = await catalogs.GetAsync(language, stop);
         var sources = new List<MeasureSource>();
         foreach (var device in found.OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Id))
         {
             var (words, ai) = (catalog.For(device.Contract), new AiView(device.Contract, device.AboutAccepted, device.Closed, device.Abouts));
-            var chosen = devices.First(d => d.Id == device.Id).Metrics;
-            sources.AddRange(device.Metrics.Where(m => (chosen is null || chosen.Contains(m)) && !(forAssistant && ai.Hides(m)))
+            var chosen = devices?.First(d => d.Id == device.Id).Metrics;
+            sources.AddRange(device.Metrics.Where(m => (chosen is null || chosen.Contains(m)) && !(reader != MeasureReader.Person && ai.Hides(m)))
                 .Select(m => (Code: m, Signal: words.Find(m, SignalKind.Measure)))
                 .Select(m => new MeasureSource(device.Id, device.Name, device.Place, m.Code, NameOf(m.Code, m.Signal), m.Signal?.Unit, m.Signal?.Decimals ?? 2))
                 .OrderBy(s => s.Measure, StringComparer.CurrentCultureIgnoreCase));
@@ -116,7 +140,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
     /// <summary>Une ligne par mesure reçue pendant la période : l'essentiel, sans ouvrir le fichier.</summary>
     public async Task<Summary> SummarizeAsync(IReadOnlyList<ExportedDevice> devices, Span period, string language, int most, CancellationToken stop)
     {
-        var sources = await SourcesAsync(devices, language, false, stop) ?? [];
+        var sources = await SourcesAsync(devices, language, MeasureReader.Person, stop) ?? [];
         var (from, to, ids) = (period.From.ToUniversalTime(), period.To.ToUniversalTime(), sources.Select(s => s.Device).Distinct().ToArray());
         var totals = (await db.Measurements.Where(m => ids.Contains(m.DeviceId) && m.At >= from && m.At < to).GroupBy(m => new { m.DeviceId, m.Metric })
                 .Select(g => new Total(g.Key.DeviceId, g.Key.Metric, g.Min(m => m.Low ?? m.Value), g.Max(m => m.High ?? m.Value), g.Average(m => m.Value))).ToListAsync(stop))
@@ -153,12 +177,17 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         await file.StartAsync(
             [
                 (Say(T("Du")), Moment(period.From)), (Say(T("Au")), Moment(period.To)), (Say(T("Heures de")), zone.Id),
-                (Say(T("Détail")), Say(detail == ExportDetail.Hourly ? T("Une ligne par heure : la moyenne, la plus basse et la plus haute.") : T("Toutes les mesures gardées : une par minute au plus, avec la plus basse et la plus haute de la minute."))),
+                (Say(T("Détail")), Say(detail switch
+                {
+                    ExportDetail.Hourly => T("Une ligne par heure : la moyenne, la plus basse et la plus haute."),
+                    ExportDetail.Daily => T("Une ligne par jour : la moyenne, la plus basse et la plus haute."),
+                    _ => T("Toutes les mesures gardées : une par minute au plus, avec la plus basse et la plus haute de la minute."),
+                })),
                 (Say(T("Fichier préparé le")), Moment(clock.GetUtcNow())),
             ],
             [
                 device, place, measure, new(Say(T("Unité")), 9), new(Say(T("Date et heure")), 21), utc,
-                new(Say(detail == ExportDetail.Hourly ? T("Moyenne") : T("Valeur")), 12), new(Say(T("Plus basse")), 12), new(Say(T("Plus haute")), 12),
+                new(Say(detail == ExportDetail.All ? T("Valeur") : T("Moyenne")), 12), new(Say(T("Plus basse")), 12), new(Say(T("Plus haute")), 12),
             ]);
         foreach (var source in sources)
             await foreach (var point in Points(source, period, zone, detail).WithCancellation(stop))
@@ -223,7 +252,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
             return db.Measurements.AsNoTracking().Where(m => m.DeviceId == source.Device && m.Metric == source.Metric && m.At >= from && m.At < to).OrderBy(m => m.At)
                 .Select(m => new Devices.MeasurePoint(m.At, m.Value, m.Low ?? m.Value, m.High ?? m.Value)).AsAsyncEnumerable();
         return db.Database.SqlQuery<Devices.MeasurePoint>($"""
-            SELECT date_trunc('hour', "At", {zone.Id}) AS "At", avg("Value") AS "Average", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max"
+            SELECT date_trunc({(detail == ExportDetail.Daily ? "day" : "hour")}, "At", {zone.Id}) AS "At", avg("Value") AS "Average", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max"
             FROM "Measurements"
             WHERE "AccountId" = {account.Id} AND "DeviceId" = {source.Device} AND "Metric" = {source.Metric} AND "At" >= {from} AND "At" < {to}
             GROUP BY 1 ORDER BY 1

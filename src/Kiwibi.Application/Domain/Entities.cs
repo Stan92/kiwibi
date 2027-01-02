@@ -1713,3 +1713,33 @@ public sealed class Pass : IAccountOwned
         HourFrom is { } from && HourTo is { } to
             ? new(from, to, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc) : null);
 }
+
+/// <summary>
+/// Un accès en lecture : un tableur ou un programme lit les mesures et les pannes de quelques lieux avec sa clé. Il ne
+/// voit jamais plus que la personne qui l'a créé, et rien de confidentiel.
+/// </summary>
+public sealed class DataKey : IAccountOwned
+{
+    public const int MaxName = 80;
+    public const int MaxPerAccount = 10;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AccountId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>L'empreinte de la clé : elle-même n'est gardée nulle part.</summary>
+    public required string Hash { get; set; }
+    /// <summary>Ses quatre derniers caractères, pour la reconnaître dans la liste.</summary>
+    public required string Hint { get; set; }
+    /// <summary>Les lieux lus ; vide : tout le compte, permis au super administrateur seulement.</summary>
+    public Guid[] PlaceIds { get; set; } = [];
+    /// <summary>Celui des jours et des heures rendus, si la lecture n'en demande pas un autre.</summary>
+    public required string TimeZone { get; set; }
+    /// <summary>Celle des noms de mesures et des explications.</summary>
+    public required string Language { get; set; }
+    /// <summary>Pas une clé étrangère : l'accès reste dans la liste, sans plus rien lire, si cette personne part.</summary>
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Quand il cesse de marcher ; null : jamais.</summary>
+    public DateTimeOffset? EndsAt { get; set; }
+    public DateTimeOffset? LastReadAt { get; set; }
+}

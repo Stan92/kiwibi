@@ -1270,5 +1270,20 @@
   "Ajoutez au moins une plage de pause.": "Add at least one pause period.",
   "Choisissez au moins un jour pour chaque plage.": "Choose at least one day for each period.",
   "La caméra reprend {0} minutes après votre départ, au plus tard.": "The camera resumes {0} minutes after you leave, at the latest.",
-  "Surveillance": "Monitoring"
+  "Surveillance": "Monitoring",
+  "Accès en lecture": "Read access",
+  "« from » et « to » s'écrivent 2026-12-31, avec {0} jours au plus.": "“from” and “to” are written as 2026-12-31, {0} days at most.",
+  "« days » va de 1 à {0}.": "“days” goes from 1 to {0}.",
+  "Minute par minute, {0} jours au plus par lecture. Demandez moins de jours, ou « detail=hour ».": "Minute by minute, {0} days at most per reading. Ask for fewer days, or “detail=hour”.",
+  "Clé inconnue ou retirée. Créez un accès en lecture dans Kiwibi, page « Intégrations ».": "Unknown or removed key. Create a read access in Kiwibi, on the “Integrations” page.",
+  "Cet accès en lecture est terminé. Créez-en un autre dans Kiwibi.": "This read access has ended. Create another one in Kiwibi.",
+  "La personne qui a créé cet accès ne gère plus ce compte. Créez-en un autre dans Kiwibi.": "The person who created this access no longer manages this account. Create another one in Kiwibi.",
+  "Pas dans un compte de démonstration.": "Not in a demo account.",
+  "Choisissez une date de fin à venir.": "Choose an end date in the future.",
+  "{0} accès en lecture au plus par compte : retirez-en un.": "{0} read accesses at most per account: remove one.",
+  "Trop de lignes pour une seule lecture ({0} au plus). Demandez moins de jours, moins d'appareils, ou « detail=day ».": "Too many rows for a single reading ({0} at most). Ask for fewer days, fewer devices, or “detail=day”.",
+  "Une ligne par jour : la moyenne, la plus basse et la plus haute.": "One row per day: the average, the lowest and the highest.",
+  "« detail » vaut « hour », « day » ou « minute ».": "“detail” is “hour”, “day” or “minute”.",
+  "« format » vaut « json » ou « csv ».": "“format” is “json” or “csv”.",
+  "« decimal » vaut « point » ou « comma ».": "“decimal” is “point” or “comma”."
 }

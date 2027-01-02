@@ -37,7 +37,8 @@ public sealed record FaultsView(List<FaultView> Open, Page<FaultView> History);
 public sealed record FaultSummary(int Count, List<FaultView> First);
 
 /// <param name="ForAssistant">Sans les appareils ni les données fermés à l'assistant.</param>
-public sealed record FaultFilter(string? Device = null, Guid? Place = null, FaultKind? Kind = null, Period Period = default, bool ForAssistant = false);
+/// <param name="Outside">Pour un tableur ou un programme : sans les données confidentielles.</param>
+public sealed record FaultFilter(string? Device = null, Guid? Place = null, FaultKind? Kind = null, Period Period = default, bool ForAssistant = false, bool Outside = false);
 
 /// <summary>Lit le journal des pannes : la base ne rend que celles des appareils visibles par la personne.</summary>
 public sealed class FaultReader(KiwibiDbContext db, CatalogCache catalogs, OfflineDiagnoser diagnoser, TimeProvider clock)
@@ -96,7 +97,8 @@ public sealed class FaultReader(KiwibiDbContext db, CatalogCache catalogs, Offli
         if (filter.Place is { } place) faults = faults.Where(f => db.Devices.Any(d => d.Id == f.DeviceId && d.PlaceId == place));
         if (filter.Kind is { } kind) faults = faults.Where(f => f.Kind == kind);
         // Un niveau de batterie peut être confidentiel, ou l'état des objets.
-        if (filter.ForAssistant) faults = faults.Where(f => db.Devices.Any(d => d.Id == f.DeviceId && d.ForAssistant
+        if (filter.ForAssistant) faults = faults.Where(f => db.Devices.Any(d => d.Id == f.DeviceId && d.ForAssistant));
+        if (filter.ForAssistant || filter.Outside) faults = faults.Where(f => db.Devices.Any(d => d.Id == f.DeviceId
             && (f.Kind != FaultKind.Battery || !d.Closed.Contains(f.Element == null ? "battery" : AiView.ElementStates))));
         return faults;
     }
@@ -185,15 +187,41 @@ public sealed class GetFaultsHandler(FaultReader reader) : IQueryHandler<GetFaul
 public sealed record FaultRow(
     string DeviceId, string Device, string? Element, string Place, FaultKind Kind, string Text, FaultCause Cause, string? Explanation, DateTimeOffset From, DateTimeOffset? To, bool Ongoing);
 
+/// <summary>Le journal d'un bout à l'autre, pour un fichier, un tableur ou un programme.</summary>
+public sealed class FaultLister(FaultReader reader)
+{
+    private const int Batch = 500, MaxRows = 100_000;
+
+    /// <summary>Une ligne par appareil.</summary>
+    public async IAsyncEnumerable<FaultRow> RowsAsync(FaultFilter filter, TimeZoneInfo zone, string language, [EnumeratorCancellation] CancellationToken stop)
+    {
+        await foreach (var fault in FaultsAsync(filter, stop))
+            foreach (var d in fault.Devices)
+                yield return new FaultRow(d.DeviceId, d.Name, d.Element, d.PlaceName, fault.Kind, d.What.In(language), fault.Cause, fault.Why?.In(language),
+                    TimeZoneInfo.ConvertTime(d.Since, zone), d.EndedAt is { } end && !fault.Instant ? TimeZoneInfo.ConvertTime(end, zone) : null, d.EndedAt is null);
+    }
+
+    /// <summary>Celles en cours, puis les autres, lues par paquets.</summary>
+    public async IAsyncEnumerable<FaultView> FaultsAsync(FaultFilter filter, [EnumeratorCancellation] CancellationToken stop)
+    {
+        foreach (var fault in await reader.OpenAsync(filter, stop, filter.Outside))
+            if (filter.Period.To is not { } to || fault.Since < to) yield return fault;
+        for (var page = 1; page <= MaxRows / Batch; page++)
+        {
+            var read = await reader.HistoryAsync(filter, page, Batch, stop, filter.Outside);
+            foreach (var fault in read.Items) yield return fault;
+            if (page * Batch >= read.Total) yield break;
+        }
+    }
+}
+
 /// <summary>Le journal en fichier : ce que montrent les filtres, une ligne par appareil.</summary>
 /// <param name="From">Le premier jour, « 2026-12-01 », à l'heure de la personne ; vide : tout ce qui est gardé.</param>
 [AllowedFor(MemberRole.User)]
 public sealed record ExportFaults(string? Device, Guid? Place, FaultKind? Kind, string? From, string? To, string? TimeZone, ExportFormat Format);
 
-public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, CurrentAccount current, TimeProvider clock) : ICommandHandler<ExportFaults, MeasureFile>
+public sealed class ExportFaultsHandler(FaultLister lister, ExportGate gate, CurrentAccount current, TimeProvider clock) : ICommandHandler<ExportFaults, MeasureFile>
 {
-    private const int Batch = 500, MaxRows = 100_000;
-
     public async Task<Result<MeasureFile>> HandleAsync(ExportFaults command, CancellationToken stop)
     {
         if (command.Format == ExportFormat.Pdf) return Error.Invalid(T("Choisissez Excel, CSV ou JSON."));
@@ -210,7 +238,7 @@ public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, Cur
         var name = FileNames.Clean($"Kiwibi - {T("Journal des pannes").In(language)} - {TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone):yyyy-MM-dd}", 110);
         if (command.Format == ExportFormat.Json)
             return gate.Pass(current.UserId, new MeasureFile(name + ".zip", JsonRows.ContentType, 0, (output, cancel) => JsonRows.ZipAsync(output, "faults",
-                new { TimeZone = zone.Id, PreparedAt = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone) }, [new("faults", RowsAsync(filter, zone, language, cancel))], cancel)));
+                new { TimeZone = zone.Id, PreparedAt = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone) }, [new("faults", lister.RowsAsync(filter, zone, language, cancel))], cancel)));
         var excel = command.Format == ExportFormat.Excel;
         return gate.Pass(current.UserId, new MeasureFile(name + (excel ? ".xlsx" : ".zip"), excel ? ExcelFile.ContentType : CsvFile.ContentType, 0,
             (output, cancel) => WriteAsync(output, filter, excel, zone, language, cancel)));
@@ -228,31 +256,10 @@ public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, Cur
                 new(Say(T("Début")), 21), new(Say(T("Fin")), 21), new(Say(T("Durée (minutes)")), 17), new(Say(T("Appareil")), 26), new(Say(T("Lieu")), 20),
                 new(Say(T("Ce qui s'est passé")), 44), new(Say(T("Cause")), 40),
             ]);
-        await foreach (var fault in FaultsAsync(filter, stop))
+        await foreach (var fault in lister.FaultsAsync(filter, stop))
             foreach (var d in fault.Devices)
                 await file.RowAsync(Local(d.Since), d.EndedAt is { } end ? Local(end) : null,
                     fault.Instant || d.EndedAt is null ? null : (int)Math.Round((d.EndedAt.Value - d.Since).TotalMinutes),
                     d.Element is null ? d.Name : $"{d.Name} - {d.Element}", d.PlaceName, Say(d.What), fault.Why is null ? "" : Say(fault.Why));
-    }
-
-    private async IAsyncEnumerable<FaultRow> RowsAsync(FaultFilter filter, TimeZoneInfo zone, string language, [EnumeratorCancellation] CancellationToken stop)
-    {
-        await foreach (var fault in FaultsAsync(filter, stop))
-            foreach (var d in fault.Devices)
-                yield return new FaultRow(d.DeviceId, d.Name, d.Element, d.PlaceName, fault.Kind, d.What.In(language), fault.Cause, fault.Why?.In(language),
-                    TimeZoneInfo.ConvertTime(d.Since, zone), d.EndedAt is { } end && !fault.Instant ? TimeZoneInfo.ConvertTime(end, zone) : null, d.EndedAt is null);
-    }
-
-    /// <summary>Celles en cours, puis les autres, lues par paquets.</summary>
-    private async IAsyncEnumerable<FaultView> FaultsAsync(FaultFilter filter, [EnumeratorCancellation] CancellationToken stop)
-    {
-        foreach (var fault in await reader.OpenAsync(filter, stop))
-            if (filter.Period.To is not { } to || fault.Since < to) yield return fault;
-        for (var page = 1; page <= MaxRows / Batch; page++)
-        {
-            var read = await reader.HistoryAsync(filter, page, Batch, stop);
-            foreach (var fault in read.Items) yield return fault;
-            if (page * Batch >= read.Total) yield break;
-        }
     }
 }

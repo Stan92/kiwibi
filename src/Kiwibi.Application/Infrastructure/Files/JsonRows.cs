@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Kiwibi.Application.Infrastructure.Files;
 
@@ -14,8 +15,9 @@ public static class JsonRows
     public const string ContentType = "application/zip";
     private const int Batch = 32 * 1024;
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         // « Température », et non « Temp\u00E9rature » : ce texte n'est jamais placé dans une page.
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -38,6 +40,14 @@ public static class JsonRows
             }
             json.WriteEndObject();
         }
+        await patient.FlushAsync(stop);
+    }
+
+    /// <summary>Une seule liste, sans rien autour : la forme la plus simple à lire pour un programme.</summary>
+    public static async Task ArrayAsync(Stream output, IAsyncEnumerable<object> rows, CancellationToken stop)
+    {
+        var patient = new Deferred(output);
+        await using (var json = new Utf8JsonWriter(patient, new JsonWriterOptions { Encoder = Options.Encoder })) await WriteAsync(json, rows, stop);
         await patient.FlushAsync(stop);
     }
 

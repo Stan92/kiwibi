@@ -76,6 +76,11 @@ public static class ServiceRegistration
         services.AddScoped<Readings.MeasureExporter>();
         services.AddScoped<Readings.MeasureReporter>();
         services.AddScoped<Faults.FaultReader>();
+        services.AddScoped<Faults.FaultLister>();
+        services.AddSingleton<DataAccess.DataGate>();
+        services.AddScoped<DataAccess.DataSession>();
+        services.AddScoped<DataAccess.DataDoor>();
+        services.AddScoped<DataAccess.DataReader>();
         services.AddSingleton<Readings.ExportGate>();
         services.AddScoped<Ai.MeasureFileTool>();
         services.AddScoped<Help.HelpContexts>();

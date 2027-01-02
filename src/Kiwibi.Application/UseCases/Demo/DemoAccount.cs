@@ -183,6 +183,7 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.SupportGrantEvents);
         await Erase(db.SupportGrants);
         await Erase(db.Webhooks);
+        await Erase(db.DataKeys);
         var walls = await db.WallScreens.Select(w => w.UserId).ToListAsync(stop);
         await Erase(db.WallScreens);
         await db.Users.Where(u => walls.Contains(u.Id)).ExecuteDeleteAsync(stop);

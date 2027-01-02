@@ -101,6 +101,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<SignIn> SignIns => Set<SignIn>();
     public DbSet<Webhook> Webhooks => Set<Webhook>();
+    public DbSet<DataKey> DataKeys => Set<DataKey>();
     public DbSet<WallScreen> WallScreens => Set<WallScreen>();
     public DbSet<Pass> Passes => Set<Pass>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
@@ -352,6 +353,18 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(w => w.State).HasConversion<string>().HasMaxLength(10);
             e.Property(w => w.PausedBecause).HasConversion<string>().HasMaxLength(10);
             e.HasOne<AppUser>().WithMany().HasForeignKey(w => w.CreatedBy);
+        });
+
+        builder.Entity<DataKey>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(k => k.AccountId == AccountId);
+            e.Property(k => k.Name).HasMaxLength(DataKey.MaxName);
+            e.Property(k => k.Hash).HasMaxLength(64);
+            e.HasIndex(k => k.Hash).IsUnique();
+            e.Property(k => k.Hint).HasMaxLength(4);
+            e.Property(k => k.TimeZone).HasMaxLength(64);
+            e.Property(k => k.Language).HasMaxLength(2);
         });
 
         builder.Entity<WebhookDelivery>(e =>
