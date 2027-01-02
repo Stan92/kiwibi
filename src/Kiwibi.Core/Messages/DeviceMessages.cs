@@ -19,7 +19,11 @@ public sealed record Report(string Id, DateTimeOffset? At, string Type, IReadOnl
 /// <param name="Hardware">Sa puce et ce qui a compilé son programme (0.11.0 et suivants), ou rien.</param>
 public sealed record DeviceStatus(
     bool Online, string? Version, IReadOnlyList<string> Capabilities, IReadOnlyDictionary<string, string> State, bool Described = false,
-    string? Sdk = null, DeviceHealth? Health = null, DeviceHardware? Hardware = null);
+    string? Sdk = null, DeviceHealth? Health = null, DeviceHardware? Hardware = null)
+{
+    /// <summary>Ce que l'appareil a dû jeter pendant une coupure, heure par heure : sa mémoire était pleine.</summary>
+    public IReadOnlyDictionary<DateTimeOffset, int> Lost { get; init; } = new Dictionary<DateTimeOffset, int>();
+}
 
 /// <param name="Wifi">Le signal Wi-Fi, en dBm.</param>
 /// <param name="Uptime">Le temps depuis le démarrage, en secondes.</param>
@@ -55,6 +59,8 @@ public sealed record Parsed<T>(T? Value, string? Error, string? Id = null) where
 public static class DeviceMessages
 {
     public const int MaxPayloadBytes = 16 * 1024;
+    /// <summary>Une perte plus ancienne n'est plus annoncée.</summary>
+    public const int MaxLostDays = 30;
     public const int MaxPhotoBytes = 256 * 1024;
     private const int MaxValues = 32;
     /// <summary>Les ordres et les réglages annoncés par une carte.</summary>
@@ -154,7 +160,7 @@ public static class DeviceMessages
             : [];
         return new(new DeviceStatus(online.GetBoolean(), Short(Text(root, "version")), capabilities, state,
             root.TryGetProperty("contract", out var contract) && contract.ValueKind == JsonValueKind.Number,
-            Short(Text(root, "sdk")), ReadHealth(root), DeviceHardware.Read(root)), null);
+            Short(Text(root, "sdk")), ReadHealth(root), DeviceHardware.Read(root)) { Lost = LostSends.Read(root) }, null);
     });
 
     /// <summary>Une valeur hors des bornes est écartée : une carte se trompe plus souvent qu'elle ne ment.</summary>

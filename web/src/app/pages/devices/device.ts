@@ -45,7 +45,7 @@ import { PlaceMapDialog } from './place-map-dialog';
 import { SurveillanceCard } from './surveillance-card';
 import { MachineMoveDialog } from '../machines/machine-move';
 import { MeasureChart } from '../../shared/measure-chart';
-import { Gaps, gapsText } from '../../core/gaps';
+import { Gaps, gapsText, keptText } from '../../core/gaps';
 import { ExportDialog } from './export-dialog';
 import { KeptDialog } from './kept-dialog';
 import { Face } from '../../shared/face';
@@ -246,6 +246,7 @@ export class DevicePage {
     this.metric() ? { url: `/api/devices/${encodeURIComponent(this.id())}/gaps`, params: { metric: this.metric()!, hours: this.hours() } } : undefined);
   protected readonly gaps = latest(this.gapsResource, () => `${this.id()}|${this.metric()}|${this.hours()}`);
   protected readonly gapsText = gapsText;
+  protected readonly keptText = keptText;
 
   protected showKept(): void {
     void this.dialogs.open(KeptDialog, { device: this.id(), metric: this.metric()!, keeps: !this.device()!.bought, start: Math.max(24, this.hours()) });

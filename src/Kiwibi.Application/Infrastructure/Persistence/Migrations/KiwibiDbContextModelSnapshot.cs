@@ -1553,6 +1553,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2374,6 +2377,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Late")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Lost")
                         .HasColumnType("integer");
 
                     b.Property<int>("Skipped")

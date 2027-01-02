@@ -285,7 +285,7 @@ public sealed class LateReading : IAccountOwned
 }
 
 /// <summary>
-/// Ce qui sort de l'ordinaire dans les mesures d'un appareil, heure par heure : arrivées en retard, messages écartés. Sans
+/// Ce qui sort de l'ordinaire dans les mesures d'un appareil, heure par heure : arrivées en retard, écartées, ou perdues. Sans
 /// ligne, rien à dire. Table découpée par mois, effacée par pg_partman après <c>Kiwibi:ReadingHourRetentionMonths</c> (12).
 /// </summary>
 public sealed class ReadingHour : IAccountOwned
@@ -297,6 +297,8 @@ public sealed class ReadingHour : IAccountOwned
     public int Late { get; set; }
     /// <summary>Compté par la fonction « intake.keep ».</summary>
     public int Skipped { get; set; }
+    /// <summary>Jetés par son boîtier, dont la mémoire était pleine : voir <see cref="Kiwibi.Core.Messages.LostSends"/>.</summary>
+    public int Lost { get; set; }
 }
 
 /// <summary>La dernière valeur de chaque grandeur, pour l'afficher sans relire l'historique.</summary>

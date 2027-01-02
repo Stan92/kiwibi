@@ -277,6 +277,9 @@
                       <button type="button" class="btn btn-plain btn-sm" (click)="showKept()">{{ 'Voir' | translate }}<span class="visually-hidden"> {{ 'Mesures gardées' | translate }}</span></button>
                     </div>
                   }
+                  @if (found.keptSeconds; as seconds) {
+                    <div class="kb-kept-line"><i class="bi bi-hdd" aria-hidden="true"></i><span>{{ keptText(seconds) }}</span></div>
+                  }
                 }
               } @else {
                 <p class="text-secondary mb-0">{{ "Aucune mesure reçue pour l'instant." | translate }}</p>

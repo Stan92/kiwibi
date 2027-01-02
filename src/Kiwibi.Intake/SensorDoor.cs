@@ -63,13 +63,23 @@ public sealed class SensorDoor(
 
     /// <summary>
     /// Écrit une commande à cet accès, maison ou prise, et à lui seul : c'est lui qui la désigne, jamais une adresse MQTT.
-    /// Faux s'il n'est pas là, ou n'écoute pas.
     /// </summary>
-    public async Task<bool> SendAsync(string accessId, string topic, byte[] payload, CancellationToken stop)
+    public async Task<Delivery> SendAsync(string accessId, string topic, byte[] payload, CancellationToken stop)
     {
         SensorVisit? visit;
         lock (_gate) visit = _present.GetValueOrDefault(accessId)?.LastOrDefault(v => v.Listens);
-        return visit is not null && await visit.SendAsync(topic, payload, stop);
+        return visit is null ? Delivery.Absent : await visit.SendAsync(topic, payload, stop);
+    }
+
+    /// <summary>Un accès se met à écouter : des commandes l'attendent peut-être. À régler avant <see cref="Start"/>.</summary>
+    public Action<string>? Listening { get; set; }
+
+    internal void Heard(string accessId) => Listening?.Invoke(accessId);
+
+    /// <summary>Les accès qui écoutent en ce moment.</summary>
+    public string[] Listeners()
+    {
+        lock (_gate) return [.. _present.Where(p => p.Value.Exists(v => v.Listens)).Select(p => p.Key)];
     }
 
     /// <summary>La nouvelle liaison l'emporte : l'ancienne est souvent celle d'un capteur coupé, que rien n'a encore fermée.</summary>

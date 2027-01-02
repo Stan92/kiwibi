@@ -24,6 +24,12 @@ public static class MachineTalk
     public const string Lines = "lines";
     /// <summary>De même : « on » s'il peut aussi écrire dans les machines. Réglé sur place ; Kiwibi ne fait que le lire.</summary>
     public const string Writes = "writes";
+    /// <summary>De même : combien de mesures il garde par machine pendant une coupure.</summary>
+    public const string Kept = "kept";
+    /// <summary>Sept jours à une lecture toutes les 30 secondes, un peu plus d'une journée à 5 secondes.</summary>
+    public const int MaxKept = 20_160;
+    /// <summary>Ce que garde un boîtier qui n'en dit rien : sa version est antérieure à la 1.4.0.</summary>
+    public const int OldKept = 2_880;
 
     /// <summary>Les adresses essayées par une même demande : elle doit finir avant que Kiwibi ne cesse d'attendre.</summary>
     public const int MaxFind = 10;
