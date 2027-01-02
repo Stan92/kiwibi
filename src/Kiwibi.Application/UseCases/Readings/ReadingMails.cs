@@ -126,6 +126,7 @@ public sealed class ReadingMailWriter(KiwibiDbContext db, MeasureExporter export
         if (summary.Rows.Count == 0) paragraphs.Add(T("Aucune mesure n'a été reçue pendant cette période."));
         paragraphs.Add(attachment is null
             ? T("Le fichier est trop gros pour un e-mail : téléchargez-le dans Kiwibi.")
+            : format == ExportFormat.Pdf ? T("Le rapport joint montre vos limites, les dépassements et ce qui manque.")
             : DetailOf(rhythm) == ExportDetail.All ? T("Le fichier joint a toutes les mesures gardées, et ce qui manque.") : T("Le fichier joint a une ligne par heure, et ce qui manque."));
         if (summary.More > 0) paragraphs.Add(T($"Ce tableau montre les {MaxRows} premières lignes ; les autres sont dans le fichier."));
         var table = summary.Rows.Count == 0 ? null : new MailTable([T("Mesure"), T("Mini et maxi"), T("Moyenne"), T("Ce qui manque")],

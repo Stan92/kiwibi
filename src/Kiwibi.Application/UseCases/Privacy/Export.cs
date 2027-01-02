@@ -88,6 +88,8 @@ public sealed class ExportDataHandler(
         }, stop);
         if (await db.Avatars.Where(a => a.UserId == user.Id).Select(a => a.Content).SingleOrDefaultAsync(stop) is { } avatar)
             await ImageAsync(zip, "photo-de-profil.jpg", avatar, stop);
+        if (await db.AccountLogos.Select(l => l.Content).SingleOrDefaultAsync(stop) is { } logo)
+            await ImageAsync(zip, "logo-des-rapports.png", logo, stop);
         await RowsAsync(zip, "assistant.json", db.AiConversations.OrderBy(c => c.CreatedAt).Select(c => new
         {
             c.Title, c.CreatedAt,

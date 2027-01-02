@@ -35,6 +35,7 @@
     </form>
   </section>
 
+  @if (session.isSuper() && !session.sandbox()) { <kiwibi-account-logo /> }
   <kiwibi-display-settings />
 
   <!-- Le visiteur d'un espace d'essai n'a pas de mot de passe : il entre depuis le bac à sable. -->

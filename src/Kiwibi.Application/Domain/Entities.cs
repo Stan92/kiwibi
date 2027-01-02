@@ -1344,6 +1344,14 @@ public sealed class Avatar
     public required byte[] Content { get; set; }
 }
 
+/// <summary>Le logo d'un compte (PNG, chiffré), en première page de ses rapports.</summary>
+public sealed class AccountLogo : IAccountOwned
+{
+    public Guid AccountId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public required byte[] Content { get; set; }
+}
+
 /// <summary>Un navigateur où l'utilisateur est connecté. La révoquer coupe cet accès aussitôt.</summary>
 public sealed class Session
 {

@@ -8,6 +8,7 @@ import { Options } from '../../core/options';
 import { localZone } from '../../core/schedules';
 import { mark, t } from '../../core/translation';
 import { DeviceAdd } from '../../shared/device-add';
+import { FileFormat, FileFormatPick } from '../../shared/file-format';
 import { Pick } from '../../shared/pick';
 import { Outcome, Sending } from './sending';
 
@@ -15,7 +16,7 @@ type Rhythm = 'daily' | 'weekly' | 'monthly';
 
 export interface ReadingMails {
   rhythms: Rhythm[];
-  format: 'excel' | 'csv';
+  format: FileFormat;
   /** Null : tous ceux que la personne voit. */
   devices: { id: string; name: string }[] | null;
   nextAt: string | null;
@@ -24,12 +25,12 @@ export interface ReadingMails {
 /** Les mesures envoyées chaque jour, semaine ou mois à la personne connectée. Rien n'est coché au départ. */
 @Component({
   selector: 'kiwibi-reading-mails',
-  imports: [DeviceAdd, Outcome, Pick, TranslatePipe],
+  imports: [DeviceAdd, FileFormatPick, Outcome, Pick, TranslatePipe],
   host: { class: 'card', role: 'region', 'aria-labelledby': 'readings-title' },
   template: `
     <div class="card-header kb-head"><h2 class="h3 mb-0" id="readings-title">{{ 'Mes mesures par e-mail' | translate }}</h2></div>
     <form class="card-body pt-0" (submit)="$event.preventDefault(); save()">
-      <p>{{ "Un e-mail avec l'essentiel de vos mesures, et le fichier complet en pièce jointe." | translate }}</p>
+      <p>{{ "Un e-mail avec l'essentiel de vos mesures, et le fichier en pièce jointe." | translate }}</p>
       @if (resource.error()) {
         <p role="alert">
           {{ "Votre choix n'a pas pu être lu." | translate }}
@@ -69,10 +70,7 @@ export interface ReadingMails {
               @if (devices().length < 50) { <kiwibi-device-add [taken]="taken()" [label]="'Ajouter un appareil' | translate" (add)="add($event)" /> }
             }
           </div>
-          <div>
-            <kiwibi-pick [label]="'Le fichier' | translate" [choices]="formats()" [(value)]="format" />
-            @if (format() === 'csv') { <p class="form-text mb-0">{{ 'Pour un autre logiciel : une archive ZIP de deux fichiers.' | translate }}</p> }
-          </div>
+          <kiwibi-file-format [label]="'Le fichier' | translate" [(value)]="format" />
           @if (next(); as date) {
             <p class="form-text m-0">{{ 'Prochain : {{date}}.' | translate: { date } }}</p>
           }
@@ -95,17 +93,16 @@ export class ReadingMailsCard {
   protected readonly sending = new Sending();
 
   protected readonly all: readonly { key: Rhythm; name: string; about: string }[] = [
-    { key: 'daily', name: mark('Chaque jour'), about: mark('Le matin, toutes les mesures de la veille.') },
-    { key: 'weekly', name: mark('Chaque semaine'), about: mark('Le lundi matin, une ligne par heure.') },
-    { key: 'monthly', name: mark('Chaque mois'), about: mark('Le premier du mois, une ligne par heure.') },
+    { key: 'daily', name: mark('Chaque jour'), about: mark('Le matin, les mesures de la veille.') },
+    { key: 'weekly', name: mark('Chaque semaine'), about: mark('Le lundi matin, la semaine passée.') },
+    { key: 'monthly', name: mark('Chaque mois'), about: mark('Le premier du mois, le mois passé.') },
   ];
   protected readonly scopes = computed(() => [{ key: 'all' as const, name: t('Tous mes appareils') }, { key: 'some' as const, name: t('Ceux que je choisis') }]);
-  protected readonly formats = computed(() => [{ key: 'excel' as const, name: 'Excel' }, { key: 'csv' as const, name: 'CSV' }]);
 
   protected readonly rhythms = signal<ReadonlySet<Rhythm>>(new Set());
   protected readonly scope = signal<'all' | 'some' | null>('all');
   protected readonly devices = signal<{ id: string; name: string }[]>([]);
-  protected readonly format = signal<'excel' | 'csv' | null>('excel');
+  protected readonly format = signal<FileFormat | null>('excel');
   protected readonly taken = computed(() => this.devices().map((d) => d.id));
   private readonly moment = dateFormat({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   /** Le prochain envoi de ce qui est enregistré. */

@@ -88,10 +88,13 @@ Un **pic très court** n'est pas perdu : pour chaque minute, Kiwibi garde la val
 
 1. Cochez les mesures, et ajoutez d'autres appareils au besoin : dix au plus dans un fichier.
 2. Choisissez la période : **7 jours**, **Mois dernier** ou **Deux dates**, sur un an au plus.
-3. Choisissez **Toutes les mesures** ou **Une ligne par heure** (la moyenne, la plus basse et la plus haute).
-4. Gardez **Excel**, ou prenez **CSV** pour un autre logiciel, puis **Télécharger**.
+3. Choisissez le fichier : **Excel**, **Rapport PDF**, ou **CSV** pour un autre logiciel.
+4. Pour Excel et CSV, choisissez **Toutes les mesures** ou **Une ligne par heure** (la moyenne, la plus basse et la plus haute).
+5. Touchez **Télécharger**.
 
-Le fichier a deux feuilles : **Mesures**, et **Ce qui manque**, avec les heures de chaque trou. Au-delà d'un million de lignes, Kiwibi fait un CSV, car Excel ne pourrait pas l'ouvrir en entier. Vous pouvez aussi demander le fichier à Kiwa, sauf pour les mesures confidentielles.
+Le **rapport PDF** se lit ou s'imprime. La première page donne l'essentiel : le temps passé dans les limites, les jours à regarder, ce qui manque. Chaque mesure a ensuite sa page, avec ses courbes et la liste de ses dépassements. Les limites sont les seuils de vos alertes ; sans alerte sur un seuil, le rapport montre seulement les mesures. Il a quarante mesures au plus, et dit s'il en laisse de côté. Le super administrateur peut y mettre son propre logo. Ce rapport montre les mesures reçues : ce n'est pas une attestation.
+
+Le fichier Excel a deux feuilles : **Mesures**, et **Ce qui manque**, avec les heures de chaque trou. Au-delà d'un million de lignes, Kiwibi fait un CSV, car Excel ne pourrait pas l'ouvrir en entier. Vous pouvez aussi demander le fichier Excel à Kiwa, sauf pour les mesures confidentielles.
 
 **Voir les valeurs** montre les mêmes chiffres en tableau. La courbe se met à jour seule.
 

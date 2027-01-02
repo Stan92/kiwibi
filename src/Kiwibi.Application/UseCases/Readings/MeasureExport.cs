@@ -3,6 +3,7 @@ using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Files;
 using Kiwibi.Application.Infrastructure.Persistence;
+using Kiwibi.Application.Infrastructure.Reports;
 using Kiwibi.Core.Ai;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Languages;
@@ -14,7 +15,9 @@ namespace Kiwibi.Application.Readings;
 /// <summary>Toutes les mesures gardées, ou une ligne par heure.</summary>
 public enum ExportDetail { All, Hourly }
 
-public enum ExportFormat { Excel, Csv }
+public enum ExportFormat { Excel, Csv, Pdf }
+
+internal sealed record MeasureSource(string Device, string Name, string Place, string Metric, string Measure, string? Unit, int Decimals);
 
 /// <param name="Metrics">Les mesures choisies ; null : toutes celles de l'appareil.</param>
 public sealed record ExportedDevice(string Id, List<string>? Metrics = null);
@@ -26,12 +29,10 @@ public sealed record MeasureFile(string Name, string ContentType, long Rows, Fun
 /// Prépare un fichier de mesures : une feuille « Mesures », et une feuille « Ce qui manque », sans laquelle on croirait que tout y est.
 /// La base ne rend que ce que la personne a le droit de voir.
 /// </summary>
-public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, GapFinder gaps, CatalogCache catalogs, TimeProvider clock)
+public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, GapFinder gaps, MeasureReporter reporter, CatalogCache catalogs, TimeProvider clock)
 {
     public const int MaxDevices = 10;
     private const int MaxGaps = 2000;
-
-    private sealed record Source(string Device, string Name, string Place, string Metric, string Measure, string? Unit, int Decimals);
 
     /// <param name="forAssistant">Seulement ce qui est ouvert aux IA : rien de confidentiel.</param>
     public async Task<Result<MeasureFile>> PrepareAsync(
@@ -52,17 +53,19 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
             ? sources.Count * (long)Math.Ceiling((period.To - period.From).TotalHours + 1)
             : await db.Measurements.LongCountAsync(m => ids.Contains(m.DeviceId) && metrics.Contains(m.Metric) && m.At >= period.From && m.At < period.To, stop);
         // Plus qu'Excel n'accepte : d'autres logiciels le liront.
-        if (rows > ExcelFile.MaxRows - 100) format = ExportFormat.Csv;
+        if (format == ExportFormat.Excel && rows > ExcelFile.MaxRows - 100) format = ExportFormat.Csv;
 
         var title = ids.Length == 1 ? sources[0].Name : T($"Mesures de {ids.Length} appareils").In(language);
         var (first, last) = (Local(period.From, zone), Local(period.To.AddSeconds(-1), zone));
-        var name = FileNames.Clean($"Kiwibi - {title} - {first:yyyy-MM-dd} - {last:yyyy-MM-dd}", 110) + (format == ExportFormat.Excel ? ".xlsx" : ".zip");
+        var name = FileNames.Clean($"Kiwibi - {title} - {first:yyyy-MM-dd} - {last:yyyy-MM-dd}", 110) + format switch { ExportFormat.Excel => ".xlsx", ExportFormat.Pdf => ".pdf", _ => ".zip" };
+        if (format == ExportFormat.Pdf)
+            return new MeasureFile(name, ReportPdf.ContentType, rows, (output, cancel) => reporter.WriteAsync(output, sources, period, zone, language, cancel));
         return new MeasureFile(name, format == ExportFormat.Excel ? ExcelFile.ContentType : CsvFile.ContentType, rows,
             (output, cancel) => WriteAsync(output, sources, period, zone, detail, format, language, cancel));
     }
 
     /// <summary>Les mesures choisies, par nom d'appareil. Null si l'un d'eux n'est pas visible par la personne.</summary>
-    private async Task<List<Source>?> SourcesAsync(IReadOnlyList<ExportedDevice> devices, string language, bool forAssistant, CancellationToken stop)
+    private async Task<List<MeasureSource>?> SourcesAsync(IReadOnlyList<ExportedDevice> devices, string language, bool forAssistant, CancellationToken stop)
     {
         var ids = devices.Select(d => d.Id).Distinct().ToArray();
         var found = await db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id) && (!forAssistant || d.ForAssistant))
@@ -74,14 +77,14 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         if (found.Count != ids.Length) return null;
 
         var catalog = await catalogs.GetAsync(language, stop);
-        var sources = new List<Source>();
+        var sources = new List<MeasureSource>();
         foreach (var device in found.OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Id))
         {
             var (words, ai) = (catalog.For(device.Contract), new AiView(device.Contract, device.AboutAccepted, device.Closed, device.Abouts));
             var chosen = devices.First(d => d.Id == device.Id).Metrics;
             sources.AddRange(device.Metrics.Where(m => (chosen is null || chosen.Contains(m)) && !(forAssistant && ai.Hides(m)))
                 .Select(m => (Code: m, Signal: words.Find(m, SignalKind.Measure)))
-                .Select(m => new Source(device.Id, device.Name, device.Place, m.Code, NameOf(m.Code, m.Signal), m.Signal?.Unit, m.Signal?.Decimals ?? 2))
+                .Select(m => new MeasureSource(device.Id, device.Name, device.Place, m.Code, NameOf(m.Code, m.Signal), m.Signal?.Unit, m.Signal?.Decimals ?? 2))
                 .OrderBy(s => s.Measure, StringComparer.CurrentCultureIgnoreCase));
         }
         return sources;
@@ -122,7 +125,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
     private static DateTime Local(DateTimeOffset at, TimeZoneInfo zone) => DateTime.SpecifyKind(TimeZoneInfo.ConvertTime(at, zone).DateTime, DateTimeKind.Unspecified);
 
     private async Task WriteAsync(
-        Stream output, List<Source> sources, Span period, TimeZoneInfo zone, ExportDetail detail, ExportFormat format, string language, CancellationToken stop)
+        Stream output, List<MeasureSource> sources, Span period, TimeZoneInfo zone, ExportDetail detail, ExportFormat format, string language, CancellationToken stop)
     {
         string Say(Text text) => text.In(language);
         string[] names = [Say(T("Mesures")), Say(T("Ce qui manque"))];
@@ -176,7 +179,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
     };
 
     /// <summary>Dans l'ordre du temps, lus à mesure. Le filtre automatique ne s'applique pas au SQL écrit à la main : le compte y est.</summary>
-    private IAsyncEnumerable<Devices.MeasurePoint> Points(Source source, Span period, TimeZoneInfo zone, ExportDetail detail)
+    private IAsyncEnumerable<Devices.MeasurePoint> Points(MeasureSource source, Span period, TimeZoneInfo zone, ExportDetail detail)
     {
         var (from, to) = (period.From.ToUniversalTime(), period.To.ToUniversalTime());
         if (detail == ExportDetail.All)

@@ -74,6 +74,7 @@ public static class ServiceRegistration
         services.AddScoped<Devices.OfflineDiagnoser>();
         services.AddScoped<Readings.GapFinder>();
         services.AddScoped<Readings.MeasureExporter>();
+        services.AddScoped<Readings.MeasureReporter>();
         services.AddSingleton<Readings.ExportGate>();
         services.AddScoped<Ai.MeasureFileTool>();
         services.AddScoped<Help.HelpContexts>();

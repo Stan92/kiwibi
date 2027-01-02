@@ -39,6 +39,8 @@
   <!-- Le design des e-mails, gardé dans le programme. -->
   <ItemGroup>
     <EmbeddedResource Include="Infrastructure\Mailing\mail.html" />
+    <!-- Les polices du rapport PDF (Infrastructure/Reports/ReportPdf.cs). -->
+    <EmbeddedResource Include="Infrastructure\Reports\fonts\*.ttf" />
     <!-- Les modèles de machines Modbus (Infrastructure/Machines/ModelLibrary.cs). -->
     <EmbeddedResource Include="Infrastructure\Machines\models.tsv" />
     <!-- Les appareils Zigbee du catalogue (UseCases/Compatibility/CompatibleList.cs). -->

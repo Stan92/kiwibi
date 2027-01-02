@@ -9,6 +9,7 @@ import { dayOf, DateField } from '../../shared/date-field';
 import { DeviceAdd } from '../../shared/device-add';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { FileFormat, FileFormatPick } from '../../shared/file-format';
 import { Pick } from '../../shared/pick';
 
 const maxDevices = 10;
@@ -23,7 +24,7 @@ export function exportDays(period: 'week' | 'month', now: Date): { from: string;
 
 /** Exporter des mesures : lesquelles, quelle période, quel détail. Le fichier dit aussi ce qui manque. */
 @Component({
-  imports: [DeviceAdd, DialogFrame, TranslatePipe, Pick, DateField],
+  imports: [DeviceAdd, DialogFrame, FileFormatPick, TranslatePipe, Pick, DateField],
   template: `
     <kiwibi-dialog
       [heading]="'Exporter des mesures' | translate" [label]="(busy() ? text.busy : text.go) | translate" [busy]="busy()" [error]="error()"
@@ -59,11 +60,8 @@ export function exportDays(period: 'week' | 'month', now: Date): { from: string;
             <p class="form-text mb-0">{{ 'Du {{from}} au {{to}}' | translate: shown() }}</p>
           }
         </div>
-        <kiwibi-pick [label]="'Le détail' | translate" [choices]="details()" [(value)]="detail" />
-        <div>
-          <kiwibi-pick [label]="'Le fichier' | translate" [choices]="formats()" [(value)]="format" />
-          @if (format() === 'csv') { <p class="form-text mb-0">{{ 'Pour un autre logiciel : une archive ZIP de deux fichiers.' | translate }}</p> }
-        </div>
+        <kiwibi-file-format [label]="'Le fichier' | translate" [(value)]="format" />
+        @if (format() !== 'pdf') { <kiwibi-pick [label]="'Le détail' | translate" [choices]="details()" [(value)]="detail" /> }
         <p class="kb-well d-flex gap-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ "S'il manque des mesures sur cette période, le fichier le dira, avec les heures." | translate }}</span></p>
       </div>
     </kiwibi-dialog>
@@ -84,13 +82,12 @@ export class ExportDialog extends DialogBase {
   protected readonly taken = computed(() => [this.device.id, ...this.others().map((o) => o.id)]);
   protected readonly period = signal<'week' | 'month' | 'dates' | null>('week');
   protected readonly detail = signal<'all' | 'hourly' | null>('all');
-  protected readonly format = signal<'excel' | 'csv' | null>('excel');
+  protected readonly format = signal<FileFormat | null>('excel');
   protected readonly from = signal('');
   protected readonly to = signal('');
 
   protected readonly periods = computed(() => [{ key: 'week' as const, name: t('7 jours') }, { key: 'month' as const, name: t('Mois dernier') }, { key: 'dates' as const, name: t('Deux dates') }]);
   protected readonly details = computed(() => [{ key: 'all' as const, name: t('Toutes les mesures') }, { key: 'hourly' as const, name: t('Une ligne par heure') }]);
-  protected readonly formats = computed(() => [{ key: 'excel' as const, name: 'Excel' }, { key: 'csv' as const, name: 'CSV' }]);
   private readonly days = computed(() => {
     const period = this.period();
     return period === 'week' || period === 'month' ? exportDays(period, new Date()) : { from: this.from(), to: this.to() };

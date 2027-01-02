@@ -26,6 +26,7 @@ import { AddressDialog } from './address-dialog';
 import { AlertPreferences } from './alert-preferences';
 import { NotificationChoicesCard } from './notification-choices';
 import { ThisDevice } from './this-device';
+import { AccountLogo } from './account-logo';
 import { AiKeys } from './ai-keys';
 import { Assistance } from './assistance';
 import { AssistantTone } from './assistant-tone';
@@ -46,7 +47,7 @@ interface OpenSession {
 
 /** Le profil de la personne connectée, sa sécurité et ses navigateurs. */
 @Component({
-  imports: [AiKeys, AlertPreferences, Assistance, AssistantTone, Band, BulletinSettings, DisplaySettings, LinkedApps, MyData, NewPassword, NotificationChoicesCard, Outcome, Pager, PasskeyList, ReactiveFormsModule, ReadingMailsCard, TabBar, ThisDevice, TranslatePipe],
+  imports: [AccountLogo, AiKeys, AlertPreferences, Assistance, AssistantTone, Band, BulletinSettings, DisplaySettings, LinkedApps, MyData, NewPassword, NotificationChoicesCard, Outcome, Pager, PasskeyList, ReactiveFormsModule, ReadingMailsCard, TabBar, ThisDevice, TranslatePipe],
   providers: [Options],
   templateUrl: './account.html',
 })

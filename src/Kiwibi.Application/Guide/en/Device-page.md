@@ -88,10 +88,13 @@ A **very short spike** is not lost: for each minute, Kiwibi keeps the lowest and
 
 1. Check the readings, and add other devices if needed: ten at most in one file.
 2. Pick the period: **7 days**, **Last month** or **Two dates**, up to one year.
-3. Pick **All readings** or **One row per hour** (the average, the lowest and the highest).
-4. Keep **Excel**, or take **CSV** for other software, then **Download**.
+3. Choose the file: **Excel**, **PDF report**, or **CSV** for other software.
+4. For Excel and CSV, pick **All readings** or **One row per hour** (the average, the lowest and the highest).
+5. Tap **Download**.
 
-The file has two sheets: **Readings**, and **What's missing**, with the times of each gap. Beyond one million rows, Kiwibi makes a CSV, because Excel couldn't open it all. You can also ask Kiwa for the file, except for confidential readings.
+The **PDF report** is made to be read or printed. The first page gives the key points: the time spent within limits, the days to look at, what is missing. Each measurement then has its own page, with its charts and the list of its excursions. The limits are the thresholds of your alerts; without an alert on a threshold, the report only shows the readings. It holds forty measurements at most, and says so if it leaves some out. The super administrator can put their own logo on it. This report shows the readings received: it is not a certificate.
+
+The Excel file has two sheets: **Readings**, and **What's missing**, with the times of each gap. Beyond one million rows, Kiwibi makes a CSV, because Excel couldn't open it all. You can also ask Kiwa for the Excel file, except for confidential readings.
 
 **Show values** shows the same figures as a table. The chart updates by itself.
 

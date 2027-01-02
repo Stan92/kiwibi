@@ -96,3 +96,36 @@ test('exporter les mesures de deux appareils', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Le fichier est dans vos téléchargements.')).toBeVisible();
 });
+
+test('un rapport PDF, avec son propre logo', async ({ page }) => {
+  const account = await signUp(page);
+  const device = (await account.addDevice('Chambre froide', (await account.addPlace('Magasin')).id)).deviceId;
+  measured(device, true);
+
+  await page.goto('/account');
+  const card = page.getByRole('region', { name: 'Logo de vos rapports' });
+  await card.getByLabel('Fichier du logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('pas une image') });
+  await expect(card.getByRole('alert')).toContainText('Cette image ne peut pas être lue.');
+  await card.getByLabel('Fichier du logo').setInputFiles('public/mail-brand.png');
+  await expect(card.getByRole('status')).toContainText('Logo enregistré.');
+  await expect(card.getByRole('img', { name: 'Votre logo' })).toBeVisible();
+  if (process.env['SHOTS']) await card.screenshot({ path: `${process.env['SHOTS']}/logo-${test.info().project.name}.png` });
+
+  await page.goto(`/devices/${device}?tab=measures`);
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Rapport PDF' }).click();
+  // Un rapport choisit lui-même son détail.
+  await expect(dialog.getByRole('button', { name: 'Une ligne par heure' })).toHaveCount(0);
+  await shot(page, 'export-pdf');
+  const downloading = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Télécharger' }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  if (process.env['SHOTS']) await file.saveAs(`${process.env['SHOTS']}/rapport-${test.info().project.name}.pdf`);
+
+  await page.goto('/account');
+  await card.getByRole('button', { name: 'Supprimer' }).click();
+  await expect(card.getByRole('status')).toContainText('Logo supprimé.');
+  await expect(card.getByRole('img')).toHaveCount(0);
+});

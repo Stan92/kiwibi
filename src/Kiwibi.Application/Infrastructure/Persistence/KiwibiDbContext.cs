@@ -87,6 +87,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
 
     // Elles appartiennent à un utilisateur, pas à un compte : aucun filtre automatique ici.
     public DbSet<Avatar> Avatars => Set<Avatar>();
+    public DbSet<AccountLogo> AccountLogos => Set<AccountLogo>();
     public DbSet<AlertPreference> AlertPreferences => Set<AlertPreference>();
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<NotificationChoice> NotificationChoices => Set<NotificationChoice>();
@@ -200,6 +201,12 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(k => k.Hint).HasMaxLength(8);
         });
         builder.Entity<SandboxUsage>(e => e.HasKey(u => u.Month));
+        builder.Entity<AccountLogo>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(l => l.AccountId == AccountId);
+            e.HasKey(l => l.AccountId);
+        });
         builder.Entity<AiKey>(e =>
         {
             Owned(e);
