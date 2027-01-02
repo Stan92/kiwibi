@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Sensors;
 using Kiwibi.Application.Trash;
@@ -241,6 +242,136 @@ public sealed class RelayTests(CloudFixture cloud) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"/api/sensors/{access.Id}/key", null)).StatusCode);
     }
 
+    [Fact]
+    public async Task Des_capteurs_du_meme_modele_se_qualifient_ensemble_et_celui_qui_differe_reste_a_part()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var relay = await RelayAsync(user, place);
+        foreach (var n in Enumerable.Range(1, 5)) await LhtAsync(relay, n, $"Chambre {n}", n == 3 ? Lht(n, 78, -18.5) : Lht(n, 78));
+        await LhtAsync(relay, 6, "Chambre 6", """{"Bat_mV":2980}""");
+        await SayAsync(relay, RelayedMessagesTests.ChirpStack("0909090909090909", number: "seul", name: "Porte"));
+
+        var groups = await GroupsAsync(user);
+        var group = Assert.Single(groups.Groups);
+        Assert.Equal(("Dragino LHT52", "ChirpStack usine", 6), (group.Model, group.Source, group.Ids.Count));
+        Assert.Empty(groups.Known);
+
+        var values = await ReadAsync<GroupValuesView>(user.PostAsJsonAsync("/api/sensors/groups/values", new SensorGroupRequest(group.Ids), Json));
+        Assert.Equal(("Dragino LHT52", relay.Id, false), (values.Model, values.AutoId, values.Auto));
+        Assert.Equal(["Chambre 1", "Chambre 3", "Chambre 5"], values.Values.Single(v => v.Rule.Path == "TempC_SHT").Samples.Select(s => s.Sensor));
+        Assert.Equal(ValueUse.Ignore, values.Values.Single(v => v.Rule.Path == "TempC_DS").Rule.Use);
+
+        List<ValueRule> rules = [.. values.Values.Select(v => v.Rule)];
+        var preview = await ReadAsync<GroupPreviewView>(user.PostAsJsonAsync("/api/sensors/groups/preview", new SensorGroupRuleRequest(group.Ids, values.Model, rules), Json));
+        Assert.Null(preview.Problem);
+        Assert.Contains("TempC_DS", Assert.Single(preview.Sensors, s => s.Odd is not null).Odd!.ToString());
+        Assert.Equal("Chambre 6", Assert.Single(preview.Sensors, s => s.Note is not null).Name);
+        Assert.Equal(3, preview.Sensors[0].Items.Count);
+
+        // Un nom refusé n'empêche pas les autres.
+        var choices = preview.Sensors.Where(s => s.Odd is null).Select(s => new GroupChoice(s.Id, s.Name == "Chambre 2" ? "" : s.Name == "Chambre 1" ? "Frigo" : s.Name, s.PlaceId)).ToList();
+        var done = await ReadAsync<GroupDoneView>(user.PostAsJsonAsync("/api/sensors/groups", new SensorGroupSaveRequest(values.Model, rules, choices), Json));
+        Assert.Equal((4, "Chambre 2"), (done.Done, Assert.Single(done.Failed).Name));
+        await ReadMessagesAsync();
+        var renamed = await DeviceAsync(user, choices[0].Id);
+        Assert.Equal(("Frigo", 1.0), (renamed.Name, renamed.Latest.Single(l => l.Metric == "temperature").Value));
+        // Celui qui n'avait envoyé que sa pile lit sa température dès qu'elle arrive.
+        await LhtAsync(relay, 6, "Chambre 6", Lht(6, 50));
+        await ReadMessagesAsync();
+        Assert.Equal(6, (await DeviceAsync(user, choices.Single(c => c.Name == "Chambre 6").Id)).Latest.Single(l => l.Metric == "temperature").Value);
+        // Resté seul, celui du même modèle s'accepte d'un geste ; celui qui a une sonde se regarde.
+        var left = await GroupsAsync(user);
+        Assert.Empty(left.Groups);
+        Assert.Equal("Chambre 2", (await DeskAsync(user)).Sensors.Single(s => s.Id == Assert.Single(left.Known).Id).Name);
+        // De nouveaux, pareils à ceux déjà qualifiés, se font de nouveau ensemble, toujours sans celui à la sonde.
+        await LhtAsync(relay, 7, "Chambre 7", Lht(7, 50));
+        left = await GroupsAsync(user);
+        Assert.Equal(["Chambre 2", "Chambre 7"], (await DeskAsync(user)).Sensors.Where(s => Assert.Single(left.Groups).Ids.Contains(s.Id)).Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task Le_suivant_du_meme_modele_s_accepte_d_un_geste_ou_entre_tout_seul()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        var (user, place) = await NewPlaceAsync(email);
+        var relay = await RelayAsync(user, place);
+        await LhtAsync(relay, 1, "Chambre 1", Lht(1, 78));
+        var first = (await DeskAsync(user)).Sensors.Single().Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync($"/api/relays/{relay.Id}/models", new RelayModelRequest("Dragino LHT52", true))).StatusCode);
+        await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{first}/rule", new SensorRuleRequest("LHT52", await GuessedAsync(user, first)), Json));
+
+        await LhtAsync(relay, 2, "Chambre 2", Lht(2, 50));
+        var known = Assert.Single((await GroupsAsync(user)).Known);
+        Assert.Equal(("Chambre 1", 3), (known.Like, known.Items.Count));
+        await DoneAsync(user.PostAsync($"/api/sensors/{known.Id}/accept", null));
+        Assert.Equal("Chambre 2", (await DeviceAsync(user, known.Id)).Name);
+
+        // Une sonde de plus : ni d'un geste, ni tout seul.
+        await LhtAsync(relay, 3, "Avec sonde", Lht(3, 50, -18.5));
+        Assert.Empty((await GroupsAsync(user)).Known);
+        var probe = (await DeskAsync(user)).Sensors.Single().Id;
+        Assert.Equal(HttpStatusCode.Conflict, (await user.PostAsync($"/api/sensors/{probe}/accept", null)).StatusCode);
+
+        await DoneAsync(user.PutAsJsonAsync($"/api/relays/{relay.Id}/models", new RelayModelRequest("Dragino LHT52", true)));
+        Assert.Equal(new RelayModelView("Dragino LHT52", 2, true), Assert.Single((await user.GetFromJsonAsync<List<RelayModelView>>($"/api/relays/{relay.Id}/models", Json))!));
+        await LhtAsync(relay, 4, "Chambre 4", """{"Bat_mV":2980}""");
+        await ReadMessagesAsync();
+        Assert.Equal(["Avec sonde", "Chambre 4"], (await DeskAsync(user)).Sensors.Select(s => s.Name));
+        // Toutes ses valeurs sont là : il entre, et sa mesure est lue dans la foulée.
+        await LhtAsync(relay, 4, "Chambre 4", Lht(4, 50));
+        var fourth = (await DeskAsync(user)).Sensors.Single(s => s.Name == "Chambre 4").Id;
+        await ReadMessagesAsync();
+        Assert.Equal(["Avec sonde"], (await DeskAsync(user)).Sensors.Select(s => s.Name));
+        Assert.Equal(4, (await DeviceAsync(user, fourth)).Latest.Single(l => l.Metric == "temperature").Value);
+
+        await using var scope = cloud.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>();
+        Assert.Equal($"devices/{fourth}", (await db.Notices.SingleAsync(n => db.Users.Any(u => u.Id == n.UserId && u.Email == email))).Page);
+
+        // Retiré : le suivant attend de nouveau. Et un inconnu n'y a pas accès.
+        await DoneAsync(user.PutAsJsonAsync($"/api/relays/{relay.Id}/models", new RelayModelRequest("Dragino LHT52", false)));
+        await LhtAsync(relay, 5, "Chambre 5", Lht(5, 50));
+        await ReadMessagesAsync();
+        Assert.Equal(2, (await DeskAsync(user)).Sensors.Count);
+        var (stranger, _) = await NewPlaceAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"/api/sensors/{probe}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/api/relays/{relay.Id}/models")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsJsonAsync("/api/sensors/groups/values", new SensorGroupRequest([probe]), Json)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Une_correction_vaut_pour_un_capteur_ou_pour_tous_ceux_restes_pareils()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var relay = await RelayAsync(user, place);
+        foreach (var n in Enumerable.Range(1, 3)) await LhtAsync(relay, n, $"Chambre {n}", Lht(n, 50));
+        var ids = Assert.Single((await GroupsAsync(user)).Groups).Ids;
+        var rules = await GuessedAsync(user, ids[0]);
+        await ReadAsync<GroupDoneView>(user.PostAsJsonAsync("/api/sensors/groups", new SensorGroupSaveRequest("LHT52", rules, [.. ids.Select((id, i) => new GroupChoice(id, $"Chambre {i + 1}", place))]), Json));
+        await ReadMessagesAsync();
+        Assert.Equal(2, await TwinsAsync(ids[0]));
+
+        List<ValueRule> Dry(double add) => [.. rules.Select(r => r.Measure == "humidity" ? r with { Add = add } : r)];
+        await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{ids[2]}/rule", new SensorRuleRequest("LHT52", Dry(-10)), Json));
+        Assert.Equal((1, 0), (await TwinsAsync(ids[0]), await TwinsAsync(ids[2])));
+        await DoneAsync(user.PutAsJsonAsync($"/api/sensors/{ids[0]}/rule", new SensorRuleRequest("LHT52", Dry(-3), Twins: true), Json));
+        await ReadMessagesAsync();
+        double[] read = await Task.WhenAll(ids.Select(async id => (await DeviceAsync(user, id)).Latest.Single(l => l.Metric == "humidity").Value));
+        Assert.Equal([47, 47, 40], read);
+
+        async Task<int> TwinsAsync(string id) => (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{id}/values", Json))!.Twins;
+    }
+
+    private static string Lht(double temperature, double humidity, double probe = 327.67) =>
+        FormattableString.Invariant($$"""{"TempC_SHT":{{temperature}},"Hum_SHT":{{humidity}},"TempC_DS":{{probe}},"Bat_mV":2980,"Systimestamp":1735000000}""");
+
+    private Task LhtAsync(SensorAccessView relay, int number, string name, string values) =>
+        SayAsync(relay, RelayedMessagesTests.ChirpStack($"A8404100000000{number:00}", values, Guid.NewGuid().ToString(), Now(0), name).Replace("EM300", "Dragino LHT52"));
+
+    private static async Task<SensorGroupsView> GroupsAsync(HttpClient user) => (await user.GetFromJsonAsync<SensorGroupsView>("/api/sensors/groups", Json))!;
+    private static async Task<List<ValueRule>> GuessedAsync(HttpClient user, string id) =>
+        [.. (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{id}/values", Json))!.Values.Select(v => v.Rule)];
+
     private static async Task<string> KeyAsync(HttpClient user, string id) => (await ReadAsync<SensorKeyView>(user.PostAsync($"/api/sensors/{id}/key", null))).Address;
 
     private async Task<HttpStatusCode> CallAsync(string address, string values)
@@ -251,9 +382,9 @@ public sealed class RelayTests(CloudFixture cloud) : IAsyncLifetime
 
     private static string Now(int minutes) => DateTimeOffset.UtcNow.AddMinutes(minutes).ToString("yyyy-MM-ddTHH:mm:ss.fffzzz");
 
-    private async Task<(HttpClient User, Guid Place)> NewPlaceAsync()
+    private async Task<(HttpClient User, Guid Place)> NewPlaceAsync(string? email = null)
     {
-        var user = await cloud.NewUserAsync();
+        var user = await cloud.NewUserAsync(email);
         return (user, (await ReadAsync<PlaceView>(user.PostAsJsonAsync("/api/places", new PlaceRequest("Usine", null)))).Id);
     }
 

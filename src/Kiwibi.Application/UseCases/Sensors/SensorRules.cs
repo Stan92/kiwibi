@@ -28,32 +28,28 @@ public sealed record StateChoiceView(ValueUse Use, Text Name)
 /// <param name="Like">Le capteur déjà qualifié du compte dont la règle est proposée ici.</param>
 /// <param name="Binary">Ses messages sont des données brutes, que Kiwibi ne sait pas encore lire.</param>
 /// <param name="Silent">Le silence choisi, en minutes ; null, d'après son rythme.</param>
+/// <param name="Twins">Combien d'autres du même modèle ont encore exactement les mêmes réglages.</param>
 public sealed record SensorValuesView(
     string Name, string? Model, bool Qualified, bool Binary, string? Like, List<SensorValueView> Values,
-    List<MeasureChoiceView> Measures, List<StateChoiceView> States, int? Silent, int Usual);
+    List<MeasureChoiceView> Measures, List<StateChoiceView> States, int? Silent, int Usual, int Twins);
 
 /// <summary>Ce que contiennent les messages d'un capteur, et ce que Kiwibi en comprend. Null : la personne ne le gère pas.</summary>
 public sealed record GetSensorValues(string SensorId);
 
 public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount current) : IQueryHandler<GetSensorValues, SensorValuesView?>
 {
-    /// <summary>De quoi voir toutes les adresses d'un capteur qui écrit en plusieurs messages.</summary>
-    private const int Looked = 100;
-    private const int MaxSeen = 5;
-
     public async Task<SensorValuesView?> HandleAsync(GetSensorValues query, CancellationToken stop)
     {
         if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home && !s.Relay, stop) is not { } sensor) return null;
         // Un vrai message vaut mieux qu'un exemple : il ne se regarde plus dès que le capteur a parlé.
         var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == sensor.Id && m.Pasted == (sensor.MessageCount == 0))
-            .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(Looked).Select(m => new { m.Topic, m.Payload }).ToListAsync(stop);
+            .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(SeenValues.Looked).ToListAsync(stop);
         messages.Reverse();
-        var seen = messages.SelectMany(m => SensorReading.Find(m.Payload).Select(v => (m.Topic, Value: v)))
-            .GroupBy(v => (v.Topic, v.Value.Path)).Take(SensorRule.MaxValues).Select(g => new SeenValue(g.Key.Topic, g.Key.Path,
-                [.. g.Reverse().Select(v => v.Value.Text).Distinct().Take(MaxSeen)], [.. g.Where(v => v.Value.Number is not null).Select(v => v.Value.Number!.Value)])).ToList();
+        var seen = SeenValues.Of(messages);
 
         var guesses = SensorGuesses.Of(seen);
-        var (like, rules) = sensor.Rule is null ? await AlikeAsync(sensor, seen, stop) : (null, sensor.Rule.Values);
+        var like = sensor.Rule is null ? await db.AlikeAsync(sensor, seen, stop) : null;
+        List<ValueRule> rules = sensor.Rule is { } set ? [.. set.Values] : like is null ? [] : SensorLikeness.For(like.Rule!.Values, seen, false);
         var values = new List<SensorValueView>();
         foreach (var (value, guess) in seen.Zip(guesses))
         {
@@ -65,29 +61,7 @@ public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount cu
             .Select(r => new SensorValueView(r, [], GuessTrust.Sure, null, false, true)));
         return new SensorValuesView(sensor.Name, sensor.Rule?.Model ?? like?.Rule!.Model, sensor.Rule is not null,
             seen.Count == 0 && messages.Any(m => RawText.Of(m.Payload).Form == RawForm.Binary), like?.Name, values,
-            MeasureChoiceView.All, StateChoiceView.All, sensor.SilentMinutes, sensor.UsualMinutes);
-    }
-
-    /// <summary>
-    /// Un capteur déjà qualifié dont toutes les valeurs se retrouvent ici : le même modèle. Seul le nom du capteur change
-    /// dans ses adresses (« tele/cave/SENSOR » et « tele/bureau/SENSOR »).
-    /// </summary>
-    private async Task<(Sensor? Like, ValueRule[] Rules)> AlikeAsync(Sensor sensor, List<SeenValue> seen, CancellationToken stop)
-    {
-        if (seen.Count == 0) return (null, []);
-        foreach (var other in await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt != null && !s.Home && !s.Relay && s.Id != sensor.Id).OrderByDescending(s => s.QualifiedAt).Take(50).ToListAsync(stop))
-        {
-            var rules = other.Rule!.Values.Select(r => (Rule: r, Here: seen.Where(v => v.Path == r.Path && SameShape(v.Topic, r.Topic)).ToList())).ToList();
-            if (rules.Any(r => r.Rule.Use != ValueUse.Ignore && r.Here.Count != 1)) continue;
-            return (other, [.. rules.Where(r => r.Here.Count == 1).Select(r => r.Rule with { Topic = r.Here[0].Topic, Code = null })]);
-        }
-        return (null, []);
-    }
-
-    private static bool SameShape(string a, string b)
-    {
-        var (left, right) = (a.Split('/'), b.Split('/'));
-        return left.Length == right.Length && left.Zip(right).Count(p => p.First != p.Second) <= 1;
+            MeasureChoiceView.All, StateChoiceView.All, sensor.SilentMinutes, sensor.UsualMinutes, (await db.TwinsAsync(sensor, stop)).Count);
     }
 }
 
@@ -150,24 +124,46 @@ public sealed class PreviewSensorRuleHandler(KiwibiDbContext db, CurrentAccount 
 /// Enregistre ce que veulent dire ses valeurs. La première fois, le capteur devient un appareil ; ses messages encore gardés
 /// sont (re)lus, et ses courbes suivent la nouvelle règle.
 /// </summary>
+/// <param name="Twins">Aussi tous ceux du modèle qui ont encore les mêmes réglages. Ceux réglés à part ne changent pas.</param>
 [AllowedFor(MemberRole.Administrator)]
-public sealed record QualifySensor(string Id, string? Model, List<ValueRule>? Values);
+public sealed record QualifySensor(string Id, string? Model, List<ValueRule>? Values, bool Twins = false);
 
-public sealed class QualifySensorHandler(KiwibiDbContext db, CatalogCache catalogs, SensorReader reader, IAccountNotifier notifier, TimeProvider clock)
-    : ICommandHandler<QualifySensor, Done>
+public sealed class QualifySensorHandler(KiwibiDbContext db, SensorQualifier qualifier) : ICommandHandler<QualifySensor, Done>
 {
     public async Task<Result<Done>> HandleAsync(QualifySensor command, CancellationToken stop)
+    {
+        // Cherchés avant : ensuite, sa règle n'est plus la leur.
+        var twins = command.Twins && await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.Id, stop) is { } before ? await db.TwinsAsync(before, stop) : [];
+        var done = await qualifier.QualifyAsync(command.Id, command.Model, command.Values, stop);
+        if (done.Error is not null || twins.Count == 0) return done;
+        var messages = await SeenValues.LoadAsync(db, twins.Select(t => t.Id), stop);
+        foreach (var twin in twins)
+        {
+            db.ChangeTracker.Clear();
+            List<SeenValue> seen = [.. twin.Rule!.Values.Select(v => new SeenValue(v.Topic, v.Path, [], [])), .. SeenValues.Of(messages.GetValueOrDefault(twin.Id) ?? [])];
+            await qualifier.QualifyAsync(twin.Id, command.Model, SensorLikeness.For(command.Values!, [.. seen.DistinctBy(v => (v.Topic, v.Path))], twin.Serial is not null), stop);
+        }
+        return done;
+    }
+}
+
+/// <summary>Enregistre la règle d'un capteur, d'où que vienne la demande : une personne, un groupe, ou un modèle qui se qualifie seul.</summary>
+public sealed class SensorQualifier(KiwibiDbContext db, CatalogCache catalogs, SensorReader reader, IAccountNotifier notifier, TimeProvider clock)
+{
+    /// <param name="alone">Sans accord demandé : ses responsables en seront prévenus.</param>
+    internal async Task<Result<Done>> QualifyAsync(string id, string? model, IReadOnlyList<ValueRule>? values, CancellationToken stop, bool alone = false)
     {
         var common = PreviewSensorRuleHandler.Common(await catalogs.GetAsync(stop));
         await using var transaction = await db.Database.BeginTransactionAsync(stop);
         // La porte range un message sous ce même verrou : aucun ne se glisse entre le compte et la règle.
-        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} AND NOT "Home" AND NOT "Relay" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
-        var (rule, error) = SensorRule.Check(command.Model, command.Values, sensor.Rule, common);
+        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {id} AND NOT "Home" AND NOT "Relay" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
+        var (rule, error) = SensorRule.Check(model, values, sensor.Rule, common);
         if (rule is null) return Error.Invalid(error!);
         // À la corbeille, il n'est plus visible : il en sort d'abord.
         var device = await db.Devices.Include(d => d.Latest).SingleOrDefaultAsync(d => d.Id == sensor.Id, stop);
         if (device is null && sensor.Rule is not null) return Error.NotFound;
 
+        sensor.AutoUntold |= alone;
         // Plus aucune sortie reconnue : il n'y a plus rien à commander.
         sensor.Commanded &= rule.Values.Any(v => PlugOutputs.Of(v) is not null);
         var now = clock.GetUtcNow();
@@ -217,7 +213,7 @@ public sealed class AllowSensorCommandsHandler(KiwibiDbContext db, CatalogCache 
 
         sensor.Commanded = command.Allowed;
         var states = device.Elements.ToDictionary(e => e.Id, e => e.State);
-        QualifySensorHandler.Describe(device, rule, command.Allowed, common, clock.GetUtcNow());
+        SensorQualifier.Describe(device, rule, command.Allowed, common, clock.GetUtcNow());
         // La règle est la même : son état du moment aussi.
         device.Elements = [.. device.Elements.Select(e => e with { State = states.GetValueOrDefault(e.Id) })];
         if (!command.Allowed) await db.HomeOrders.Where(o => o.HomeId == sensor.Id).ExecuteDeleteAsync(stop);

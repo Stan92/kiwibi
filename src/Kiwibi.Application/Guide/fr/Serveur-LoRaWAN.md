@@ -28,7 +28,15 @@ Votre serveur, votre antenne et vos capteurs ne changent pas.
 Chaque capteur apparaît dans **À qualifier** à son premier message, avec le nom qu'il porte dans votre serveur et son numéro (DevEUI).
 
 1. Choisissez **Qualifier**, et dites ce que veut dire chaque valeur, comme pour un capteur du commerce.
-2. Donnez un nom à ce modèle : les capteurs identiques suivants arrivent déjà remplis, il ne reste qu'à vérifier.
+2. Plusieurs du même modèle ? **Qualifier les 12 ensemble** : une seule fois suffit pour tous (comment faire).
+
+### Les suivants, tout seuls
+
+Une fois un capteur qualifié, les prochains du même modèle s'acceptent d'un geste. Vous pouvez aussi les laisser entrer seuls : sur la fiche du serveur, **Autres actions**, puis **Nouveaux capteurs**.
+
+- Ils doivent venir du même serveur, porter le même modèle et envoyer les mêmes valeurs. Au moindre écart, le capteur attend votre accord.
+- Vous êtes prévenu de chaque ajout.
+- Il faut que votre serveur annonce le modèle : ChirpStack donne le nom du « device profile », Actility et The Things Stack la marque et le modèle quand ils les connaissent.
 
 Un capteur ne vous intéresse pas ? **Autres actions**, puis **Ignorer ce capteur**. Si vous le supprimez, il revient à son prochain message.
 

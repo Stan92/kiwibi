@@ -8,7 +8,11 @@ public sealed record SensorRequest(string? Name, Guid PlaceId);
 public sealed record SensorSuspendRequest(bool Suspended);
 public sealed record SensorCommandsRequest(bool Allowed);
 public sealed record SensorExampleRequest(string? Topic, string? Text);
-public sealed record SensorRuleRequest(string? Model, List<ValueRule>? Values);
+public sealed record SensorRuleRequest(string? Model, List<ValueRule>? Values, bool Twins = false);
+public sealed record SensorGroupRequest(List<string>? Ids);
+public sealed record SensorGroupRuleRequest(List<string>? Ids, string? Model, List<ValueRule>? Values);
+public sealed record SensorGroupSaveRequest(string? Model, List<ValueRule>? Values, List<GroupChoice>? Sensors);
+public sealed record RelayModelRequest(string? Name, bool Auto);
 public sealed record SensorSilenceRequest(int? Minutes);
 public sealed record ZigbeeAddRequest(List<ZigbeeChoice>? Devices);
 
@@ -19,6 +23,20 @@ public static class SensorEndpoints
     {
         api.MapGet("/sensors", async (IQueryHandler<ListSensors, SensorDeskView?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new ListSensors(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
+        api.MapGet("/sensors/groups", async (IQueryHandler<ListSensorGroups, SensorGroupsView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new ListSensorGroups(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
+        api.MapPost("/sensors/groups/values", async (SensorGroupRequest r, IQueryHandler<GetGroupValues, GroupValuesView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetGroupValues(r.Ids), stop) is { } found ? Results.Ok(found) : Results.NotFound());
+        api.MapPost("/sensors/groups/preview", async (SensorGroupRuleRequest r, IQueryHandler<PreviewGroup, GroupPreviewView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new PreviewGroup(r.Ids, r.Model, r.Values), stop) is { } found ? Results.Ok(found) : Results.NotFound());
+        api.MapPost("/sensors/groups", async (SensorGroupSaveRequest r, ICommandHandler<QualifyGroup, GroupDoneView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new QualifyGroup(r.Model, r.Values, r.Sensors), stop)).ToHttp());
+        api.MapPost("/sensors/{id}/accept", async (string id, ICommandHandler<AcceptSensor, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new AcceptSensor(id), stop)).ToHttp());
+        api.MapGet("/relays/{id}/models", async (string id, IQueryHandler<ListRelayModels, List<RelayModelView>?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new ListRelayModels(id), stop) is { } found ? Results.Ok(found) : Results.NotFound());
+        api.MapPut("/relays/{id}/models", async (string id, RelayModelRequest r, ICommandHandler<SetAutoModel, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new SetAutoModel(id, r.Name, r.Auto), stop)).ToHttp());
         api.MapGet("/homes", async (IQueryHandler<ListHomes, List<HomeView>?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new ListHomes(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
         api.MapPost("/homes", async (SensorRequest r, ICommandHandler<CreateHome, SensorAccessView> handler, CancellationToken stop) =>
@@ -34,7 +52,7 @@ public static class SensorEndpoints
         api.MapPost("/sensors/{id}/preview", async (string id, SensorRuleRequest r, IQueryHandler<PreviewSensorRule, SensorPreviewView?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new PreviewSensorRule(id, r.Model, r.Values), stop) is { } found ? Results.Ok(found) : Results.NotFound());
         api.MapPut("/sensors/{id}/rule", async (string id, SensorRuleRequest r, ICommandHandler<QualifySensor, Done> handler, CancellationToken stop) =>
-            (await handler.HandleAsync(new QualifySensor(id, r.Model, r.Values), stop)).ToHttp());
+            (await handler.HandleAsync(new QualifySensor(id, r.Model, r.Values, r.Twins), stop)).ToHttp());
         api.MapPut("/sensors/{id}/silence", async (string id, SensorSilenceRequest r, ICommandHandler<SetSensorSilence, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new SetSensorSilence(id, r.Minutes), stop)).ToHttp());
         api.MapPost("/sensors", async (SensorRequest r, ICommandHandler<CreateSensor, SensorAccessView> handler, CancellationToken stop) =>

@@ -41,7 +41,22 @@ Every brand writes in its own way. So Kiwibi shows what it received, and asks yo
 
 **Does it write the time of its reading?** Say that this value is **The time of the reading**: anything it sends late then finds its right place on the chart, up to 30 days back.
 
-For the next identical sensor, these settings are suggested right away.
+For the next identical sensor, these settings are suggested right away. If it sends nothing more than the other one, **Accept** is enough.
+
+## Several identical sensors
+
+Installing ten of them, or fifty? Kiwibi groups the ones that look alike: same model reported by the same server, or same values.
+
+1. Under **To identify**, choose **Identify all 12 together** (the number varies).
+2. Say just once what each value means. The examples come from different sensors. Then **Continue**.
+3. Check the list: next to each sensor, what Kiwibi really reads. The pencil changes its name or its place.
+4. Save.
+
+A sensor that sends one more value than the others, such as a plugged-in probe, comes first, cleared, with the reason: better to identify it separately. A cleared sensor stays under **To identify**.
+
+## Correct it later
+
+On the sensor's page, **More actions**, then **What its values mean**. The change applies to **this sensor only**, or to **all those of the same model** that still have the same settings. Those you adjusted separately don't change.
 
 **The sensor hasn't arrived yet?** Paste a sample message found in its manual: it is read as if the sensor had sent it.
 

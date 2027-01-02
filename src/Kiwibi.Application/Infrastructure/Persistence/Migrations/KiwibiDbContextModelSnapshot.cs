@@ -2922,6 +2922,20 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Announced")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.PrimitiveCollection<List<string>>("AutoModels")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("AutoToldAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("AutoUntold")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("ChattyToldAt")
                         .HasColumnType("timestamp with time zone");
 

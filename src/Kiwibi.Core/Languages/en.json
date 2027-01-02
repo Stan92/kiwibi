@@ -1311,5 +1311,19 @@
   "Une seule heure par message.": "Only one time per message.",
   "Cette installation de Kiwibi ne reçoit pas les messages d'un serveur LoRaWAN.": "This Kiwibi installation doesn't accept messages from a LoRaWAN server.",
   "{0} serveurs LoRaWAN au plus par compte.": "{0} LoRaWAN servers at most per account.",
-  "Serveur LoRaWAN": "LoRaWAN server"
+  "Serveur LoRaWAN": "LoRaWAN server",
+  "Il n'envoie aucune de ces valeurs.": "It sends none of these values.",
+  "Il envoie une valeur de plus, {0} ({1}) : mieux vaut le qualifier à part.": "It sends one more value, {0} ({1}): better to identify it separately.",
+  "« {0} » vaut {1} : impossible. Regardez-le à part.": "“{0}” reads {1}, which is impossible. Check this one separately.",
+  "Rien à lire dans ses derniers messages.": "Nothing to read in its latest messages.",
+  "Pas encore reçu : {0}. Ce sera lu dès son prochain message.": "Not received yet: {0}. It will be read as soon as it arrives.",
+  "Choisissez au moins un capteur.": "Choose at least one sensor.",
+  "Ses valeurs ont changé : qualifiez-le à la main.": "Its values have changed: identify it yourself.",
+  "Modèle inconnu.": "Unknown model.",
+  "{0} modèles au plus.": "{0} models at most.",
+  "{0} a été ajouté tout seul": "{0} was added automatically",
+  "{0} capteurs ont été ajoutés tout seuls": "{0} sensors were added automatically",
+  "… et {0} de plus.": "… and {0} more.",
+  "Même modèle et mêmes valeurs qu'un capteur déjà qualifié.": "Same model and same values as a sensor you already identified.",
+  "Pour que les prochains attendent votre accord : page de {0}, « Nouveaux capteurs ».": "To make the next ones wait for your approval: {0} page, “New sensors”."
 }

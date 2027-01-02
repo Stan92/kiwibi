@@ -680,8 +680,9 @@ const relayWays: GuideWay[] = [
           { say: mark("Chaque capteur apparaît tout seul dans « À qualifier », à son premier message, avec le nom qu'il a dans votre serveur.") },
           {
             list: [
-              mark('Touchez « Qualifier », et vérifiez ce que propose Kiwibi pour chaque valeur.'),
-              mark('Donnez un nom à ce modèle : les capteurs identiques arriveront déjà remplis.'),
+              mark('Plusieurs capteurs du même modèle se qualifient ensemble : vous dites une seule fois ce que veut dire chaque valeur, puis vous vérifiez la liste.'),
+              mark('Un capteur seul : touchez « Qualifier », et vérifiez ce que propose Kiwibi pour chaque valeur.'),
+              mark("Ensuite, un nouveau capteur du même modèle s'accepte d'un geste, ou entre tout seul si vous le choisissez."),
               mark("Un capteur ne vous sert pas ? Dans ses autres actions, choisissez « Ignorer ce capteur »."),
             ],
           },

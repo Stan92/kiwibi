@@ -65,13 +65,13 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
         // Un paquet Npgsql sans transaction ouverte en est une à lui seul : tout est écrit, ou rien.
         await using var all = new NpgsqlBatch(link);
         foreach (var message in messages)
-            all.BatchCommands.Add(new NpgsqlBatchCommand("SELECT intake.keep($1, $2, $3, $4, $5, $6, $7, $8, $9)")
+            all.BatchCommands.Add(new NpgsqlBatchCommand("SELECT intake.keep($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
             {
                 Parameters =
                 {
                     new() { Value = message.AccessId }, new() { Value = message.ReceivedAt }, Text(message.ClientName), Text(message.Topic), new() { Value = message.Payload },
                     new() { Value = (object?)message.MeasuredAt?.ToUniversalTime() ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.TimestampTz },
-                    Text(message.SendNumber), Text(message.Number), Text(message.Name),
+                    Text(message.SendNumber), Text(message.Number), Text(message.Name), Text(message.Model),
                 },
             });
         var kept = new List<KeptAs>(messages.Count);

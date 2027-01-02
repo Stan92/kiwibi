@@ -31,6 +31,14 @@ public sealed class Sensor : IAccountOwned
     public string? SourceId { get; set; }
     /// <summary>Son numéro (DevEUI) chez ce serveur. Un autre serveur relié au même lieu reprend le capteur par ce numéro.</summary>
     public string? Serial { get; set; }
+    /// <summary>Le modèle que lui donne ce serveur, lu dans ses messages.</summary>
+    public string? Announced { get; set; }
+    /// <summary>Entré tout seul (<see cref="AutoModels"/>), et ses responsables ne le savent pas encore.</summary>
+    public bool AutoUntold { get; set; }
+    /// <summary>Pour un serveur LoRaWAN : les modèles dont les nouveaux capteurs se qualifient tout seuls, comme le dernier qualifié.</summary>
+    public List<string> AutoModels { get; set; } = [];
+    /// <summary>Quand ses responsables ont été prévenus des derniers entrés tout seuls. Une fois par heure au plus.</summary>
+    public DateTimeOffset? AutoToldAt { get; set; }
     /// <summary>Une prise que l'on a permis de commander (<see cref="PlugOutputs"/>) : elle peut recevoir, seulement ses commandes.</summary>
     public bool Commanded { get; set; }
     /// <summary>Suspendu : sa liaison est coupée, son accès gardé.</summary>

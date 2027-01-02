@@ -39,7 +39,22 @@ Chaque marque écrit à sa façon. Kiwibi montre donc ce qu'il a reçu, et vous 
 4. Laissez de côté ce qui ne vous sert pas.
 5. Regardez **Ce que cela donnerait**, puis enregistrez.
 
-Au prochain capteur identique, ces réglages sont proposés tout de suite.
+Au prochain capteur identique, ces réglages sont proposés tout de suite. S'il n'envoie rien de plus que l'autre, **Accepter** suffit.
+
+## Plusieurs capteurs identiques
+
+Vous en installez dix, cinquante ? Kiwibi regroupe ceux qui se ressemblent : même modèle annoncé par le même serveur, ou mêmes valeurs.
+
+1. Dans **À qualifier**, choisissez **Qualifier les 12 ensemble** (le nombre change).
+2. Dites une seule fois ce que veut dire chaque valeur. Les exemples viennent de capteurs différents. Puis **Continuer**.
+3. Vérifiez la liste : en face de chaque capteur, ce que Kiwibi lit vraiment. Le crayon change son nom ou son lieu.
+4. Enregistrez.
+
+Un capteur qui envoie une valeur de plus que les autres, comme une sonde branchée, passe en tête, décoché, avec la raison : mieux vaut le qualifier à part. Un capteur décoché reste dans **À qualifier**.
+
+## Corriger plus tard
+
+Sur la fiche du capteur, **Autres actions**, puis **Ce que veulent dire ses valeurs**. La correction vaut pour **ce capteur seulement**, ou pour **tous ceux du même modèle** qui ont encore les mêmes réglages. Ceux que vous avez réglés à part ne changent pas.
 
 **Il écrit l'heure de sa mesure ?** Dites que cette valeur est **L'heure de la mesure** : ce qu'il envoie en retard se range alors au bon endroit sur la courbe, jusqu'à 30 jours en arrière.
 

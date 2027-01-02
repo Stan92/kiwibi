@@ -17,9 +17,10 @@ public sealed record SensorAccess(string Id, int MaxConnections = 3, string Stam
 /// <param name="SendNumber">Le même numéro reçu deux fois ne compte qu'une fois.</param>
 /// <param name="Number">Le capteur qui parle, derrière un serveur LoRaWAN.</param>
 /// <param name="Name">Le nom qu'il porte dans ce serveur.</param>
+/// <param name="Model">Le modèle que ce serveur lui donne.</param>
 public sealed record RawMessage(
     string AccessId, string ClientName, string Topic, byte[] Payload, DateTimeOffset ReceivedAt,
-    DateTimeOffset? MeasuredAt = null, string? SendNumber = null, string? Number = null, string? Name = null)
+    DateTimeOffset? MeasuredAt = null, string? SendNumber = null, string? Number = null, string? Name = null, string? Model = null)
 {
     /// <summary>Derrière un serveur LoRaWAN, le message du capteur sans son enveloppe. Null : cet envoi ne vient d'aucun serveur connu.</summary>
     public RawMessage? Addressed(SensorAccess access)
@@ -29,7 +30,7 @@ public sealed record RawMessage(
         if (!known) return null;
         // Une arrivée sur le réseau, un accusé : rien à garder, mais le serveur a parlé.
         return found is null ? this with { Topic = "", Payload = [], SendNumber = null }
-            : this with { Topic = found.Topic, Payload = found.Payload, MeasuredAt = SensorClock.Check(found.At, ReceivedAt), SendNumber = found.SendNumber, Number = found.Number, Name = found.Name };
+            : this with { Topic = found.Topic, Payload = found.Payload, MeasuredAt = SensorClock.Check(found.At, ReceivedAt), SendNumber = found.SendNumber, Number = found.Number, Name = found.Name, Model = found.Model };
     }
 }
 

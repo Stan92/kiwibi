@@ -481,7 +481,11 @@ export class DevicePage {
     // Un appareil Zigbee n'a pas d'accès à lui : tout passe par son Zigbee2MQTT. Pas encore lu : rien à proposer.
     const sensor = this.sensor();
     if (!sensor) return [];
-    if (sensor.relay) return [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renewRelay(d) }, access];
+    if (sensor.relay) return [
+      { icon: 'bi-collection', name: t('Nouveaux capteurs'), run: () => this.sensorActions.newcomers(d) },
+      { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renewRelay(d) },
+      access,
+    ];
     return [
       { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
       ...(sensor.commanded === null ? [] : [this.commandable()
