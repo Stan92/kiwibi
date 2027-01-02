@@ -76,6 +76,7 @@ test('un accès en lecture se crée, montre sa clé une fois, et un tableur lit 
   await expect(guide.getByLabel('Adresse à coller')).toHaveValue(/\/api\/data\/v1\/measures\?days=30&format=csv&decimal=comma$/);
   if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/acces-cle-${info.project.name}.png` });
   await guide.getByRole('button', { name: 'Appareils' }).click();
+  await expect(guide.getByLabel('Adresse à coller')).toHaveValue(/\/api\/data\/v1\/devices\?/);
   const address = await guide.getByLabel('Adresse à coller').inputValue();
   expect((await request.get(address)).status()).toBe(401);
   const basic = { Authorization: `Basic ${Buffer.from(`kiwibi:${key}`).toString('base64')}` };
