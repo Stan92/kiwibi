@@ -84,6 +84,10 @@ public class FaultTests(CloudFixture cloud)
     private Task WatchAsync(Home home, double minutes = 1) =>
         cloud.Services.GetRequiredService<FaultWatcher>().RunAsync(DateTimeOffset.UtcNow.AddMinutes(minutes), CancellationToken.None, home.Account);
 
+    /// <summary>Un passage rapide : le compte n'est lu que s'il vient de s'y passer quelque chose.</summary>
+    private Task GlanceAsync(Home home, double minutes) =>
+        cloud.Services.GetRequiredService<FaultWatcher>().RunAsync(DateTimeOffset.UtcNow.AddMinutes(minutes), CancellationToken.None, home.Account, look: false);
+
     private static async Task<FaultsView> ReadAsync(HttpClient user, string query = "") =>
         (await user.GetFromJsonAsync<FaultsView>($"/api/faults{query}", Json))!;
 
@@ -119,6 +123,23 @@ public class FaultTests(CloudFixture cloud)
         // Une autre personne n'en voit rien.
         var stranger = await ReadAsync(await cloud.NewUserAsync(), $"?device={id}");
         Assert.Equal((0, 0), (stranger.Open.Count, stranger.History.Total));
+    }
+
+    [Fact]
+    public async Task Un_retour_note_juste_avant_la_relecture_horaire_finit_la_panne_au_passage_suivant()
+    {
+        var home = await HomeAsync();
+        var id = await DeviceAsync(home, "Cave");
+        await OffAsync(id, _now.AddMinutes(-5));
+        // La relecture horaire a lieu alors que le retour, trop récent, n'est pas encore lu.
+        await WatchAsync(home);
+        await OnAsync(id, DateTimeOffset.UtcNow);
+        Assert.Single((await ReadAsync(home.User)).Open);
+
+        await GlanceAsync(home, 2);
+        var after = await ReadAsync(home.User);
+        Assert.Empty(after.Open);
+        Assert.Single(after.History.Items);
     }
 
     [Fact]

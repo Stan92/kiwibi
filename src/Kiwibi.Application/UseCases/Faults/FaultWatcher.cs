@@ -61,8 +61,9 @@ public sealed class FaultWatcher(IServiceScopeFactory scopes, IAccountNotifier n
 
     protected override Task RunOnceAsync(CancellationToken stop) => RunAsync(clock.GetUtcNow(), stop);
 
-    /// <param name="only">Pour les essais : ce compte seulement, avec tous les contrôles.</param>
-    public async Task RunAsync(DateTimeOffset now, CancellationToken stop, Guid? only = null)
+    /// <param name="only">Pour les essais : ce compte seulement.</param>
+    /// <param name="look">Pour les essais : avec tous les contrôles, ou seulement s'il vient de s'y passer quelque chose.</param>
+    public async Task RunAsync(DateTimeOffset now, CancellationToken stop, Guid? only = null, bool look = true)
     {
         await _running.WaitAsync(stop);
         try
@@ -70,7 +71,7 @@ public sealed class FaultWatcher(IServiceScopeFactory scopes, IAccountNotifier n
             var upTo = Guid.CreateVersion7(now - Settle);
             if (only is { } one)
             {
-                await EachAsync([one], true);
+                await EachAsync(look ? [one] : await AccountsAsync(a => a.Changed && a.Id == one), look);
                 return;
             }
             // D'abord les comptes où il vient de se passer quelque chose ; puis, pendant quelques secondes, ceux à relire en entier.
@@ -97,8 +98,10 @@ public sealed class FaultWatcher(IServiceScopeFactory scopes, IAccountNotifier n
                 {
                     Id = a.Id,
                     Equipped = db.Devices.IgnoreQueryFilters().Any(d => d.AccountId == a.Id),
+                    // La date ne sert qu'à ne pas ouvrir tous les mois du journal ; avec une marge, car un événement trop récent pour la
+                    // relecture horaire lui est antérieur, et reste à lire.
                     Changed = db.FaultCursors.IgnoreQueryFilters().Any(c => c.AccountId == a.Id
-                            && db.Events.IgnoreQueryFilters().Where(Counts).Any(e => e.AccountId == a.Id && e.At >= c.SweptAt && e.Id.CompareTo(c.EventId) > 0))
+                            && db.Events.IgnoreQueryFilters().Where(Counts).Any(e => e.AccountId == a.Id && e.At >= c.SweptAt.AddHours(-1) && e.Id.CompareTo(c.EventId) > 0))
                         // Jamais suivi : un compte neuf, à son premier appareil.
                         || (!db.FaultCursors.IgnoreQueryFilters().Any(c => c.AccountId == a.Id) && db.Devices.IgnoreQueryFilters().Any(d => d.AccountId == a.Id)),
                 }).Where(which).Select(c => c.Id).ToListAsync(stop);
