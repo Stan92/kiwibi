@@ -161,6 +161,9 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.Schedules);
         await Erase(db.Alerts);
         await Erase(db.Outages);
+        await Erase(db.OpenFaults);
+        await Erase(db.Faults);
+        await Erase(db.FaultCursors);
         await Erase(db.AlertRules);
         await Erase(db.AiProposals);
         await Erase(db.AiMessages);

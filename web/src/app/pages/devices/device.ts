@@ -60,6 +60,7 @@ import { DeviceAutomations } from './device-automations';
 import { HomeThings } from './home-things';
 import { ElementAction, ElementList, ElementOutcome } from './element-list';
 import { Swatch } from '../../shared/swatch';
+import { FaultLog } from '../problems/fault-log';
 import { HistoryChoice, HistoryFilter, everything } from './history-filter';
 import { OrderControl } from './order-control';
 import { PhotoList } from './photo-list';
@@ -97,7 +98,7 @@ const tabNames = {
 type TabCode = keyof typeof tabNames;
 
 @Component({
-  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, HistoryFilter, HomeThings, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
+  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, FaultLog, HistoryFilter, HomeThings, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
   templateUrl: './device.html',
   providers: [Ideas],
 })

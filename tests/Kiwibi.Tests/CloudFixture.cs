@@ -247,6 +247,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
             // Les essais font passer le guetteur des alertes eux-mêmes, à l'heure qu'ils veulent : un passage de plus, à l'heure
             // réelle, commencerait un décompte trop tôt.
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, AlertWatcher> && d.ServiceType == typeof(IHostedService)));
+            services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, Kiwibi.Application.Faults.FaultWatcher> && d.ServiceType == typeof(IHostedService)));
             // L'envoi des messages aussi : il efface ce qu'il a envoyé, parfois avant que l'essai l'ait compté.
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, NoticeSender> && d.ServiceType == typeof(IHostedService)));
             services.AddSingleton<ILogEventSink>(new Collector(Logs));

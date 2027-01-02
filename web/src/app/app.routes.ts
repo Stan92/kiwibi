@@ -111,7 +111,7 @@ export const routes: Routes = [
       },
       {
         path: 'problems',
-        title: mark('Problèmes - Kiwibi'),
+        title: mark('Journal des pannes - Kiwibi'),
         loadComponent: () => import('./pages/problems/problems').then((m) => m.Problems),
       },
       {

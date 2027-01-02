@@ -292,6 +292,7 @@
                   }
                 }
               </tab>
+              <tab [heading]="'Pannes' | translate"><kiwibi-fault-log [device]="id()" /></tab>
               <tab [heading]="'Commandes envoyées' | translate">
                 <kiwibi-history-filter
                   prefix="commands" [label]="'Type de commande' | translate" [all]="'Toutes les commandes' | translate" [kinds]="commandKinds()" [(choice)]="commandChoice"

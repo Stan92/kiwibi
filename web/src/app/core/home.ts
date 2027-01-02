@@ -1,6 +1,7 @@
 import { FirstSteps } from '../pages/dashboard/first-steps';
 import { Alert, Comparison } from './alerts';
 import { DeviceElement } from './elements';
+import { FaultSummary } from './faults';
 import { HomeLayout } from './home-layout';
 import { DeviceKind } from './models';
 
@@ -89,7 +90,10 @@ export interface Home {
   watch: Watch;
   rooms: RoomCard[];
   /** Coupures et commandes sans succès, depuis 24 heures. */
+  /** Les pannes en cours, et celles finies depuis 24 heures. */
   problems: number;
+  /** Le matériel en défaut en ce moment. */
+  faults: FaultSummary;
   /** Trois au plus, le plus loin de l'habitude d'abord. */
   unusual: Unusual[];
   /** Tant qu'aucune carte du compte n'a été vue, pour qui peut la brancher. */

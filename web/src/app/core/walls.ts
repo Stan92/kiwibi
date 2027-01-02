@@ -1,9 +1,10 @@
 import type { DeviceElement } from './elements';
 import type { Values } from './catalog';
+import type { FaultSummary } from './faults';
 import type { HouseMode } from './modes';
 
 /** Ce qu'un widget montre ; même liste que WidgetKind du serveur. */
-export type WidgetKind = 'clock' | 'weather' | 'troubles' | 'device' | 'place' | 'value' | 'chart' | 'photo' | 'button' | 'scene' | 'mode';
+export type WidgetKind = 'clock' | 'weather' | 'troubles' | 'device' | 'place' | 'value' | 'chart' | 'photo' | 'button' | 'scene' | 'mode' | 'faults';
 
 /** Colonnes occupées sur quatre : petit, large, toute la largeur. */
 export type WidgetSize = 1 | 2 | 4;
@@ -40,7 +41,7 @@ export const needsMetric = (kind: WidgetKind): boolean => kind === 'value' || ki
 
 /** La taille proposée d'abord pour chaque sorte. */
 export const defaultSize: Record<WidgetKind, WidgetSize> = {
-  clock: 2, weather: 1, troubles: 2, device: 1, place: 4, value: 1, chart: 2, photo: 2, button: 1, scene: 1, mode: 2,
+  clock: 2, weather: 1, troubles: 2, device: 1, place: 4, value: 1, chart: 2, photo: 2, button: 1, scene: 1, mode: 2, faults: 2,
 };
 
 /** Un bouton proposé : un ordre d'un appareil, ou une ampoule entière (sa sorte et son identifiant), comme un favori. */
@@ -168,6 +169,8 @@ export interface WallWidgetView {
   passedAt: string | null;
   /** Pour une photo : le direct est permis, sur la caméra et sur cet écran. */
   live: boolean;
+  /** Pour « Matériel en défaut ». */
+  faults: FaultSummary | null;
 }
 
 export interface WallDevice {

@@ -111,13 +111,14 @@ Photos are deleted automatically after a delay set by whoever hosts Kiwibi.
 
 ### Log
 
-What happened to the device, in three tabs:
+What happened to the device, in four tabs:
 
 - **Events**: door opened, motion, going online or offline, command finished…
+- **Faults**: when it wasn't working, why and for how long. It is the fault log, limited to this device.
 - **Sent commands**: each command, who sent it, its result and its date. A command for a while reads "For 1 h"; going back reads "End of duration".
 - **Settings** (administrators and super administrator): what was changed on the device in Kiwibi, by whom (a person, the assistant, Kiwibi support…) and when. See also the settings history.
 
-The first two can be filtered by type and by **Period**. **Show all** removes the filters.
+**Events**, **Faults** and **Sent commands** can be filtered by type and by **Period**. **Show all** removes the filters.
 
 ### Alerts
 

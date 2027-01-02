@@ -39,6 +39,9 @@ public enum WidgetKind
     /// <summary>Le mode de la maison d'un lieu, à changer d'un toucher.</summary>
     [JsonStringEnumMemberName("mode")]
     Mode,
+    /// <summary>« Matériel en défaut » : les pannes en cours d'un lieu, ou de tous ceux de l'écran.</summary>
+    [JsonStringEnumMemberName("faults")]
+    Faults,
 }
 
 /// <summary>Un widget, dans l'ordre de l'écran.</summary>
@@ -77,7 +80,7 @@ public static class WallWidgets
         if (!Enum.IsDefined(widget.Kind) || !Sizes.Contains(widget.Size)) return null;
         string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         var device = NeedsDevice(widget.Kind) ? Text(widget.DeviceId) : null;
-        var place = NeedsPlace(widget.Kind) ? widget.PlaceId : null;
+        var place = NeedsPlace(widget.Kind) || widget.Kind == WidgetKind.Faults ? widget.PlaceId : null;
         var metric = NeedsMetric(widget.Kind) ? Text(widget.Metric) : null;
         var type = widget.Kind == WidgetKind.Button ? Text(widget.Type) : null;
         var element = widget.Kind == WidgetKind.Button ? Text(widget.Element) : null;

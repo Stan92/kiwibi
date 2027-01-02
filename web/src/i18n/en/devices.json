@@ -550,5 +550,8 @@
   "« {{name}} » ne recevra plus rien de Kiwibi, et les automatismes qui le commandent n'auront plus d'effet sur lui. Ses mesures continuent d'arriver.": "“{{name}}” will receive nothing more from Kiwibi, and the automations that control it will no longer have any effect on it. Its measurements keep coming in.",
   "Cet appareil peut aussi s'allumer et s'éteindre depuis Kiwibi.": "This device can also be turned on and off from Kiwibi.",
   "Me prévenir avant": "Notify me before",
-  "Ajouter un autre appareil": "Add another device"
+  "Ajouter un autre appareil": "Add another device",
+  "Le relier": "Connect it",
+  "Ou ajoutez-en un autre, si vous en avez plusieurs.": "Or add another one, if you have several.",
+  "« {{name}} » est déjà dans Kiwibi, mais ne s'est jamais connecté.": "“{{name}}” is already in Kiwibi, but has never connected."
 }

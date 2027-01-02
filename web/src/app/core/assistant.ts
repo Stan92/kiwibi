@@ -15,7 +15,7 @@ import { mark, t } from './translation';
 
 /** Ce que Kiwibi a lu pour répondre : de quoi ouvrir la page et vérifier. */
 export interface Source {
-  kind: 'device' | 'measure' | 'events' | 'alerts' | 'places' | 'account' | 'people' | 'signIns' | 'weather' | 'automations' | 'photos' | 'fleet' | 'integrations' | 'history' | 'walls' | 'scenes' | 'guide';
+  kind: 'device' | 'measure' | 'events' | 'alerts' | 'places' | 'account' | 'people' | 'signIns' | 'weather' | 'automations' | 'photos' | 'fleet' | 'integrations' | 'history' | 'walls' | 'scenes' | 'guide' | 'faults';
   label: string;
   deviceId: string | null;
   metric: string | null;
@@ -165,6 +165,8 @@ const readings: Record<string, string> = {
   list_photos: mark('Lecture des photos…'),
   list_sessions: mark('Lecture des navigateurs connectés…'),
   get_ai_usage: mark('Lecture de la consommation de l\'IA…'),
+  list_faults: mark('Lecture du journal des pannes…'),
+  count_faults: mark('Comptage des pannes…'),
   count_events: mark('Comptage des événements…'),
   count_alerts: mark('Comptage des alertes…'),
   count_sign_ins: mark('Comptage des connexions…'),
@@ -211,7 +213,7 @@ export function turnsOf(messages: Message[]): Turn[] {
 
 /** Les sources qui ne visent pas un appareil : leur page. La météo n'en a pas, elle renvoie à son fournisseur. */
 const pages: Partial<Record<Source['kind'], string>> = {
-  alerts: '/alerts', places: '/places', account: '/account', people: '/users', signIns: '/sign-ins', automations: '/automations', fleet: '/fleet', integrations: '/integrations', history: '/history', walls: '/walls', scenes: '/dashboard',
+  alerts: '/alerts', places: '/places', account: '/account', people: '/users', signIns: '/sign-ins', automations: '/automations', fleet: '/fleet', integrations: '/integrations', history: '/history', walls: '/walls', faults: '/problems', scenes: '/dashboard',
 };
 
 export const weatherSite = 'https://open-meteo.com/';

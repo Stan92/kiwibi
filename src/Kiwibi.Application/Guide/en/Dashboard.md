@@ -71,6 +71,7 @@ Kiwibi arranges the widgets without leaving gaps, so one of them may be a little
 | The latest photo | from a camera |
 | The map | your places. You can move and zoom it: with two fingers on a phone, with the mouse on a computer (the wheel works after a click in the map). Tapping a place, or **Open full size**, leads to Places and map |
 | Today | what has happened since this morning |
+| Faulty equipment | the devices that are failing right now; add it if you maintain an installation |
 
 48 widgets at most.
 
@@ -119,15 +120,27 @@ As long as you have no rooms, Home shows one card per place. To create some: Arr
 
 The **Today** widget shows the latest events of the day: a door opened, motion, a device back online… The bell in the top bar opens the rest.
 
-## The Problems page
+## The fault log
 
-Below today's events, a link gives the number of problems and opens the **Problems** page. Over the last 24 hours, it lists:
+It tells you which equipment isn't working, since when and why, and keeps 12 months of history. Open it from the link in the **Today** widget ("2 faults in 24 hours") or from the **Faulty equipment** widget.
 
-- devices that went **offline**;
-- **failed commands** (refused by the board, or left unanswered);
-- **sensor alerts**: the events that Kiwibi's catalog marks as alerts, such as a gas alert.
+- **Right now**: ongoing faults, and what to do. With none: "All equipment is working."
+- **Past faults**: the others, day by day, with how long they lasted.
 
-The number and the list follow the same rule. Each line opens the device page. When all went well, the page says so: "No problems: everything went well."
+| Fault | What it means |
+|---|---|
+| Offline | the device no longer answers |
+| Missing readings | it answers, but some readings never arrived |
+| Battery almost empty | it will stop soon |
+| Unexpected restart | the board crashed, or ran short of power |
+| Failed command | the device refused it, or didn't answer |
+| Too many messages | the sensor sends too many: Kiwibi drops some of them |
+
+A power cut that stops ten devices makes only **one line**: **Show the devices** unfolds it. "4 times in 7 days" points out a device that often fails.
+
+The filters choose a place, a device, a kind of fault and a period. **Export** turns it into an Excel or CSV file.
+
+A temperature that is too high isn't a fault, it is an alert: the equipment itself is working. Nor does a device you said is off on purpose appear here.
 
 ## Next
 

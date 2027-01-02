@@ -1,4 +1,6 @@
 using Kiwibi.Application.Domain;
+using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Faults;
 using Kiwibi.Core.Alerts;
 using Microsoft.EntityFrameworkCore;
 
@@ -58,6 +60,39 @@ public partial class AssistantTests
         if (TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Paris).DayOfWeek != DayOfWeek.Monday)
             Assert.Contains($"{{\"key\":\"{weekday}\",\"count\":2}}", results[3]);
         Assert.Contains("réservées aux administrateurs", results[4]);
+    }
+
+    [Fact]
+    public async Task Les_pannes_se_lisent_et_se_comptent_sans_ce_qui_est_ferme()
+    {
+        var (boss, key, _) = await OpenAsync();
+        var house = await PlaceAsync(boss, "Maison");
+        var (often, closed) = (await NewDeviceAsync(boss, house, "Cave"), await NewDeviceAsync(boss, house, "Coffre"));
+        Task FaultAsync(string device, int hour, FaultKind kind, FaultCause cause, string? element = null) => AsAccountOfAsync(device, db =>
+        {
+            db.Faults.Add(new Fault { DeviceId = device, Kind = kind, Cause = cause, Element = element, Since = ParisYesterday(hour), EndedAt = ParisYesterday(hour).AddMinutes(40) });
+            return Task.CompletedTask;
+        });
+        await FaultAsync(often, 9, FaultKind.Offline, FaultCause.WeakWifi);
+        await FaultAsync(often, 15, FaultKind.Offline, FaultCause.WeakWifi);
+        await FaultAsync(often, 18, FaultKind.Battery, FaultCause.Unknown, "secret");
+        await FaultAsync(closed, 9, FaultKind.Offline, FaultCause.Unknown);
+        await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => d.Id == closed).ExecuteUpdateAsync(s => s.SetProperty(d => d.ForAssistant, false)));
+        await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => d.Id == often).ExecuteUpdateAsync(s => s.SetProperty(d => d.Closed, new[] { AiView.ElementStates })));
+        cloud.Brain.Reads(key, ("list_faults", """{"period":"yesterday"}"""), ("count_faults", """{"period":"yesterday","by":"device"}"""),
+            ("count_faults", """{"period":"yesterday","by":"cause","kind":"offline"}"""));
+        cloud.Brain.Says(key, "La cave.");
+
+        await AskAsync(boss, "Qu'est-ce qui tombe en panne ?");
+
+        var results = ResultsOf(key);
+        Assert.Contains("\"total\":2", results[0]);
+        Assert.Contains("\"duration\":\"40 min", results[0]);
+        Assert.Contains("\"timesIn7Days\":2", results[0]);
+        Assert.DoesNotContain("Coffre", results[0]);
+        Assert.DoesNotContain("secret", results[0]);
+        Assert.Contains("\"most\":{\"key\":\"Cave\",\"count\":2}", results[1]);
+        Assert.Contains("\"count\":2", results[2]);
     }
 
     [Fact]

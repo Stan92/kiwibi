@@ -57,7 +57,7 @@ import { CatalogSignal, SignalRow, describeUses } from '../../core/models';
             <input id="signal-alert" type="checkbox" class="form-check-input" formControlName="alert" />
             <label class="form-check-label" for="signal-alert">{{ 'À signaler comme un problème' | translate }}</label>
           </div>
-          <p class="form-text">{{ 'Il compte alors dans les problèmes du tableau de bord de Kiwibi.' | translate }}</p>
+          <p class="form-text">{{ 'Il est alors montré comme une alerte dans Kiwibi.' | translate }}</p>
         }
       </div>
     </kiwibi-dialog>

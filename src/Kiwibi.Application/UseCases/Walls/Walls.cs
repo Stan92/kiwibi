@@ -9,6 +9,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Infrastructure.Security;
 using Kiwibi.Application.Live;
+using Kiwibi.Application.Faults;
 using Kiwibi.Application.Weather;
 using Kiwibi.Core.Cameras;
 using Kiwibi.Core.Catalog;
@@ -80,6 +81,9 @@ internal static class WallScope
         var scenes = await db.Scenes.Where(x => asked.Contains(x.Id)).Select(x => x.PlaceId).ToListAsync(stop);
         if (scenes.Count != asked.Count) return Error.Invalid(T("Une ambiance de cet écran n'existe plus : retirez-la."));
         var places = devices.Values.Select(d => d.PlaceId).Concat(shownPlaces).Concat(scenes).Distinct().ToArray();
+
+        // « Tous les lieux de cet écran » : sans aucun lieu, il dirait toujours que tout fonctionne.
+        if (places.Length == 0 && widgets.Exists(w => w.Kind == WidgetKind.Faults)) return Error.Invalid(T("Choisissez le lieu du widget « Matériel en défaut »."));
 
         var measured = await db.LatestValues.Where(l => holders.Contains(l.DeviceId)).Select(l => new { l.DeviceId, l.Metric }).ToListAsync(stop);
         foreach (var widget in widgets)
@@ -322,9 +326,10 @@ public sealed record WallAlertView(Guid Id, string RuleName, string DeviceName, 
 /// <param name="PhotoAt">Pour une photo : la date de la dernière, null s'il n'y en a pas encore.</param>
 /// <param name="PassedAt">Pour une photo : quelqu'un est passé il y a moins d'une minute.</param>
 /// <param name="Live">Pour une photo : la toucher montre le direct, permis des deux côtés.</param>
+/// <param name="Faults">Pour « Matériel en défaut » : combien, et les premières.</param>
 public sealed record WallWidgetView(
     int Index, WidgetKind Kind, int Size, string? DeviceId, Guid? PlaceId, string? Metric, DateTimeOffset? PhotoAt = null,
-    DateTimeOffset? PassedAt = null, bool Live = false);
+    DateTimeOffset? PassedAt = null, bool Live = false, FaultSummary? Faults = null);
 
 /// <param name="Devices">Ceux de ses widgets et de ses lieux montrés en entier, encore visibles depuis l'écran.</param>
 /// <param name="Buttons">Vides si les commandes ne sont pas permises, et sans ceux dont l'appareil n'est plus visible.</param>
@@ -335,7 +340,7 @@ public sealed record WallView(
 /// <summary>Tout ce que montre l'écran, en une lecture. Null hors d'une session d'écran.</summary>
 public sealed record GetWall;
 
-public sealed class GetWallHandler(KiwibiDbContext db, CurrentAccount current, LiveSettings live, TimeProvider clock) : IQueryHandler<GetWall, WallView?>
+public sealed class GetWallHandler(KiwibiDbContext db, CurrentAccount current, LiveSettings live, FaultReader faults, TimeProvider clock) : IQueryHandler<GetWall, WallView?>
 {
     public async Task<WallView?> HandleAsync(GetWall query, CancellationToken stop)
     {
@@ -374,7 +379,8 @@ public sealed class GetWallHandler(KiwibiDbContext db, CurrentAccount current, L
                         .Select(p => (DateTimeOffset?)p.At).FirstOrDefaultAsync(stop);
                 watch = widget.Live && camera.LiveAllowed && camera.Capabilities.Contains(LiveVideo.Start) && LiveAccess.OfferedToWall(live, current);
             }
-            widgets.Add(new WallWidgetView(index, widget.Kind, widget.Size, widget.DeviceId, widget.PlaceId, widget.Metric, photoAt, passedAt, watch));
+            widgets.Add(new WallWidgetView(index, widget.Kind, widget.Size, widget.DeviceId, widget.PlaceId, widget.Metric, photoAt, passedAt, watch,
+                widget.Kind == WidgetKind.Faults ? await faults.SummaryAsync(widget.PlaceId, stop, discreet: true) : null));
         }
 
         return new WallView(wall.Name, places, wall.Commands, WallScope.Say(wall.NightFrom), WallScope.Say(wall.NightTo), widgets,

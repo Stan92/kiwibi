@@ -52,7 +52,7 @@ describe('accueil', () => {
         { code: 'state', name: '', kind: 'choice', choices: [{ code: 'on', name: 'Allumer' }, { code: 'off', name: 'Éteindre' }], min: null, max: null, unit: null, required: true },
       ] }],
     });
-    http.expectOne('/api/dashboard').flush({ expected: 0, answering: 0, watch: nothing, rooms: [], problems: 0, unusual: [], firstSteps: null, ...home });
+    http.expectOne('/api/dashboard').flush({ expected: 0, answering: 0, watch: nothing, rooms: [], problems: 0, faults: { count: 0, first: [] }, unusual: [], firstSteps: null, ...home });
     for (let turn = 0; turn < 3; turn++) {
       await tick();
       // Les favoris et les pièces ne sont lus que s'il y a des appareils.

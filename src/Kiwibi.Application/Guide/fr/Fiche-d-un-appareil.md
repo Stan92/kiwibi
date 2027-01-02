@@ -111,13 +111,14 @@ Les photos sont effacées automatiquement après un délai réglé par l'héberg
 
 ### Journal
 
-Ce qui est arrivé à l'appareil, en trois onglets :
+Ce qui est arrivé à l'appareil, en quatre onglets :
 
 - **Événements** : porte ouverte, mouvement, passage en ligne ou hors ligne, commande terminée…
+- **Pannes** : quand il n'a pas fonctionné, pourquoi et pendant combien de temps. C'est le journal des pannes, limité à lui.
 - **Commandes envoyées** : chaque commande, qui l'a envoyée, son résultat et sa date. Une commande pour une durée porte « Pour 1 h » ; son retour en arrière, « Fin de la durée ».
 - **Réglages** (administrateurs et super administrateur) : ce qui a été changé sur l'appareil dans Kiwibi, par qui (une personne, l'assistant, l'assistance de Kiwibi…) et quand. Voir aussi l'historique des réglages.
 
-Les deux premiers se filtrent par type et par **Période**. **Tout montrer** retire les filtres.
+**Événements**, **Pannes** et **Commandes envoyées** se filtrent par type et par **Période**. **Tout montrer** retire les filtres.
 
 ### Alertes
 

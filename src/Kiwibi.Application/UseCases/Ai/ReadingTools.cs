@@ -51,7 +51,7 @@ public sealed partial class ReadingTools(
     IQueryHandler<Kiwibi.Application.Alerts.GetAlertPreference, Kiwibi.Application.Alerts.AlertPreferenceView> quietHours,
     IQueryHandler<Kiwibi.Application.Bulletins.GetBulletin, Kiwibi.Application.Bulletins.BulletinView> bulletin,
     AiCalls aiCalls,
-    FleetReader fleet, BatteryReader batteries,
+    FleetReader fleet, BatteryReader batteries, Kiwibi.Application.Faults.FaultReader faults,
     IQueryHandler<ListWalls, List<WallScreenView>?> walls,
     IQueryHandler<Kiwibi.Application.History.ListSettingChanges, Page<Kiwibi.Application.History.SettingChangeView>?> settingChanges,
     OfflineDiagnoser offlineDiagnoser,
@@ -97,7 +97,7 @@ public sealed partial class ReadingTools(
     public List<AIFunction> All() =>
     [
         Tool(ListDevicesAsync, "list_devices"), Tool(GetDeviceAsync, "get_device"), Tool(SummarizeAsync, "summarize_measure"),
-        Tool(TimeBeyondAsync, "time_beyond"), Tool(ListEventsAsync, "list_events"), Tool(ListProblemsAsync, "list_problems"),
+        Tool(TimeBeyondAsync, "time_beyond"), Tool(ListEventsAsync, "list_events"), Tool(ListProblemsAsync, "list_problems"), Tool(ListFaultsAsync, "list_faults"), Tool(CountFaultsAsync, "count_faults"),
         Tool(ListPlacesAsync, "list_places"), Tool(CountDevicesAsync, "count_devices"), Tool(LatestByPlaceAsync, "latest_by_place"),
         Tool(GetAccountAsync, "get_account"), Tool(ListUsersAsync, "list_users"), Tool(ListSignInsAsync, "list_sign_ins"),
         Tool(GetWeatherAsync, "get_weather"), Tool(ListAlertsAsync, "list_alerts"), Tool(ListScenariosAsync, "list_scenarios"),

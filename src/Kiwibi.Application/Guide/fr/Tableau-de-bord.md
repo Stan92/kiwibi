@@ -71,6 +71,7 @@ Kiwibi range les widgets sans laisser de vide : l'un d'eux peut donc être un pe
 | La dernière photo | celle d'une caméra |
 | La carte | vos lieux. Elle se déplace et se zoome : à deux doigts sur un téléphone, à la souris sur un ordinateur (la molette marche après un clic dans la carte). Toucher un lieu, ou **Ouvrir en grand**, mène à Lieux et carte |
 | Aujourd'hui | ce qui s'est passé depuis ce matin |
+| Matériel en défaut | les appareils en panne en ce moment ; à ajouter si vous entretenez une installation |
 
 48 widgets au plus.
 
@@ -119,15 +120,27 @@ Tant que vous n'avez pas de pièce, l'accueil montre une carte par lieu. Pour en
 
 Le widget **Aujourd'hui** donne les derniers événements du jour : une porte ouverte, un mouvement, un appareil revenu en ligne… La cloche de la barre du haut ouvre la suite.
 
-## La page Problèmes
+## Le journal des pannes
 
-Sous les événements du jour, un lien donne le nombre de problèmes et ouvre la page **Problèmes**. Elle liste, depuis 24 heures :
+Il dit quel matériel ne fonctionne pas, depuis quand et pourquoi, et garde 12 mois d'historique. Ouvrez-le par le lien du widget **Aujourd'hui** (« 2 pannes en 24 heures ») ou par le widget **Matériel en défaut**.
 
-- les appareils passés **hors ligne** ;
-- les **commandes sans succès** (refusées par la carte, ou restées sans réponse) ;
-- les **alertes des capteurs** : les événements que le catalogue de Kiwibi range parmi les alertes, comme une alerte de gaz.
+- **En ce moment** : les pannes qui durent, et quoi faire. Sans panne : « Tout le matériel fonctionne. »
+- **Terminées** : les autres, jour par jour, avec leur durée.
 
-Le nombre et la liste suivent la même règle. Chaque ligne ouvre la fiche de l'appareil. Quand tout s'est bien passé, la page l'écrit : « Aucun problème : tout s'est bien passé. »
+| Panne | Ce que cela veut dire |
+|---|---|
+| Hors ligne | l'appareil ne répond plus |
+| Mesures manquantes | il répond, mais des mesures ne sont pas arrivées |
+| Batterie presque vide | il va bientôt s'arrêter |
+| Redémarrage imprévu | la carte a planté, ou manqué de courant |
+| Commande sans succès | l'appareil l'a refusée, ou n'a pas répondu |
+| Trop de messages | le capteur en envoie trop : Kiwibi en écarte une partie |
+
+Une coupure de courant qui arrête dix appareils ne donne qu'**une ligne** : **Voir les appareils** la déplie. « 4e fois en 7 jours » signale un appareil qui retombe souvent.
+
+Les filtres choisissent un lieu, un appareil, une sorte de panne et une période. **Exporter** en fait un fichier Excel ou CSV.
+
+Une température trop haute n'est pas une panne, c'est une alerte : le matériel, lui, fonctionne. Un appareil que vous avez dit éteint exprès n'y entre pas non plus.
 
 ## Ensuite
 

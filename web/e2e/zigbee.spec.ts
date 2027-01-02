@@ -23,6 +23,18 @@ test('un Zigbee2MQTT fait entrer ses appareils, et ils se commandent', async ({ 
   await link.getByLabel('Son nom').fill('Zigbee du bas');
   await link.getByRole('button', { name: 'Continuer' }).click();
   const dialog = page.getByRole('dialog', { name: 'Zigbee du bas' });
+  // Laissé là, puis repris : il n'y en a toujours qu'un, et « Rangement » dit qu'il ne s'est jamais connecté.
+  await dialog.getByRole('button', { name: 'Plus tard' }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/devices?tab=rooms');
+  const idle = page.getByRole('region', { name: 'Ranger mes appareils' }).getByRole('listitem').filter({ hasText: 'Zigbee du bas' });
+  await expect(idle).toHaveCount(1);
+  await expect(idle).toContainText('Jamais connecté');
+  await page.goto('/devices');
+  await addThing(page, 'Zigbee2MQTT');
+  await expect(link).toContainText('« Zigbee du bas » est déjà dans Kiwibi');
+  await shot('reprendre');
+  await link.getByRole('button', { name: 'Le relier' }).click();
   const settings = await dialog.getByLabel('À recopier').inputValue();
   expect(settings).toContain('server: mqtts://capteurs.example:8884');
   await expect(dialog.getByRole('status')).toContainText('En attente de Zigbee2MQTT');
@@ -96,6 +108,7 @@ test('un Zigbee2MQTT fait entrer ses appareils, et ils se commandent', async ({ 
   // Coupé, il le dit, et ses appareils aussi.
   await expect(page.getByRole('status').filter({ hasText: 'Zigbee du bas ne répond plus' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('region', { name: 'Ses appareils' }).getByRole('link', { name: 'Serre' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Zigbee du bas ne répond plus' })).toBeVisible();
+  // Eux, au passage suivant du serveur : 30 secondes au plus.
+  await expect(page.getByRole('status').filter({ hasText: 'Zigbee du bas ne répond plus' })).toBeVisible({ timeout: 45_000 });
   await shot('coupure');
 });

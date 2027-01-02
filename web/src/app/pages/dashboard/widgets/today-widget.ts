@@ -18,7 +18,7 @@ import { EventList } from '../../../shared/event-list';
       </p>
     }
     <div class="kb-tile-foot">
-      <a routerLink="/problems">{{ problems() > 1 ? ('{{count}} problèmes en 24 heures' | translate: { count: problems() }) : problems() ? ('1 problème en 24 heures' | translate) : ('Aucun problème en 24 heures' | translate) }}</a>
+      <a routerLink="/problems">{{ problems() > 1 ? ('{{count}} pannes en 24 heures' | translate: { count: problems() }) : problems() ? ('1 panne en 24 heures' | translate) : ('Aucune panne en 24 heures' | translate) }}</a>
       @if (more()) { <a routerLink="/moments">{{ 'Revoir un moment' | translate }}</a> }
     </div>
   `,

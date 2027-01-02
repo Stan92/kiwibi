@@ -9,6 +9,7 @@ import { filter, first } from 'rxjs';
 import { CatalogContent, everyWord } from '../../core/catalog';
 import { Clock } from '../../core/clock';
 import { errorMessage } from '../../core/errors';
+import { faultIcon, faultName } from '../../core/faults';
 import { ago } from '../../core/format';
 import { latest } from '../../core/latest';
 import { language, locale } from '../../core/locale';
@@ -108,6 +109,21 @@ const JUST_PASSED = 60_000;
                     } @empty {
                       <div class="kb-wall-tile kb-wall-fine"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>{{ 'Tout va bien' | translate }}</div>
                     }
+                  </section>
+                }
+                @case ('faults') {
+                  <section class="kb-wall-troubles" [attr.aria-label]="'Matériel en défaut' | translate">
+                    @if (tile.faults.length) { <h2 class="kb-wall-place mb-0">{{ 'Matériel en défaut' | translate }}@if (tile.where) { · {{ tile.where }} }</h2> }
+                    @for (fault of tile.faults; track fault.id) {
+                      <div class="kb-wall-trouble kb-wall-offline">
+                        <i class="bi" [class]="fault.icon" aria-hidden="true"></i>
+                        <span class="flex-grow-1">{{ fault.text }}</span>
+                        <small>{{ fault.when }}</small>
+                      </div>
+                    } @empty {
+                      <div class="kb-wall-tile kb-wall-fine"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>{{ 'Tout le matériel fonctionne.' | translate }}</div>
+                    }
+                    @if (tile.more) { <p class="kb-wall-metric mb-0">{{ 'et {{count}} de plus' | translate: { count: tile.more } }}</p> }
                   </section>
                 }
                 @case ('place') {
@@ -309,6 +325,11 @@ export class WallPage implements OnInit, OnDestroy {
         title: widget.kind === 'place' ? view.places.find((p) => p.id === widget.placeId)?.name ?? '' : device?.name ?? '',
         online: device?.online ?? true,
         devices: shown.map(tile),
+        where: widget.kind === 'faults' ? view.places.find((p) => p.id === widget.placeId)?.name ?? '' : '',
+        faults: (widget.faults?.first ?? []).map((f) => ({
+          id: f.id, icon: faultIcon(f.kind), text: `${faultName(f)} · ${f.devices[0].what}`, when: ago(f.since, this.clock.now()),
+        })),
+        more: widget.faults ? widget.faults.count - widget.faults.first.length : 0,
         metricName: widget.metric ? words.name(widget.metric) : '',
         value: measured ? words.measure(measured) : null,
         at: measured?.at ?? null,

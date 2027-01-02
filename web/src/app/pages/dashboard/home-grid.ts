@@ -7,6 +7,7 @@ import { BoardLegend } from './board-legend';
 import { boardWidth, cellOf } from './board-columns';
 import { HomeBoard } from './home-board';
 import { ChartWidget } from './widgets/chart-widget';
+import { FaultsWidget } from './widgets/faults-widget';
 import { FavoriteWidget } from './widgets/favorite-widget';
 import { MapWidget } from './widgets/map-widget';
 import { ModeWidget } from './widgets/mode-widget';
@@ -30,6 +31,8 @@ export function rowsOf(widget: HomeWidget, board: HomeBoard): number {
     // Son titre, ses événements, ses liens.
     case 'today':
       return Math.ceil((105 + (board.events()?.items.length || 0.4) * 85) / row);
+    case 'faults':
+      return Math.ceil((84 + (board.home()?.faults.first.length || 1) * 42) / row);
     case 'photo': case 'map': case 'chart':
       return 4;
     case 'new-scene':
@@ -42,7 +45,7 @@ export function rowsOf(widget: HomeWidget, board: HomeBoard): number {
 /** Les widgets de l'accueil : une seule grille, toutes familles mêlées, sans vide entre eux. Le liseré de chacun dit ce qu'il est. */
 @Component({
   selector: 'kiwibi-home-grid',
-  imports: [BoardLegend, ChartWidget, FavoriteWidget, MapWidget, ModeWidget, PhotoWidget, RoomWidget, SceneWidget, TodayWidget, TranslatePipe, ValueWidget, WeatherWidget],
+  imports: [BoardLegend, ChartWidget, FaultsWidget, FavoriteWidget, MapWidget, ModeWidget, PhotoWidget, RoomWidget, SceneWidget, TodayWidget, TranslatePipe, ValueWidget, WeatherWidget],
   template: `
     <ul class="kb-board" [class.narrow]="width().columns === 2">
       @for (tile of tiles(); track tile.key) {
@@ -71,6 +74,7 @@ export function rowsOf(widget: HomeWidget, board: HomeBoard): number {
               @defer (on viewport) { <kiwibi-map-widget /> } @placeholder { <div class="kb-tile-wait"></div> }
             }
             @case ('today') { <kiwibi-today-widget [events]="board.events() ?? null" [failed]="board.eventsFailed()" [problems]="board.home()?.problems ?? 0" /> }
+            @case ('faults') { <kiwibi-faults-widget [summary]="board.home()?.faults ?? null" /> }
             @case ('new-scene') {
               <button type="button" class="kb-scene-new" [disabled]="scenes.busy()" (click)="scenes.edit(null)">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>

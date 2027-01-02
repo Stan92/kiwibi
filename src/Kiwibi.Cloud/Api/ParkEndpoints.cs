@@ -3,6 +3,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
+using Kiwibi.Application.Faults;
 using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Moments;
 using Kiwibi.Application.Readings;
@@ -10,6 +11,7 @@ using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenes;
 using Kiwibi.Application.Schedules;
 using Kiwibi.Core.Catalog;
+using Kiwibi.Core.Faults;
 using Kiwibi.Core.Sky;
 
 namespace Kiwibi.Cloud.Api;
@@ -161,9 +163,19 @@ public static class ParkEndpoints
             (await handler.HandleAsync(new RecordVisit(), stop)).ToHttp());
         api.MapGet("/events", (
             IQueryHandler<ListEvents, Page<EventView>> handler, CancellationToken stop,
-            string? device = null, bool problems = false, int page = 1, int size = Paging.Size,
+            string? device = null, int page = 1, int size = Paging.Size,
             string? kind = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
-            handler.HandleAsync(new ListEvents(device, problems, page, size, kind, new Period(from, to)), stop)).ForAssistance(AssistanceUse.Read);
+            handler.HandleAsync(new ListEvents(device, false, page, size, kind, new Period(from, to)), stop)).ForAssistance(AssistanceUse.Read);
+
+        api.MapGet("/faults", (
+            IQueryHandler<GetFaults, FaultsView> handler, CancellationToken stop, string? device = null, Guid? place = null, string? kind = null,
+            DateTimeOffset? from = null, DateTimeOffset? to = null, int page = 1, int size = Paging.Size) =>
+            handler.HandleAsync(new GetFaults(new FaultFilter(device, place, Enum.TryParse<FaultKind>(kind, true, out var one) ? one : null, new Period(from?.ToUniversalTime(), to?.ToUniversalTime())), page, size), stop)).ForAssistance(AssistanceUse.Read);
+        api.MapPost("/faults/export", async (ExportFaults r, ICommandHandler<ExportFaults, MeasureFile> handler, CancellationToken stop) =>
+        {
+            var result = await handler.HandleAsync(r, stop);
+            return result.Value is { } file ? Results.Stream(output => file.WriteAsync(output, stop), file.ContentType, file.Name) : result.ToHttp();
+        });
 
         api.MapGet("/moments", async (
             DateTimeOffset from, DateTimeOffset to, IQueryHandler<GetMoments, MomentsView?> handler, CancellationToken stop,

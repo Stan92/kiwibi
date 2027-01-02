@@ -102,7 +102,7 @@ kiwibi-home-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 
   color: var(--kb-muted);
   font-size: .875rem;
 }
-.kb-tile.today .kb-tile-foot { margin-top: auto; }
+.kb-tile.today .kb-tile-foot, .kb-fault-rows + .kb-tile-foot, .kb-fault-fine + .kb-tile-foot { margin-top: auto; }
 .kb-tile-head {
   display: flex;
   align-items: center;

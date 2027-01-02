@@ -167,6 +167,10 @@ public sealed class ExportDataHandler(
             .Select(a => new { a.RuleId, a.DeviceId, a.Element, a.ElementName, a.Since, a.OpenedAt, a.ClosedAt, a.Before, a.Value, a.Count, a.OutageId }), stop);
         await RowsAsync(zip, "coupures.json", db.Outages.OrderBy(o => o.Since)
             .Select(o => new { o.Id, o.PlaceId, o.Since, o.EndedAt, o.Devices, o.Total, o.Cause }), stop);
+        await RowsAsync(zip, "pannes.json", db.Faults.OrderBy(f => f.Since)
+            .Select(f => new { f.DeviceId, f.Kind, f.Element, f.Since, EndedAt = (DateTimeOffset?)f.EndedAt, f.Cause, f.Data, f.GroupId }), stop);
+        await RowsAsync(zip, "pannes-en-cours.json", db.OpenFaults.OrderBy(f => f.Since)
+            .Select(f => new { f.DeviceId, f.Kind, f.Element, f.Since, f.Cause, f.Data, f.GroupId }), stop);
         // Comme la page « Historique » : rien pour un simple utilisateur, ses lieux pour un administrateur.
         if (ListSettingChangesHandler.Filtered(db, current, new ListSettingChanges(null, null, default, 1)) is { } changes)
             await RowsAsync(zip, "historique-des-reglages.json", changes.OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => new

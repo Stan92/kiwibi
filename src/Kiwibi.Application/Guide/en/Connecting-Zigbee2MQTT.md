@@ -40,6 +40,8 @@ If you changed the base topic of Zigbee2MQTT (`base_topic`), replace `zigbee2mqt
 
 ## 2. Choose your devices
 
+Closed the window too early? Choose **Add** again: Kiwibi offers to resume the link that never connected, with **Connect it**, instead of creating a second one.
+
 As soon as Zigbee2MQTT connects, the list of its devices opens by itself.
 
 1. Uncheck the ones you don't want.

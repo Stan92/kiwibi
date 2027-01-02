@@ -33,6 +33,9 @@ public enum HomeKind
     /// <summary>Ce qui s'est passé aujourd'hui.</summary>
     [JsonStringEnumMemberName("today")]
     Today,
+    /// <summary>« Matériel en défaut » : les pannes en cours.</summary>
+    [JsonStringEnumMemberName("faults")]
+    Faults,
 }
 
 /// <summary>Ce que l'on suit en entier : « tous, et les prochains ».</summary>

@@ -40,6 +40,8 @@ Si vous avez changé l'adresse de base de Zigbee2MQTT (`base_topic`), remplacez 
 
 ## 2. Choisir ses appareils
 
+Fenêtre fermée trop tôt ? Recommencez **Ajouter** : Kiwibi propose de reprendre la liaison qui ne s'est jamais connectée, avec **Le relier**, au lieu d'en créer une deuxième.
+
 Dès que Zigbee2MQTT se connecte, la liste de ses appareils s'ouvre toute seule.
 
 1. Décochez ceux que vous ne voulez pas.

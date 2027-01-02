@@ -1217,7 +1217,7 @@ public sealed class AiMessage : IAccountOwned
 }
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée dans les messages.</summary>
-public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide }
+public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide, Faults }
 
 /// <summary>D'où vient une réponse : ce que Kiwibi a lu pour elle, et que l'on peut ouvrir pour vérifier.</summary>
 /// <param name="Hours">Pour une mesure : la plus courte courbe qui montre toute la période.</param>

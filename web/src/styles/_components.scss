@@ -772,6 +772,38 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   @media (min-width: 768px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 }
 
+// Avec un lieu et un appareil en plus : deux par ligne, puis tous sur une seule
+.kb-history-filter:has(> :nth-child(4)) {
+  @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1200px) { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+}
+
+// Journal des pannes
+.kb-fault-log { display: grid; gap: 1.25rem; .kb-history & { gap: 0; } }
+.kb-fault-count { min-width: 1.75rem; padding: .125rem .5rem; border-radius: 1rem; background: var(--kb-alert-tint); color: var(--kb-alert); font-weight: 600; text-align: center; }
+.kb-fault-fine { display: flex; align-items: center; gap: .625rem; margin: 0; padding: .25rem 1.125rem 1rem; color: var(--kb-online); }
+.kb-fault-day { margin: 0; padding: .625rem 1.125rem; background: var(--kb-tint); font-size: .9375rem; &::first-letter { text-transform: uppercase; } }
+.kb-faults {
+  > li { flex-wrap: wrap; row-gap: .375rem; }
+  .kb-shrink { flex: 1 1 0; }
+  // Sous la panne, sur toute la largeur : aligné sur son nom.
+  .kb-fault-steps { flex: 0 0 100%; margin: 0; padding: 0 0 0 1.875rem; list-style: none; }
+  .kb-fault-steps li { padding: .125rem 0; border: 0; gap: .5rem; }
+  .kb-fault-steps .bi { font-size: inherit; line-height: inherit; }
+}
+.kb-fault-rows {
+  margin: 0;
+  padding: .25rem 1rem;
+  list-style: none;
+
+  li { display: flex; align-items: baseline; gap: .625rem; padding: .375rem 0; }
+  li + li { border-top: 1px solid var(--kb-border); }
+  .bi { color: var(--kb-alert); }
+  span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  small { color: var(--kb-muted); white-space: nowrap; }
+}
+.kb-tile .kb-fault-fine { padding-inline: 1rem; }
+
 // Deux champs d'heure côte à côte (« De … à … »), et de quoi les vider
 .kb-times {
   display: flex;
