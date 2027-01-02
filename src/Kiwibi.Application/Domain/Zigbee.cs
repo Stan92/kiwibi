@@ -30,7 +30,10 @@ public sealed class ZigbeeThing : IAccountOwned
     public DateTimeOffset? LastAt { get; set; }
 }
 
-/// <summary>Une commande prête à partir vers une maison. Kiwibi l'écrit, la porte la prend et l'efface : elle ne part qu'une fois.</summary>
+/// <summary>
+/// Une commande prête à partir vers une maison ou une prise. Kiwibi l'écrit, la porte la réserve, l'envoie, puis l'efface.
+/// Jamais partie, elle attend le retour de l'appareil, tant qu'elle est valable ; dans le doute, elle ne repart pas.
+/// </summary>
 public sealed class HomeOrder : IAccountOwned
 {
     /// <summary>Celui de la commande (<see cref="DeviceCommand"/>).</summary>
@@ -40,4 +43,6 @@ public sealed class HomeOrder : IAccountOwned
     public required string Topic { get; set; }
     public required string Payload { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+    /// <summary>Réservée par la porte : un autre envoi ne la prendra pas.</summary>
+    public DateTimeOffset? TakenAt { get; set; }
 }

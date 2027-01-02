@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Gap, Gaps, everyText, gapCause, gapSpan } from '../../core/gaps';
+import { Gap, Gaps, everyText, gapCause, gapSpan, keptText } from '../../core/gaps';
 import { delayText } from '../../core/alerts';
 import { latest } from '../../core/latest';
 import { locale } from '../../core/locale';
@@ -10,7 +10,7 @@ import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
 
 const icons: Record<Gap['cause'], string> = {
-  unknown: 'bi-question-circle', offline: 'bi-wifi-off', place: 'bi-house-exclamation', power: 'bi-plug', network: 'bi-wifi-off', kiwibi: 'bi-cloud-slash', tooMany: 'bi-chat-dots',
+  unknown: 'bi-question-circle', offline: 'bi-wifi-off', place: 'bi-house-exclamation', power: 'bi-plug', network: 'bi-wifi-off', kiwibi: 'bi-cloud-slash', tooMany: 'bi-chat-dots', boxFull: 'bi-hdd',
 };
 
 /** « Mesures gardées » : combien, ce qui manque, et pourquoi si Kiwibi le sait. */
@@ -50,6 +50,10 @@ const icons: Record<Gap['cause'], string> = {
             <ul class="small text-secondary mb-0 ps-3">
               @if (f.everySeconds; as seconds) { <li>{{ every(seconds) }}</li> }
               <li>{{ 'Les pics sont gardés : pour chaque minute, la valeur la plus basse et la plus haute.' | translate }}</li>
+              @if (f.keptSeconds; as seconds) {
+                <li>{{ kept(seconds) }} {{ 'Il les envoie au retour, avec leurs vraies heures.' | translate }}</li>
+                <li>{{ 'Si le courant est coupé aussi, la dernière minute peut manquer.' | translate }}</li>
+              }
               @if (!keeps) { <li>{{ "Cet appareil ne garde rien pendant une coupure : ce qu'il mesure alors est perdu." | translate }}</li> }
             </ul>
           </section>
@@ -71,6 +75,7 @@ export class KeptDialog extends DialogBase implements OnInit {
   protected readonly ranges = [{ hours: 24, name: mark('24 h') }, { hours: 168, name: mark('7 jours') }, { hours: 720, name: mark('30 jours') }];
   protected readonly text = { nothing: mark('Aucune mesure ne manque.'), unknown: mark("Trop peu de mesures pour le moment : Kiwibi ne connaît pas encore le rythme de cet appareil.") };
   protected readonly every = everyText;
+  protected readonly kept = keptText;
   /** La durée montrée à l'ouverture. */
   start = 24;
   protected readonly hours = signal(24);
@@ -90,6 +95,7 @@ export class KeptDialog extends DialogBase implements OnInit {
       { name: t('mesures gardées'), value: count(f.readings) },
       ...(f.late ? [{ name: t('envois en retard'), value: count(f.late) }] : []),
       ...(f.skipped ? [{ name: t('messages écartés'), value: count(f.skipped) }] : []),
+      ...(f.lost ? [{ name: t('envois perdus'), value: count(f.lost) }] : []),
     ];
   });
 }

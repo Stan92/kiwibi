@@ -9,6 +9,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Machines;
 using Kiwibi.Application.Machines;
 using Kiwibi.Application.Places;
+using Kiwibi.Application.Readings;
 using Kiwibi.Application.Schedules;
 using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Catalog;
@@ -18,14 +19,16 @@ using Kiwibi.Core.Sensors;
 using Kiwibi.Gateway.Link;
 using Kiwibi.Gateway.Machines;
 using Kiwibi.Simulator;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit.Abstractions;
 
 namespace Kiwibi.Tests;
 
 /// <summary>De la machine à l'écran : une fausse machine du réseau local, un vrai boîtier, et le serveur.</summary>
 [Collection(nameof(CloudCollection))]
-public class MachineTests(CloudFixture cloud)
+public class MachineTests(CloudFixture cloud, ITestOutputHelper output)
 {
     /// <summary>Un boîtier relié par son vrai code de connexion, arrêté avec l'essai.</summary>
     private sealed class Box(string code, string file, params MachineLineReader[] lines) : IAsyncDisposable
@@ -106,6 +109,7 @@ public class MachineTests(CloudFixture cloud)
             async Task<double?> ValueAsync(string code) => (await DeviceAsync()).Latest.FirstOrDefault(l => l.Metric == code)?.Value;
             await CloudFixture.UntilAsync(async () => await DeviceAsync() is { Online: true, Machine: true } && await ValueAsync("temperature") == 21.3, "les mesures de la machine");
             Assert.Equal(48.1, await ValueAsync("humidity"));
+            Assert.Equal(20_160 * 5, (await ReadAsync<GapsView>(user.GetAsync($"/api/devices/{id}/gaps?metric=temperature&hours=24"))).KeptSeconds);
 
             // Le boîtier redémarre : il la reprend d'après son fichier.
             await box.DisposeAsync();
@@ -319,7 +323,7 @@ public class MachineTests(CloudFixture cloud)
         async Task LiveAsync(ConnectionCode to, Func<DeviceLink, Task> during)
         {
             using var stop = new CancellationTokenSource();
-            await using var link = new DeviceLink(to, MachineService.Contract, "1.3.0", NullLogger.Instance) { WaitingFile = file, Present = true };
+            await using var link = new DeviceLink(to, MachineService.Contract, "1.4.0", NullLogger.Instance, new KeptSends(20, file)) { Present = true };
             var running = link.RunAsync(stop.Token);
             await during(link);
             await stop.CancelAsync();
@@ -340,6 +344,78 @@ public class MachineTests(CloudFixture cloud)
             }, "le fichier effacé");
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("20160", 20_160)]
+    [InlineData(null, 2_880)]   // une passerelle d'avant la 1.4.0 n'en dit rien
+    [InlineData("beaucoup", 2_880)]
+    [InlineData("-3", 2_880)]
+    public void Un_boitier_plus_ancien_garde_moins_longtemps(string? said, int kept) =>
+        Assert.Equal(kept, MachineBoxes.Keeps(said is null ? [] : new Dictionary<string, string> { [MachineTalk.Kept] = said }));
+
+    [Fact]
+    public async Task Ce_que_le_boitier_a_jete_est_dit_a_Kiwibi()
+    {
+        var (user, card) = await CardAsync();
+        var sends = new KeptSends(20, null);
+        await using var link = new DeviceLink(ConnectionCode.Parse(card.Connection!)!, MachineService.Contract, "1.4.0", NullLogger.Instance, sends) { Present = true };
+        for (var i = 0; i < 60; i++) await link.SendAsync(new Dictionary<string, double> { ["temperature"] = i }, DateTimeOffset.UtcNow.AddMinutes(-60 + i));
+        using var stop = new CancellationTokenSource();
+        var running = link.RunAsync(stop.Token);
+        Task<GapsView> GapsAsync() => ReadAsync<GapsView>(user.GetAsync($"/api/devices/{card.DeviceId}/gaps?metric=temperature&hours=24"));
+        await CloudFixture.UntilAsync(async () => await GapsAsync() is { Lost: 40, Readings: 20 }, "les envois perdus");
+        // Répété à chaque état, le compte ne grossit pas. Sans boîtier, rien n'est dit de ce qu'il garderait.
+        await link.AnnounceAsync();
+        await link.AnnounceAsync();
+        await link.SendAsync(new Dictionary<string, double> { ["temperature"] = 60 }, DateTimeOffset.UtcNow);
+        await CloudFixture.UntilAsync(async () => (await GapsAsync()).Readings == 21, "la mesure suivante");
+        Assert.Equal((40, null), ((await GapsAsync()).Lost, (await GapsAsync()).KeptSeconds));
+        await stop.CancelAsync();
+        await running;
+    }
+
+    /// <summary>La durée du rattrapage se mesure avec KIWIBI_CATCH_UP=20160, la file pleine d'un boîtier.</summary>
+    [Fact]
+    public async Task Un_long_rattrapage_ne_gene_pas_le_compte_voisin()
+    {
+        var count = int.TryParse(Environment.GetEnvironmentVariable("KIWIBI_CATCH_UP"), out var asked) ? asked : 3000;
+        var ((_, box), (_, other)) = (await CardAsync(), await CardAsync());
+        var (kept, live) = (new KeptSends(count, null), new KeptSends(20, null));
+        await using var late = new DeviceLink(ConnectionCode.Parse(box.Connection!)!, MachineService.Contract, "1.4.0", NullLogger.Instance, kept) { Present = true };
+        await using var neighbour = new DeviceLink(ConnectionCode.Parse(other.Connection!)!, MachineService.Contract, "1.4.0", NullLogger.Instance, live) { Present = true };
+        using var stop = new CancellationTokenSource();
+        var running = neighbour.RunAsync(stop.Token);
+        await CloudFixture.UntilAsync(() => Task.FromResult(neighbour.IsConnected), "le voisin");
+
+        var start = DateTimeOffset.UtcNow.AddSeconds(-30 * count);
+        for (var i = 0; i < count; i++) await late.SendAsync(new Dictionary<string, double> { ["temperature"] = i % 50, ["humidity"] = 40 }, start.AddSeconds(30 * i));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        running = Task.WhenAll(running, late.RunAsync(stop.Token));
+        var (waits, present) = (new List<double>(), 0.0);
+        while (kept.Count > 0)
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromMinutes(5), $"encore {kept.Count} mesures à rattraper");
+            var sent = clock.Elapsed;
+            await neighbour.SendAsync(new Dictionary<string, double> { ["temperature"] = 20 }, DateTimeOffset.UtcNow);
+            while (live.Count > 0 && clock.Elapsed - sent < TimeSpan.FromSeconds(20)) await Task.Delay(5);
+            waits.Add((clock.Elapsed - sent).TotalMilliseconds);
+            await Task.Delay(200);
+        }
+        var took = clock.Elapsed;
+        waits.Sort();
+        output.WriteLine($"{count} mesures en {took.TotalSeconds:0.0} s ; voisin servi en {waits[waits.Count / 2]:0} ms (médiane), {waits[^1]:0} ms au pire, {waits.Count} envois");
+        Assert.True(waits[^1] < 5000, $"le voisin a attendu {waits[^1]:0} ms");
+        Assert.Equal(count, await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().CountAsync(m => m.DeviceId == box.DeviceId && m.Metric == "temperature")));
+        await stop.CancelAsync();
+        await running;
+    }
+
+    private async Task<(HttpClient User, DeviceKeyView Card)> CardAsync()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await ReadAsync<PlaceView>(user.PostAsJsonAsync("/api/places", new PlaceRequest("Atelier", null)));
+        return (user, await ReadAsync<DeviceKeyView>(user.PostAsJsonAsync("/api/devices", new DeviceRequest("Compteur", place.Id, null))));
     }
 
     [Fact]

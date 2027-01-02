@@ -16,6 +16,8 @@ public enum GapCause
     Kiwibi,
     /// <summary>Il envoyait trop de messages.</summary>
     TooMany,
+    /// <summary>Son boîtier a dû les jeter : la coupure a duré plus longtemps que sa mémoire.</summary>
+    BoxFull,
 }
 
 /// <summary>À partir de quand un silence, entre deux mesures, est un trou.</summary>

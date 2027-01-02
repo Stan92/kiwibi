@@ -8,7 +8,7 @@ export interface Gap {
   until: string;
   /** Elle dure encore. */
   ongoing: boolean;
-  cause: 'unknown' | 'offline' | 'place' | 'power' | 'network' | 'kiwibi' | 'tooMany';
+  cause: 'unknown' | 'offline' | 'place' | 'power' | 'network' | 'kiwibi' | 'tooMany' | 'boxFull';
 }
 
 /** Ce qui manque à l'historique d'une grandeur. */
@@ -21,12 +21,16 @@ export interface Gaps {
   late: number;
   /** Messages écartés : il en envoyait trop. */
   skipped: number;
+  /** Envois que son boîtier a dû jeter : sa mémoire était pleine. */
+  lost: number;
   /** En minutes, sur la durée demandée seulement. */
   missing: number;
   arriving: boolean;
   /** Tous les trous ; seuls les plus récents sont dans la liste. */
   count: number;
   gaps: Gap[];
+  /** Combien de temps son boîtier garde ses mesures si Internet est coupé. Absent : elle n'a pas de boîtier. */
+  keptSeconds?: number | null;
 }
 
 /** La phrase sous la courbe. Vide : Kiwibi ne connaît pas encore le rythme de l'appareil. */
@@ -55,8 +59,16 @@ export function gapCause(gap: Gap, keeps: boolean): string {
     case 'place': return t('Plusieurs appareils de ce lieu se sont tus en même temps.');
     case 'kiwibi': return t('La panne venait peut-être de Kiwibi.');
     case 'tooMany': return t("L'appareil envoyait trop de messages.");
+    case 'boxFull': return t('La mémoire du boîtier était pleine : la coupure a duré trop longtemps.');
     default: return t('Kiwibi ne sait pas pourquoi.');
   }
+}
+
+/** « 7 jours », « 28 heures » : ce que garde un boîtier, arrondi vers le bas. */
+export function keptText(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const delay = hours >= 48 ? t('{{count}} jours', { count: Math.floor(hours / 24) }) : delayText(hours ? hours * 60 : Math.floor(seconds / 60));
+  return t('Si Internet est coupé, ce boîtier garde {{delay}} de mesures.', { delay });
 }
 
 /** « Une mesure toutes les 30 secondes », arrondi : un rythme n'est jamais exact. */

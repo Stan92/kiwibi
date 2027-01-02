@@ -55,6 +55,8 @@ public sealed class CommandSender(
             .Where(c => c.Id == command.Id && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent))
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CommandStatus.Expired), stop);
         if (expired == 0) return;   // la carte a répondu entre-temps
+        // Un appareil du commerce parti pour de bon ne viendra jamais la chercher.
+        await db.HomeOrders.Where(o => o.Id == command.Id).ExecuteDeleteAsync(stop);
         var contract = await db.Devices.Where(d => d.Id == command.DeviceId).Select(d => d.Contract).SingleOrDefaultAsync(stop);
         var order = (await catalogs.GetAsync(stop)).For(contract).FindOrder(command.Type);
         db.Events.Add(DeviceEvent.Of(command, EventType.CommandExpired, command.ExpiresAt, order));

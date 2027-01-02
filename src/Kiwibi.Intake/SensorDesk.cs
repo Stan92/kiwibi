@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Kiwibi.Core.Sensors;
@@ -7,9 +8,12 @@ using NpgsqlTypes;
 
 namespace Kiwibi.Intake;
 
+/// <summary>Une commande à écrire à un appareil du commerce.</summary>
+public sealed record SensorOrder(Guid Id, string Topic, byte[] Payload, DateTimeOffset ExpiresAt);
+
 /// <summary>
-/// Les accès et les messages, dans la base de Kiwibi. Le rôle de la porte n'y a que deux droits : lire la vue des accès, et
-/// appeler la fonction qui garde un message.
+/// Les accès et les messages, dans la base de Kiwibi. Le rôle de la porte n'a aucun droit sur les tables : il lit la vue des
+/// accès, et appelle quelques fonctions.
 /// </summary>
 public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRawMessages
 {
@@ -47,15 +51,28 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
 
     private static string Stamp(byte[] hash, bool commanded) => $"{Convert.ToHexString(hash)}/{commanded}";
 
-    /// <summary>Les commandes qui attendent pour cet accès. Elles sont effacées : ce qui n'est pas écrit maintenant est perdu.</summary>
-    public async Task<List<(string Topic, byte[] Payload)>> TakeOrdersAsync(string access, CancellationToken stop)
+    /// <summary>
+    /// Réserve les commandes encore valables qui attendent pour cet accès. Réservée, une commande ne sera plus donnée à personne :
+    /// si ce programme s'arrête là, nul ne sait si elle est partie, et elle expire.
+    /// </summary>
+    public async Task<List<SensorOrder>> ClaimOrdersAsync(string access, CancellationToken stop)
     {
-        await using var take = database.CreateCommand("SELECT topic, payload FROM intake.take_orders($1)");
-        take.Parameters.AddWithValue(access);
-        await using var rows = await take.ExecuteReaderAsync(stop);
-        var orders = new List<(string, byte[])>();
-        while (await rows.ReadAsync(stop)) orders.Add((rows.GetString(0), Encoding.UTF8.GetBytes(rows.GetString(1))));
+        await using var claim = database.CreateCommand("SELECT id, topic, payload, expires FROM intake.claim_orders($1)");
+        claim.Parameters.AddWithValue(access);
+        await using var rows = await claim.ExecuteReaderAsync(stop);
+        var orders = new List<SensorOrder>();
+        while (await rows.ReadAsync(stop)) orders.Add(new(rows.GetGuid(0), rows.GetString(1), Encoding.UTF8.GetBytes(rows.GetString(2)), rows.GetFieldValue<DateTimeOffset>(3)));
         return orders;
+    }
+
+    /// <summary>Efface une commande réservée ou, si rien n'est parti, la remet en attente.</summary>
+    public async Task SettleOrderAsync(string access, Guid order, bool over, CancellationToken stop)
+    {
+        await using var settle = database.CreateCommand("SELECT intake.settle_order($1, $2, $3)");
+        settle.Parameters.AddWithValue(access);
+        settle.Parameters.AddWithValue(order);
+        settle.Parameters.AddWithValue(over);
+        await settle.ExecuteNonQueryAsync(stop);
     }
 
     public async Task<KeptAs[]> KeepAsync(IReadOnlyList<RawMessage> messages, CancellationToken stop)
@@ -92,8 +109,14 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
 /// <summary>Écoute ce qu'annonce Kiwibi : un accès changé, que la porte revérifie, et des commandes pour une maison ou une prise, qu'elle lui écrit.</summary>
 public sealed class AccessWatcher(NpgsqlDataSource database, SensorDesk desk, SensorDoor door, ILogger<AccessWatcher> logger)
 {
+    /// <summary>Par accès : « allumer » puis « éteindre » partent dans cet ordre.</summary>
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _delivering = [];
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+
     public async Task RunAsync(CancellationToken stop)
     {
+        // Revenu après une coupure : ce qui l'attend, et qui vaut encore.
+        door.Listening = access => _ = DeliverAsync(access, stop);
         while (!stop.IsCancellationRequested)
         {
             try
@@ -104,6 +127,7 @@ public sealed class AccessWatcher(NpgsqlDataSource database, SensorDesk desk, Se
                 await using (var listen = new NpgsqlCommand($"LISTEN {SensorChannels.Access}; LISTEN {SensorChannels.Orders}", link)) await listen.ExecuteNonQueryAsync(stop);
                 // Ce qui a changé pendant une coupure n'a été annoncé à personne.
                 await door.RecheckAsync(null, stop);
+                foreach (var access in door.Listeners()) _ = DeliverAsync(access, stop);
                 while (true)
                 {
                     await link.WaitAsync(stop);
@@ -126,12 +150,30 @@ public sealed class AccessWatcher(NpgsqlDataSource database, SensorDesk desk, Se
 
     private async Task DeliverAsync(string access, CancellationToken stop)
     {
+        var turn = _delivering.GetOrAdd(access, _ => new SemaphoreSlim(1));
+        var mine = false;
         try
         {
-            foreach (var (topic, payload) in await desk.TakeOrdersAsync(access, stop))
-                if (!await door.SendAsync(access, topic, payload, stop)) logger.LogInformation("Commande perdue : l'accès {Access} n'écoute pas", access);
+            await turn.WaitAsync(stop);
+            mine = true;
+            var absent = false;
+            foreach (var order in await desk.ClaimOrdersAsync(access, stop))
+            {
+                // La précédente a pu prendre son temps : celle-ci ne vaut peut-être plus rien.
+                var over = order.ExpiresAt <= DateTimeOffset.UtcNow;
+                // Une seule pas partie, et les suivantes attendent avec elle : « éteindre » ne doit pas passer avant « allumer ».
+                if (!over && !absent)
+                {
+                    absent = await door.SendAsync(access, order.Topic, order.Payload, stop) == Delivery.Absent;
+                    if (absent) logger.LogInformation("Commande remise en attente : l'accès {Access} n'écoute pas", access);
+                }
+                // Même pendant l'arrêt : c'est ce qui dit à la prochaine porte si elle peut l'envoyer.
+                using var wait = new CancellationTokenSource(Patience);
+                await desk.SettleOrderAsync(access, order.Id, over || !absent, wait.Token);
+            }
         }
         catch (Exception e) when (!stop.IsCancellationRequested) { logger.LogWarning("Commandes de l'accès {Access} pas parties : {Reason}", access, e.Message); }
-        catch (OperationCanceledException) { }
+        catch (Exception) { /* arrêt demandé */ }
+        finally { if (mine) turn.Release(); }
     }
 }

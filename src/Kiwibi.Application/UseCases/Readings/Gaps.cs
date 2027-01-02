@@ -1,6 +1,7 @@
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Core.Alerts;
+using Kiwibi.Core.Modbus;
 using Kiwibi.Core.Readings;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,9 +17,14 @@ public sealed record GapView(DateTimeOffset Since, DateTimeOffset Until, bool On
 /// <param name="Skipped">Les messages écartés : il en envoyait trop.</param>
 /// <param name="Missing">Les minutes sans mesure, dans la durée demandée seulement.</param>
 /// <param name="Arriving">Des mesures en retard arrivent encore.</param>
+/// <param name="Lost">Les envois que son boîtier a dû jeter : sa mémoire était pleine.</param>
 /// <param name="Count">Tous les trous ; seuls les plus récents sont détaillés.</param>
 public sealed record GapsView(
-    bool Judged, int? EverySeconds, int Readings, int Late, int Skipped, int Missing, bool Arriving, int Count, List<GapView> Gaps);
+    bool Judged, int? EverySeconds, int Readings, int Late, int Skipped, int Lost, int Missing, bool Arriving, int Count, List<GapView> Gaps)
+{
+    /// <summary>Combien de temps son boîtier garde ses mesures si Internet est coupé. Null : elle n'a pas de boîtier.</summary>
+    public int? KeptSeconds { get; init; }
+}
 
 /// <summary>Ce qui manque à l'historique d'une grandeur, et pourquoi si Kiwibi le sait.</summary>
 public sealed class GapFinder(KiwibiDbContext db, CurrentAccount account, TimeProvider clock)
@@ -53,9 +59,9 @@ public sealed class GapFinder(KiwibiDbContext db, CurrentAccount account, TimePr
                    percentile_disc(0.95) WITHIN GROUP (ORDER BY g) AS "Common", percentile_disc(0.99) WITHIN GROUP (ORDER BY g) AS "Rare"
             FROM s WHERE g > 0
             """).SingleAsync(stop);
-        var (late, skipped) = (hours.Sum(h => h.Late), hours.Sum(h => h.Skipped));
+        var (late, skipped, lost) = (hours.Sum(h => h.Late), hours.Sum(h => h.Skipped), hours.Sum(h => h.Lost));
         if (ReadingRhythm.Limit(rhythm.Gaps, rhythm.Common ?? 0, rhythm.Rare ?? 0) is not { } limit)
-            return new GapsView(false, null, readings, late, skipped, 0, arriving, 0, []);
+            return new GapsView(false, null, readings, late, skipped, lost, 0, arriving, 0, []);
 
         // De la dernière mesure d'avant jusqu'à la fin : un trou peut commencer avant la durée demandée, ou durer encore.
         // Avant la toute première mesure, rien ne manque.
@@ -72,7 +78,7 @@ public sealed class GapFinder(KiwibiDbContext db, CurrentAccount account, TimePr
         var missing = (int)Math.Round(holes.Sum(h => (h.Until - (h.Since < from ? from : h.Since)).TotalMinutes));
         var causes = await CausesAsync(id, device.Bought, [.. holes.TakeLast(detailed)], hours, stop);
         var end = to.AddMilliseconds(-1);   // la base arrondit à la microseconde
-        return new GapsView(true, (int)Math.Round(rhythm.Usual ?? 0), readings, late, skipped, missing, arriving, holes.Count,
+        return new GapsView(true, (int)Math.Round(rhythm.Usual ?? 0), readings, late, skipped, lost, missing, arriving, holes.Count,
             [.. causes.Select(c => new GapView(c.Hole.Since, c.Hole.Until, c.Hole.Until >= end && now - to < TimeSpan.FromMinutes(1), c.Cause))]);
     }
 
@@ -95,7 +101,9 @@ public sealed class GapFinder(KiwibiDbContext db, CurrentAccount account, TimePr
         return holes.ConvertAll(hole =>
         {
             var middle = hole.Since + (hole.Until - hole.Since) / 2;
-            if (hours.Exists(h => h.Skipped > 0 && h.Hour >= hole.Since.AddHours(-1) && h.Hour < hole.Until)) return (hole, GapCause.TooMany);
+            var inside = hours.FindAll(h => h.Hour > hole.Since.AddHours(-1) && h.Hour < hole.Until);
+            if (inside.Exists(h => h.Skipped > 0)) return (hole, GapCause.TooMany);
+            if (inside.Exists(h => h.Lost > 0)) return (hole, GapCause.BoxFull);
             if (outages.Find(o => o.Since <= middle && (o.EndedAt ?? DateTimeOffset.MaxValue) >= middle) is { } outage)
                 return (hole, outage.Shared ? GapCause.Kiwibi : outage.Cause switch
                 {
@@ -110,12 +118,21 @@ public sealed class GapFinder(KiwibiDbContext db, CurrentAccount account, TimePr
 public sealed record GetGaps(string DeviceId, string Metric, int Hours);
 
 /// <summary>Rend null si la durée n'est pas prévue, ou si l'appareil n'est pas visible.</summary>
-public sealed class GetGapsHandler(GapFinder finder, TimeProvider clock) : IQueryHandler<GetGaps, GapsView?>
+public sealed class GetGapsHandler(KiwibiDbContext db, CurrentAccount account, GapFinder finder, TimeProvider clock) : IQueryHandler<GetGaps, GapsView?>
 {
     public async Task<GapsView?> HandleAsync(GetGaps query, CancellationToken stop)
     {
         if (new Devices.GetMeasurements(query.DeviceId, query.Metric, query.Hours).Step is null) return null;
         var now = clock.GetUtcNow();
-        return await finder.FindAsync(query.DeviceId, query.Metric, now.AddHours(-query.Hours), now, stop);
+        return await finder.FindAsync(query.DeviceId, query.Metric, now.AddHours(-query.Hours), now, stop) is { } found
+            ? found with { KeptSeconds = await KeptAsync(query.DeviceId, stop) } : null;
+    }
+
+    private async Task<int?> KeptAsync(string id, CancellationToken stop)
+    {
+        if (await db.Machines.AsNoTracking().SingleOrDefaultAsync(m => m.DeviceId == id, stop) is not { BoxId: { } box } machine) return null;
+        // Le boîtier est peut-être dans un lieu que cette personne ne voit pas ; rien d'autre n'est dit de lui.
+        var state = await db.Devices.IgnoreQueryFilters().Where(d => d.AccountId == account.Id && d.Id == box).Select(d => d.State).SingleOrDefaultAsync(stop);
+        return machine.Sheet.Every * (state is null ? MachineTalk.OldKept : Machines.MachineBoxes.Keeps(state));
     }
 }

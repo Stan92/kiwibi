@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addThing, choose, openOrders, password, signUp, startBox } from './kiwibi';
+import { addThing, choose, openOrders, openTab, password, signUp, startBox } from './kiwibi';
 
 test('une machine Modbus se trouve, se décrit et donne ses mesures', async ({ page }, info) => {
   test.slow();
@@ -70,6 +70,8 @@ test('une machine Modbus se trouve, se décrit et donne ses mesures', async ({ p
     const head = page.getByRole('region', { name: 'Appareil', exact: true });
     await expect(head).toContainText('En ligne', { timeout: 30_000 });
     await expect(head).toContainText('°C', { timeout: 15_000 });
+    await openTab(page, 'Mesures');
+    await expect(page.getByText('Si Internet est coupé, ce boîtier garde 28 heures de mesures.')).toBeVisible({ timeout: 15_000 });
     await shot('appareil');
 
     // Ses valeurs se changent ; sa clé ne se montre pas.

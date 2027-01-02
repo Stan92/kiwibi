@@ -10,6 +10,16 @@ using MQTTnet.Protocol;
 
 namespace Kiwibi.Intake;
 
+/// <summary>Ce qu'est devenue une commande.</summary>
+public enum Delivery
+{
+    /// <summary>Rien n'est parti : l'appareil n'est pas là, n'écoute pas, ou sa liaison était déjà morte.</summary>
+    Absent,
+    Written,
+    /// <summary>L'écriture a été interrompue : l'appareil l'a peut-être reçue.</summary>
+    Doubtful,
+}
+
 /// <summary>Une liaison, de la poignée de main au départ. Une seule boucle lit et répond : rien ne se croise.</summary>
 internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDisposable
 {
@@ -33,29 +43,35 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
     public void Dispose() => _leave.Dispose();
 
     /// <summary>Sans accusé : c'est le nouvel état de l'appareil qui dira que la commande a été suivie.</summary>
-    public async Task<bool> SendAsync(string topic, byte[] payload, CancellationToken stop)
+    public async Task<Delivery> SendAsync(string topic, byte[] payload, CancellationToken stop)
     {
-        if (_line is not { } line || _leave.IsCancellationRequested) return false;
+        if (_line is not { } line || _leave.IsCancellationRequested) return Delivery.Absent;
+        var started = false;
         try
         {
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
             wait.CancelAfter(door.Settings.Hello);
-            await WriteAsync(line, new MqttPublishPacket { Topic = topic, Payload = new ReadOnlySequence<byte>(payload) }, wait.Token);
-            return true;
+            await WriteAsync(line, new MqttPublishPacket { Topic = topic, Payload = new ReadOnlySequence<byte>(payload) }, wait.Token, () => started = true);
+            return Delivery.Written;
         }
-        catch (Exception e) when (!stop.IsCancellationRequested)
+        catch (Exception e)
         {
             // Une écriture interrompue laisse un paquet à moitié parti : cette liaison n'est plus utilisable.
             door.Logger.LogDebug(e, "Commande pas écrite, accès {Access}", Access?.Id);
             try { Leave(); } catch (ObjectDisposedException) { }
-            return false;
+            // Une liaison morte refuse l'écriture d'un bloc ; une écriture qui s'éternise, elle, a pu passer.
+            return started && e is OperationCanceledException ? Delivery.Doubtful : Delivery.Absent;
         }
     }
 
-    private async Task WriteAsync(MqttChannelAdapter line, MqttPacket packet, CancellationToken stop)
+    private async Task WriteAsync(MqttChannelAdapter line, MqttPacket packet, CancellationToken stop, Action? starting = null)
     {
         await _writing.WaitAsync(stop);
-        try { await line.SendPacketAsync(packet, stop); }
+        try
+        {
+            starting?.Invoke();
+            await line.SendPacketAsync(packet, stop);
+        }
         finally { _writing.Release(); }
     }
 
@@ -136,7 +152,11 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
                 {
                     PacketIdentifier = subscribe.PacketIdentifier, ReasonCodes = [.. subscribe.TopicFilters.Select(_ => MqttSubscribeReasonCode.GrantedQoS0)],
                 }, stop);
-                Listens = true;
+                if (!Listens)
+                {
+                    Listens = true;
+                    door.Heard(access.Id);
+                }
                 return true;
             // Refusé sans fermer : certains capteurs s'abonnent d'office à leurs commandes au démarrage.
             case MqttSubscribePacket subscribe:

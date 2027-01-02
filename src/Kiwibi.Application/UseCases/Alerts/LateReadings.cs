@@ -35,6 +35,17 @@ internal static class LateReadings
                 """, stop);
     }
 
+    /// <summary>Note ce qu'un boîtier a dû jeter. Il redonne les mêmes totaux à chaque état : seul un total plus grand s'écrit.</summary>
+    public static Task CountLostAsync(KiwibiDbContext db, Device device, IReadOnlyDictionary<DateTimeOffset, int> lost, CancellationToken stop)
+    {
+        var (hours, counts) = (lost.Keys.Select(h => h.ToUniversalTime()).Order().ToArray(), lost.OrderBy(l => l.Key).Select(l => l.Value).ToArray());
+        return db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "ReadingHours" ("DeviceId", "Hour", "AccountId", "Late", "Skipped", "Lost")
+            SELECT {device.Id}, l.hour, {device.AccountId}, 0, 0, l.count FROM unnest({hours}, {counts}) AS l(hour, count)
+            ON CONFLICT ("DeviceId", "Hour") DO UPDATE SET "Lost" = excluded."Lost" WHERE "ReadingHours"."Lost" < excluded."Lost"
+            """, stop);
+    }
+
     /// <summary>
     /// Une carte vide ce qu'elle avait gardé : sa « dernière valeur » raconte hier. Une carte dont l'horloge retarde
     /// toujours d'autant ne rattrape rien, et reste surveillée comme les autres.
