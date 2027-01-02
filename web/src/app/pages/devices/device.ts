@@ -41,6 +41,8 @@ import { DeviceRules } from '../alerts/device-rules';
 import { RuleActions } from '../alerts/rule-actions';
 import { EventList } from '../../shared/event-list';
 import { LiveView } from './live-view';
+import { PlaceMapDialog } from './place-map-dialog';
+import { SurveillanceCard } from './surveillance-card';
 import { MachineMoveDialog } from '../machines/machine-move';
 import { MeasureChart } from '../../shared/measure-chart';
 import { Gaps, gapsText } from '../../core/gaps';
@@ -98,7 +100,7 @@ const tabNames = {
 type TabCode = keyof typeof tabNames;
 
 @Component({
-  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, FaultLog, HistoryFilter, HomeThings, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
+  imports: [Band, CardSwapPanel, DeviceAbout, DeviceSettings, OfflineHelp, DeviceHealth, DeviceRules, DeviceAutomations, ElementList, EventList, FaultLog, HistoryFilter, HomeThings, LiveView, MeasureChart, MoreMenu, NgTemplateOutlet, OrderControl, Face, Pager, PhotoList, RouterLink, Stack, SurveillanceCard, Swatch, TabBar, TabsModule, TimedLine, TranslatePipe],
   templateUrl: './device.html',
   providers: [Ideas],
 })
@@ -374,6 +376,12 @@ export class DevicePage {
   private targetOf(code: string): Target | null {
     const orders = this.own()?.orders.filter((order) => order.code === code) ?? [];
     return orders.length ? { ...this.own()!, orders } : null;
+  }
+
+  /** Son lieu, touché : où il est, sur une petite carte. */
+  protected async showPlace(d: Device): Promise<void> {
+    const window = await this.dialogs.open(PlaceMapDialog, { device: d, place: this.place(), position: this.position(), canMove: this.session.canManage() });
+    if (window.moving) this.edit();
   }
 
   /** Les gestes rares sur l'appareil : ses réglages, l'entretien de la carte, sa liaison, sa suppression. */

@@ -209,7 +209,7 @@ export interface DeviceEvent {
   deviceId: string;
   deviceName: string;
   placeId: string;
-  type: 'online' | 'offline' | 'commandDone' | 'commandFailed' | 'commandExpired' | 'reported' | 'liveWatched' | 'cardReplaced';
+  type: 'online' | 'offline' | 'commandDone' | 'commandFailed' | 'commandExpired' | 'reported' | 'liveWatched' | 'cardReplaced' | 'watchPaused' | 'watchResumed';
   /** Pour « reported » : l'événement du catalogue. */
   signal: string | null;
   data: Record<string, string>;

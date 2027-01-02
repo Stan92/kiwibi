@@ -997,6 +997,8 @@
   "Supprimer {{name}}": "Delete {{name}}",
   "Supprimer « {{title}} »": "Delete “{{title}}”",
   "Surveillance": "Monitoring",
+  "Surveillance en pause": "Monitoring paused",
+  "Surveillance reprise": "Monitoring resumed",
   "Surveiller": "Watch",
   "Suspendre": "Pause",
   "Suspendre le compte": "Suspend the account",

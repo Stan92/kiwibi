@@ -32,9 +32,15 @@ export async function signUp(page: Page) {
   };
   return {
     email,
+    post,
+    put: async (url: string, data: object) => {
+      const put = await page.request.put(url, { data, headers: { Authorization: `Bearer ${accessToken}` } });
+      expect(put.ok(), `${url} : ${put.status()}`).toBe(true);
+    },
     addPlace: (name: string, position: object | null = null) => post<{ id: string }>('/api/places', { name, position }),
     addRoom: (name: string, placeId: string) => post<{ id: string }>('/api/rooms', { name, placeId }),
     addDevice: (name: string, placeId: string, roomId: string | null = null) => post<DeviceKey>('/api/devices', { name, placeId, position: null, roomId }),
+    addCamera: (name: string, placeId: string) => post<DeviceKey>('/api/devices', { name, placeId, position: null, category: 'camera' }),
     /** Range les objets d'une carte, une fois qu'elle les a annoncés. */
     putObjects: async (deviceId: string, roomId: string) => {
       const headers = { Authorization: `Bearer ${accessToken}` };

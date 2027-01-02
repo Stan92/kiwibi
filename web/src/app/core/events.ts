@@ -124,6 +124,10 @@ export function describe(
       return { text: name, color, detail: '', icon: 'bi-hourglass-bottom', alert: true, status: t(statusNames.expired) };
     case 'cardReplaced':
       return { text: t('Carte remplacée'), detail: '', icon: 'bi-arrow-repeat', alert: false, status: '' };
+    case 'watchPaused':
+      return { text: t('Surveillance en pause'), detail: '', icon: 'bi-pause-circle', alert: false, status: '' };
+    case 'watchResumed':
+      return { text: t('Surveillance reprise'), detail: '', icon: 'bi-eye', alert: false, status: '' };
     case 'liveWatched':
       return { text: t('Direct regardé'), detail: watchedBy(event.data), icon: 'bi-camera-video', alert: false, status: '' };
     case 'reported': {
