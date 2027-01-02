@@ -63,6 +63,11 @@ test('un accès en lecture se crée, montre sa clé une fois, et un tableur lit 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom').fill('Excel du garage');
   await dialog.getByLabel('Garage').check();
+  // Ce que le navigateur y écrirait de lui-même n'est pas une date : le champ se vide.
+  const lastDay = dialog.getByLabel('Dernier jour (facultatif)');
+  await lastDay.fill('personne@example.com');
+  await lastDay.press('Tab');
+  await expect(lastDay).toHaveValue('');
   await dialog.getByLabel('Votre mot de passe Kiwibi').fill('Pas-le-bon-1');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog.getByRole('alert')).toBeVisible();

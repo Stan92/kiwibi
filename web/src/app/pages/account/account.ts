@@ -1,3 +1,4 @@
+import { AccountName } from '../../shared/account-name';
 import { PasskeyList } from '../../shared/passkey-list';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -47,7 +48,7 @@ interface OpenSession {
 
 /** Le profil de la personne connectée, sa sécurité et ses navigateurs. */
 @Component({
-  imports: [AccountLogo, AiKeys, AlertPreferences, Assistance, AssistantTone, Band, BulletinSettings, DisplaySettings, LinkedApps, MyData, NewPassword, NotificationChoicesCard, Outcome, Pager, PasskeyList, ReactiveFormsModule, ReadingMailsCard, TabBar, ThisDevice, TranslatePipe],
+  imports: [AccountLogo, AccountName, AiKeys, AlertPreferences, Assistance, AssistantTone, Band, BulletinSettings, DisplaySettings, LinkedApps, MyData, NewPassword, NotificationChoicesCard, Outcome, Pager, PasskeyList, ReactiveFormsModule, ReadingMailsCard, TabBar, ThisDevice, TranslatePipe],
   providers: [Options],
   templateUrl: './account.html',
 })

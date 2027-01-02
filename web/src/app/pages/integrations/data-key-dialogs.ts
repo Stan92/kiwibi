@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { Park } from '../../core/park';
 import { Session } from '../../core/session';
+import { AccountName } from '../../shared/account-name';
 import { CopyField } from '../../shared/copy-field';
 import { DateField } from '../../shared/date-field';
 import { DialogBase } from '../../shared/dialog-base';
@@ -13,7 +14,7 @@ import { DataGuide } from './data-guide';
 
 /** Créer un accès en lecture. Créé, il rend sa clé, montrée ensuite une seule fois. */
 @Component({
-  imports: [DateField, DialogFrame, FormsModule, TranslatePipe],
+  imports: [AccountName, DateField, DialogFrame, FormsModule, TranslatePipe],
   template: `
     <kiwibi-dialog [heading]="'Créer un accès en lecture' | translate" [label]="'Créer' | translate" [busy]="busy()" [error]="error()" (save)="save()" (cancel)="close()">
       <label class="form-label" for="data-name">{{ 'Nom' | translate }}</label>
@@ -33,6 +34,7 @@ import { DataGuide } from './data-guide';
       <label class="form-label" for="data-last-day">{{ 'Dernier jour (facultatif)' | translate }}</label>
       <kiwibi-date fieldId="data-last-day" [minDate]="today" [(value)]="lastDay" />
       <div class="form-text mb-3">{{ 'Vide : il marche tant que vous ne le retirez pas.' | translate }}</div>
+      <kiwibi-account-name [email]="session.profile()?.email" />
       <label class="form-label" for="data-password">{{ 'Votre mot de passe Kiwibi' | translate }}</label>
       <input id="data-password" type="password" class="form-control" autocomplete="current-password" [(ngModel)]="password" />
     </kiwibi-dialog>
