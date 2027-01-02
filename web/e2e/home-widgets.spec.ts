@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 import { plugIn, signUp } from './kiwibi';
 
 async function shot(page: Page, name: string) {
@@ -17,6 +17,59 @@ const gaps = (page: Page) => page.locator('.kb-board').evaluate((board) => {
   const all = board.getBoundingClientRect();
   return Math.round(Math.abs(1 - own / ((all.width + space) * (all.height + space))) * 1000);
 });
+
+/** La carte de l'accueil se déplace et se zoome, sans retenir la page : deux doigts sur un téléphone, la molette après un clic. */
+async function moveMap(page: Page, map: Locator, mobile: boolean) {
+  await expect(map.getByRole('link', { name: 'Ouvrir en grand' })).toHaveAttribute('href', '/map');
+  const home = map.getByRole('button', { name: /^Maison/ });
+  await expect(home).toBeVisible();
+  await map.evaluate((one) => one.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  const box = (await map.boundingBox())!;
+  const [x, y] = [box.x + box.width / 3, box.y + box.height * 0.7];
+  // Où est le lieu dans le cadre, et où en est la page.
+  const seen = () => map.evaluate((one) => {
+    const [frame, pin] = [one.getBoundingClientRect(), one.querySelector('.kb-pin')!.getBoundingClientRect()];
+    return { left: Math.round(pin.left - frame.left), top: Math.round(pin.top - frame.top), page: Math.round(scrollY) };
+  });
+  const before = await seen();
+  const zoomed = () => expect.poll(async () => { const now = await seen(); return Math.abs(now.left - before.left) + Math.abs(now.top - before.top); }).toBeGreaterThan(15);
+
+  if (!mobile) {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -60);
+    await expect.poll(async () => (await seen()).page).not.toBe(before.page);
+    await map.evaluate((one) => one.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y - 20, { steps: 6 });
+    await page.mouse.up();
+    await zoomed();
+    // Touchée : la molette est pour la carte, et la page ne bouge plus.
+    const { page: at } = await seen();
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(600);
+    expect((await seen()).page).toBe(at);
+    return;
+  }
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    finger.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
+  await touch('touchStart', [x, y]);
+  for (let step = 1; step <= 8; step++) await touch('touchMove', [x, y - step * 10]);
+  await touch('touchEnd');
+  await expect.poll(async () => (await seen()).page).not.toBe(before.page);
+  expect((await seen()).left).toBe(before.left);
+  await map.evaluate((one) => one.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(600);
+  const { page: at } = await seen();
+  await touch('touchStart', [x, y], [x + 60, y]);
+  for (let step = 1; step <= 8; step++) await touch('touchMove', [x + step * 5, y - step * 5], [x + 60 + step * 5, y - step * 5]);
+  await touch('touchEnd');
+  await zoomed();
+  expect((await seen()).page).toBe(at);
+}
 
 test("chacun compose son accueil : choisir, déplacer, changer de taille, et revenir à celui d'origine", async ({ page }) => {
   test.slow();   // la carte se branche avant de mesurer
@@ -112,7 +165,7 @@ test("chacun compose son accueil : choisir, déplacer, changer de taille, et rev
     expect(await gaps(page)).toBeLessThan(5);
     // Ce qui se lit ou se dessine attend d'être à l'écran.
     for (const tile of await page.locator('.kb-board > li').all()) await tile.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('link', { name: /^La carte de mes lieux\. Maison/ })).toHaveAttribute('href', '/map');
+    await moveMap(page, page.getByRole('group', { name: /^La carte de mes lieux\. Maison/ }), test.info().project.name === 'mobile');
     await expect(page.locator('.kb-tile.chart svg')).toBeVisible();
     await expect(page.locator('.kb-tile.value')).toContainText('°C');
     await shot(page, 'widgets-compose');
