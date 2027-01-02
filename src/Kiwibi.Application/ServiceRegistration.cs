@@ -113,6 +113,7 @@ public static class ServiceRegistration
         services.AddScoped<RuleTools>();
         services.AddScoped<RuleChangeTools>();
         services.AddScoped<BulletinWriter>();
+        services.AddScoped<Readings.ReadingMailWriter>();
         services.AddScoped<CommandTools>();
         services.AddScoped<ScenarioTools>();
         services.AddScoped<AlertRuleCheck>();
@@ -410,6 +411,8 @@ public static class ServiceRegistration
         services.AddHostedService(provider => provider.GetRequiredService<NoticeSender>());
         services.AddSingleton<BulletinSender>();
         services.AddHostedService(provider => provider.GetRequiredService<BulletinSender>());
+        services.AddSingleton<Readings.ReadingMailSender>();
+        services.AddHostedService(provider => provider.GetRequiredService<Readings.ReadingMailSender>());
         services.AddSingleton<Announcements.AnnouncementBoard>();
         services.AddHostedService<Announcements.AnnouncementListener>();
         services.AddHealthChecks().AddCheck<Readiness>("ready");

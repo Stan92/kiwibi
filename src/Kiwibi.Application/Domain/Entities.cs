@@ -806,6 +806,23 @@ public sealed class BulletinPreference
             .Next(now, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc)!.Value.ToUniversalTime();
 }
 
+/// <summary>L'envoi régulier des mesures qu'une personne a demandé, à ce rythme. Sans ligne : elle n'en reçoit pas.</summary>
+public sealed class ReadingMail
+{
+    public Guid UserId { get; set; }
+    public AppUser? User { get; set; }
+    public Kiwibi.Core.Readings.MailRhythm Rhythm { get; set; }
+    public Readings.ExportFormat Format { get; set; }
+    /// <summary>Null : tous ceux que la personne voit, même ajoutés plus tard.</summary>
+    public string[]? Devices { get; set; }
+    public string TimeZone { get; set; } = "";
+    public DateTimeOffset NextAt { get; set; }
+    /// <summary>L'heure prévue de celui qui n'est pas parti, et que <see cref="NextAt"/> va retenter.</summary>
+    public DateTimeOffset? DueAt { get; set; }
+
+    internal TimeZoneInfo Zone => TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc;
+}
+
 /// <summary>Un message à une personne, tout de suite ou à la fin de ses heures calmes.</summary>
 public sealed class Notice
 {

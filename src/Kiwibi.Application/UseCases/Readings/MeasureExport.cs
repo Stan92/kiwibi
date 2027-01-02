@@ -35,9 +35,35 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
 
     /// <param name="forAssistant">Seulement ce qui est ouvert aux IA : rien de confidentiel.</param>
     public async Task<Result<MeasureFile>> PrepareAsync(
-        IReadOnlyList<ExportedDevice> devices, Span period, TimeZoneInfo zone, ExportDetail detail, ExportFormat format, string language, bool forAssistant, CancellationToken stop)
+        IReadOnlyList<ExportedDevice> devices, Span period, TimeZoneInfo zone, ExportDetail detail, ExportFormat format, string language, bool forAssistant, CancellationToken stop,
+        int most = MaxDevices)
     {
-        if (devices.Count is 0 or > MaxDevices) return Error.Invalid(T($"Choisissez de 1 à {MaxDevices} appareils."));
+        if (devices.Count == 0 || devices.Count > most) return Error.Invalid(T($"Choisissez de 1 à {most} appareils."));
+        if (await SourcesAsync(devices, language, forAssistant, stop) is not { } sources) return Error.NotFound;
+        if (sources.Count == 0) return Error.Invalid(T("Choisissez au moins une mesure."));
+
+        var now = clock.GetUtcNow();
+        if (period.To > now) period = period with { To = now };
+        if (period.From >= period.To) return Error.Invalid(T("Cette période n'a pas encore commencé."));
+        var ids = sources.Select(s => s.Device).Distinct().ToArray();
+        var metrics = sources.Select(s => s.Metric).Distinct().ToArray();
+        // Au plus : deux appareils peuvent ne pas avoir les mêmes mesures cochées.
+        var rows = detail == ExportDetail.Hourly
+            ? sources.Count * (long)Math.Ceiling((period.To - period.From).TotalHours + 1)
+            : await db.Measurements.LongCountAsync(m => ids.Contains(m.DeviceId) && metrics.Contains(m.Metric) && m.At >= period.From && m.At < period.To, stop);
+        // Plus qu'Excel n'accepte : d'autres logiciels le liront.
+        if (rows > ExcelFile.MaxRows - 100) format = ExportFormat.Csv;
+
+        var title = ids.Length == 1 ? sources[0].Name : T($"Mesures de {ids.Length} appareils").In(language);
+        var (first, last) = (Local(period.From, zone), Local(period.To.AddSeconds(-1), zone));
+        var name = FileNames.Clean($"Kiwibi - {title} - {first:yyyy-MM-dd} - {last:yyyy-MM-dd}", 110) + (format == ExportFormat.Excel ? ".xlsx" : ".zip");
+        return new MeasureFile(name, format == ExportFormat.Excel ? ExcelFile.ContentType : CsvFile.ContentType, rows,
+            (output, cancel) => WriteAsync(output, sources, period, zone, detail, format, language, cancel));
+    }
+
+    /// <summary>Les mesures choisies, par nom d'appareil. Null si l'un d'eux n'est pas visible par la personne.</summary>
+    private async Task<List<Source>?> SourcesAsync(IReadOnlyList<ExportedDevice> devices, string language, bool forAssistant, CancellationToken stop)
+    {
         var ids = devices.Select(d => d.Id).Distinct().ToArray();
         var found = await db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id) && (!forAssistant || d.ForAssistant))
             .Select(d => new
@@ -45,7 +71,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
                 d.Id, d.Name, Place = db.Places.Where(p => p.Id == d.PlaceId).Select(p => p.Name).First(), d.Contract, d.AboutAccepted, d.Closed, d.Abouts,
                 Metrics = d.Latest.Select(l => l.Metric).ToList(),
             }).ToListAsync(stop);
-        if (found.Count != ids.Length) return Error.NotFound;
+        if (found.Count != ids.Length) return null;
 
         var catalog = await catalogs.GetAsync(language, stop);
         var sources = new List<Source>();
@@ -58,24 +84,34 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
                 .Select(m => new Source(device.Id, device.Name, device.Place, m.Code, NameOf(m.Code, m.Signal), m.Signal?.Unit, m.Signal?.Decimals ?? 2))
                 .OrderBy(s => s.Measure, StringComparer.CurrentCultureIgnoreCase));
         }
-        if (sources.Count == 0) return Error.Invalid(T("Choisissez au moins une mesure."));
+        return sources;
+    }
 
-        var now = clock.GetUtcNow();
-        if (period.To > now) period = period with { To = now };
-        if (period.From >= period.To) return Error.Invalid(T("Cette période n'a pas encore commencé."));
-        var metrics = sources.Select(s => s.Metric).Distinct().ToArray();
-        // Au plus : deux appareils peuvent ne pas avoir les mêmes mesures cochées.
-        var rows = detail == ExportDetail.Hourly
-            ? sources.Count * (long)Math.Ceiling((period.To - period.From).TotalHours + 1)
-            : await db.Measurements.LongCountAsync(m => ids.Contains(m.DeviceId) && metrics.Contains(m.Metric) && m.At >= period.From && m.At < period.To, stop);
-        // Plus qu'Excel n'accepte : d'autres logiciels le liront.
-        if (rows > ExcelFile.MaxRows - 100) format = ExportFormat.Csv;
+    /// <param name="Missing">Les minutes sans mesure ; null : trop peu de mesures pour le savoir.</param>
+    public sealed record Line(string Device, string Measure, string? Unit, int Decimals, double Min, double Max, double Average, int? Missing);
 
-        var title = found.Count == 1 ? found[0].Name : T($"Mesures de {found.Count} appareils").In(language);
-        var (first, last) = (Local(period.From, zone), Local(period.To.AddSeconds(-1), zone));
-        var name = FileNames.Clean($"Kiwibi - {title} - {first:yyyy-MM-dd} - {last:yyyy-MM-dd}", 110) + (format == ExportFormat.Excel ? ".xlsx" : ".zip");
-        return new MeasureFile(name, format == ExportFormat.Excel ? ExcelFile.ContentType : CsvFile.ContentType, rows,
-            (output, cancel) => WriteAsync(output, sources, period, zone, detail, format, language, cancel));
+    /// <param name="More">Le nombre de lignes laissées de côté.</param>
+    public sealed record Summary(List<Line> Rows, int More);
+
+    private sealed record Total(string DeviceId, string Metric, double Min, double Max, double Average);
+
+    /// <summary>Une ligne par mesure reçue pendant la période : l'essentiel, sans ouvrir le fichier.</summary>
+    public async Task<Summary> SummarizeAsync(IReadOnlyList<ExportedDevice> devices, Span period, string language, int most, CancellationToken stop)
+    {
+        var sources = await SourcesAsync(devices, language, false, stop) ?? [];
+        var (from, to, ids) = (period.From.ToUniversalTime(), period.To.ToUniversalTime(), sources.Select(s => s.Device).Distinct().ToArray());
+        var totals = (await db.Measurements.Where(m => ids.Contains(m.DeviceId) && m.At >= from && m.At < to).GroupBy(m => new { m.DeviceId, m.Metric })
+                .Select(g => new Total(g.Key.DeviceId, g.Key.Metric, g.Min(m => m.Low ?? m.Value), g.Max(m => m.High ?? m.Value), g.Average(m => m.Value))).ToListAsync(stop))
+            .ToDictionary(t => (t.DeviceId, t.Metric));
+        var received = sources.Where(s => totals.ContainsKey((s.Device, s.Metric))).ToList();
+        var rows = new List<Line>();
+        foreach (var source in received.Take(most))
+        {
+            var total = totals[(source.Device, source.Metric)];
+            var missing = await gaps.FindAsync(source.Device, source.Metric, from, to, stop, 1);
+            rows.Add(new Line(source.Name, source.Measure, source.Unit, source.Decimals, total.Min, total.Max, total.Average, missing is { Judged: true } ? missing.Missing : null));
+        }
+        return new Summary(rows, received.Count - rows.Count);
     }
 
     /// <summary>« temperature.outside », que la carte n'a pas nommée : « Température (outside) ».</summary>
@@ -169,6 +205,21 @@ public sealed class ExportGate(TimeProvider clock)
     }
 
     public void Leave(Guid user) => _busy.TryRemove(user, out _);
+
+    /// <summary>Le même fichier, dont l'écriture rend la place ; ou un refus si la personne en prépare déjà un.</summary>
+    public Result<MeasureFile> Pass(Guid user, Result<MeasureFile> result)
+    {
+        if (result.Value is not { } file) return result;
+        if (!TryEnter(user)) return new Error(ErrorKind.Conflict, T("Un export est déjà en cours. Attendez qu'il soit terminé."));
+        return file with
+        {
+            WriteAsync = async (output, cancel) =>
+            {
+                try { await file.WriteAsync(output, cancel); }
+                finally { Leave(user); }
+            },
+        };
+    }
 }
 
 /// <param name="From">Le premier jour, « 2026-12-01 », à l'heure de la personne.</param>
@@ -184,15 +235,6 @@ public sealed class ExportMeasuresHandler(MeasureExporter exporter, ExportGate g
         if (Periods.Resolve(NamedPeriod.Custom, command.From, command.To, clock.GetUtcNow(), zone).Span is not { } period)
             return Error.Invalid(T("Choisissez une période d'un an au plus, du premier au dernier jour."));
         var result = await exporter.PrepareAsync(command.Devices ?? [], period, zone, command.Detail, command.Format, Language.Current, false, stop);
-        if (result.Value is not { } file) return result;
-        if (!gate.TryEnter(current.UserId)) return new Error(ErrorKind.Conflict, T("Un export est déjà en cours. Attendez qu'il soit terminé."));
-        return file with
-        {
-            WriteAsync = async (output, cancel) =>
-            {
-                try { await file.WriteAsync(output, cancel); }
-                finally { gate.Leave(current.UserId); }
-            },
-        };
+        return gate.Pass(current.UserId, result);
     }
 }

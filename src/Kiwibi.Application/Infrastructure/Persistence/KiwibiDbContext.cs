@@ -92,6 +92,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<NotificationChoice> NotificationChoices => Set<NotificationChoice>();
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
     public DbSet<BulletinPreference> BulletinPreferences => Set<BulletinPreference>();
+    public DbSet<ReadingMail> ReadingMails => Set<ReadingMail>();
     public DbSet<Notice> Notices => Set<Notice>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<SignIn> SignIns => Set<SignIn>();
@@ -933,6 +934,17 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(p => p.TimeZone).HasMaxLength(64);
             e.HasOne(p => p.User).WithOne().HasForeignKey<BulletinPreference>(p => p.UserId);
             e.HasIndex(p => p.NextAt);
+        });
+
+        builder.Entity<ReadingMail>(e =>
+        {
+            e.HasKey(m => new { m.UserId, m.Rhythm });
+            e.Property(m => m.Rhythm).HasConversion<string>().HasMaxLength(10);
+            e.Property(m => m.Format).HasConversion<string>().HasMaxLength(10);
+            e.Property(m => m.TimeZone).HasMaxLength(64);
+            e.Ignore(m => m.Zone);
+            e.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId);
+            e.HasIndex(m => m.NextAt);
         });
 
         builder.Entity<AlertDelivery>(e =>

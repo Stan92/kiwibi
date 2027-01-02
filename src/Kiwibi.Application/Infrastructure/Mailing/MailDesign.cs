@@ -23,6 +23,7 @@ public static class MailDesign
         .Replace("[[table]]", content.Table is { } table ? Render(table, language) : "")
         .Replace("[[button]]", content.Button is { } button ? Render(button, language) : "")
         .Replace("[[note]]", Encode(content.Note.In(language)) + Unsubscribe(content, site, language))
+        .Replace("[[automatic]]", Encode(T("Message automatique de").In(language)))
         .Replace("[[site]]", Encode(site.AbsoluteUri));
 
     private static string Render(MailTable table, string? language)

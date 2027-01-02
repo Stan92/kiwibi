@@ -1,24 +1,17 @@
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
-import { saveFile } from '../../core/download';
-import { PageError, fileError } from '../../core/errors';
+import { fetchFile } from '../../core/download';
+import { PageError } from '../../core/errors';
 import { day } from '../../core/format';
-import { DeviceList } from '../../core/models';
 import { mark, t } from '../../core/translation';
 import { dayOf, DateField } from '../../shared/date-field';
+import { DeviceAdd } from '../../shared/device-add';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Pick } from '../../shared/pick';
 
 const maxDevices = 10;
-
-/** Le nom donné au fichier par le serveur : « Content-Disposition: …; filename*=UTF-8''Kiwibi%20-… ». */
-export function fileNameOf(header: string | null): string {
-  const name = /filename\*=UTF-8''([^;]+)/i.exec(header ?? '')?.[1];
-  return name ? decodeURIComponent(name) : 'kiwibi';
-}
 
 /** Les deux jours d'une période toute prête, à l'heure de ce navigateur. */
 export function exportDays(period: 'week' | 'month', now: Date): { from: string; to: string } {
@@ -30,7 +23,7 @@ export function exportDays(period: 'week' | 'month', now: Date): { from: string;
 
 /** Exporter des mesures : lesquelles, quelle période, quel détail. Le fichier dit aussi ce qui manque. */
 @Component({
-  imports: [DialogFrame, TranslatePipe, Pick, DateField],
+  imports: [DeviceAdd, DialogFrame, TranslatePipe, Pick, DateField],
   template: `
     <kiwibi-dialog
       [heading]="'Exporter des mesures' | translate" [label]="(busy() ? text.busy : text.go) | translate" [busy]="busy()" [error]="error()"
@@ -53,19 +46,7 @@ export function exportDays(period: 'week' | 'month', now: Date): { from: string;
               </div></li>
             }
           </ul>
-          @if (searching()) {
-            <label class="form-label mt-2" for="export-search">{{ 'Ajouter un appareil' | translate }}</label>
-            <input #words id="export-search" type="search" class="form-control" autocomplete="off" [placeholder]="'Nom ou lieu' | translate" (input)="search.set(words.value)" />
-            <div class="kb-chips mt-2">
-              @for (one of found(); track one.id) {
-                <button type="button" class="btn btn-plain text-break" (click)="add(one)"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ one.name }}</button>
-              } @empty {
-                @if (!list.isLoading()) { <span class="small text-secondary">{{ 'Aucun autre appareil qui mesure quelque chose.' | translate }}</span> }
-              }
-            </div>
-          } @else if (others().length < most) {
-            <button type="button" class="btn btn-plain w-100 mt-2" (click)="searching.set(true)"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>{{ "Ajouter d'autres appareils" | translate }}</button>
-          }
+          @if (others().length < most) { <kiwibi-device-add [taken]="taken()" [label]="'Ajouter un autre appareil' | translate" (add)="add($event)" /> }
         </div>
         <div>
           <kiwibi-pick [label]="'La période' | translate" [choices]="periods()" [(value)]="period" />
@@ -100,8 +81,7 @@ export class ExportDialog extends DialogBase {
   protected readonly text = { go: mark('Télécharger'), busy: mark('Préparation…') };
   protected readonly left = signal<ReadonlySet<string>>(new Set());
   protected readonly others = signal<{ id: string; name: string }[]>([]);
-  protected readonly searching = signal(false);
-  protected readonly search = signal('');
+  protected readonly taken = computed(() => [this.device.id, ...this.others().map((o) => o.id)]);
   protected readonly period = signal<'week' | 'month' | 'dates' | null>('week');
   protected readonly detail = signal<'all' | 'hourly' | null>('all');
   protected readonly format = signal<'excel' | 'csv' | null>('excel');
@@ -117,12 +97,6 @@ export class ExportDialog extends DialogBase {
   });
   protected readonly shown = computed(() => ({ from: day(this.days().from), to: day(this.days().to) }));
 
-  protected readonly list = httpResource<DeviceList>(() => (this.searching() ? { url: '/api/devices', params: { page: 1, search: this.search() } } : undefined));
-  protected readonly found = computed(() => {
-    const taken = new Set([this.device.id, ...this.others().map((o) => o.id)]);
-    return (this.list.hasValue() ? this.list.value().page.items : []).filter((d) => d.latest.length && !taken.has(d.id));
-  });
-
   protected toggle(code: string): void {
     this.left.update((left) => {
       const next = new Set(left);
@@ -133,8 +107,6 @@ export class ExportDialog extends DialogBase {
 
   protected add(device: { id: string; name: string }): void {
     this.others.update((all) => [...all, { id: device.id, name: device.name }]);
-    this.searching.set(false);
-    this.search.set('');
   }
 
   protected remove(id: string): void {
@@ -151,11 +123,8 @@ export class ExportDialog extends DialogBase {
         devices: [...(metrics.length ? [{ id: this.device.id, metrics }] : []), ...this.others().map((o) => ({ id: o.id }))],
         from, to, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, detail: this.detail(), format: this.format(),
       };
-      const answer = await firstValueFrom(this.http.post('/api/measurements/export', body, { responseType: 'blob', observe: 'response' }))
-        .catch(async (error) => { throw await fileError(error); });
-      const name = fileNameOf(answer.headers.get('Content-Disposition'));
+      const name = await fetchFile(this.http, '/api/measurements/export', body);
       this.tooBig = this.format() === 'excel' && !name.endsWith('.xlsx');
-      saveFile(answer.body!, name);
     });
   }
 }

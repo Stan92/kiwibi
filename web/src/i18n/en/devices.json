@@ -4,7 +4,6 @@
   "Toutes ses mesures": "All its readings",
   "Nom ou lieu": "Name or place",
   "Aucun autre appareil qui mesure quelque chose.": "No other device that measures something.",
-  "Ajouter d'autres appareils": "Add other devices",
   "La période": "Period",
   "Le détail": "Detail",
   "Le fichier": "File",
@@ -550,5 +549,6 @@
   "Ne plus commander": "Stop controlling",
   "« {{name}} » ne recevra plus rien de Kiwibi, et les automatismes qui le commandent n'auront plus d'effet sur lui. Ses mesures continuent d'arriver.": "“{{name}}” will receive nothing more from Kiwibi, and the automations that control it will no longer have any effect on it. Its measurements keep coming in.",
   "Cet appareil peut aussi s'allumer et s'éteindre depuis Kiwibi.": "This device can also be turned on and off from Kiwibi.",
-  "Me prévenir avant": "Notify me before"
+  "Me prévenir avant": "Notify me before",
+  "Ajouter un autre appareil": "Add another device"
 }

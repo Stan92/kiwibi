@@ -1,4 +1,5 @@
-import { exportDays, fileNameOf } from './export-dialog';
+import { fileNameOf } from '../../core/download';
+import { exportDays } from './export-dialog';
 
 describe('export des mesures', () => {
   it('le mois dernier va de son premier à son dernier jour, même en janvier', () => {

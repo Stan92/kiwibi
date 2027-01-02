@@ -73,7 +73,7 @@ test('exporter les mesures de deux appareils', async ({ page }) => {
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('checkbox')).toBeChecked();
-  await dialog.getByRole('button', { name: "Ajouter d'autres appareils" }).click();
+  await dialog.getByRole('button', { name: 'Ajouter un autre appareil' }).click();
   await expect(dialog.getByRole('button', { name: 'Sans mesure' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Réserve' }).click();
   await expect(dialog.getByText('Toutes ses mesures')).toBeVisible();

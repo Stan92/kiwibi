@@ -3,6 +3,7 @@ using Kiwibi.Application;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Application.Bulletins;
+using Kiwibi.Application.Readings;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Modes;
 
@@ -77,6 +78,20 @@ public static class AlertEndpoints
         api.MapPost("/me/bulletin/sample", async (
             SendBulletinSample r, ICommandHandler<SendBulletinSample, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(r, stop)).ToHttp());
+
+        api.MapGet("/me/readings", (IQueryHandler<GetReadingMails, ReadingMailsView> handler, CancellationToken stop) =>
+            handler.HandleAsync(new GetReadingMails(), stop));
+        api.MapPut("/me/readings", async (SetReadingMails r, ICommandHandler<SetReadingMails, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(r, stop)).ToHttp());
+        api.MapPost("/me/readings/sample", async (
+            SendReadingSample r, ICommandHandler<SendReadingSample, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(r, stop)).ToHttp());
+        api.MapPost("/me/readings/file", async (
+            DownloadReadings r, ICommandHandler<DownloadReadings, MeasureFile> handler, CancellationToken stop) =>
+        {
+            var result = await handler.HandleAsync(r, stop);
+            return result.Value is { } file ? Results.Stream(output => file.WriteAsync(output, stop), file.ContentType, file.Name) : result.ToHttp();
+        });
 
         // Les notifications sur cet appareil. L'adresse d'abonnement voyage dans le corps, jamais dans l'adresse de la demande.
         api.MapGet("/me/push", (IQueryHandler<GetPushKey, PushKeyView> handler, CancellationToken stop) =>

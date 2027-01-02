@@ -2115,6 +2115,41 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("ReadingHours");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.ReadingMail", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Rhythm")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.PrimitiveCollection<string[]>("Devices")
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset>("NextAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId", "Rhythm");
+
+                    b.HasIndex("NextAt");
+
+                    b.ToTable("ReadingMails");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.RefreshToken", b =>
                 {
                     b.Property<string>("Hash")
@@ -4377,6 +4412,17 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.ReadingMail", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.RefreshToken", b =>

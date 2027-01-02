@@ -279,6 +279,13 @@ public sealed class AccountMails(IMailer mailer, Uri site, UnsubscribeTokens uns
         mailer.SendAsync(Optional(user, UnsubscribeTokens.Bulletin, T($"{content.Title} dans Kiwibi"),
             content with { Button = new MailButton(T("Ouvrir Kiwibi"), new Uri(site, "dashboard").AbsoluteUri) }, limited), stop);
 
+    /// <param name="limited">Vrai pour un exemple, demandé d'un bouton que l'on peut répéter.</param>
+    public Task<bool> ReadingsAsync(AppUser user, Readings.ReadingMailContent mail, bool limited, CancellationToken stop) =>
+        mailer.SendAsync(Optional(user, UnsubscribeTokens.Readings, mail.Title, new MailContent(
+            mail.Title, [Hello(user), .. mail.Paragraphs], T("Pour changer ce que vous recevez : « Mon compte », « Notifications », dans Kiwibi."),
+            new MailButton(mail.File is null ? T("Télécharger le fichier") : T("Voir mes appareils"), new Uri(site, mail.Page).AbsoluteUri), mail.Table),
+            limited) with { Attachments = mail.File is { } file ? [file] : null }, stop);
+
     // --- Accès d'assistance : au super administrateur du compte, jamais limités (ce sont des avertissements).
 
     public void AssistanceOpened(AppUser user, string account, LocalTime until, bool changes, bool photos) =>
@@ -416,7 +423,7 @@ public sealed class AccountMails(IMailer mailer, Uri site, UnsubscribeTokens uns
         new(address ?? user.Email!, user.DisplayName, subject, content, limited, user.Language);
 
     /// <summary>Un e-mail facultatif : il porte le lien qui coupe cette liste.</summary>
-    /// <param name="list">Le code d'une catégorie, ou <see cref="UnsubscribeTokens.Bulletin"/>.</param>
+    /// <param name="list">Le code d'une catégorie, <see cref="UnsubscribeTokens.Bulletin"/> ou <see cref="UnsubscribeTokens.Readings"/>.</param>
     private Mail Optional(AppUser user, string list, Text subject, MailContent content, bool limited = false) =>
         To(user, subject, content with { Unsubscribe = unsubscribe.For(user.Id, list) }, limited);
 

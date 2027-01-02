@@ -73,7 +73,7 @@ public sealed class ExcelFile : ITableFile
         _row = 0;
         _columns = columns.Count;
         _header = facts.Count == 0 ? 1 : facts.Count + 2;
-        _entry = await _zip.CreateEntry($"xl/worksheets/sheet{_sheets}.xml", CompressionLevel.Fastest).OpenAsync(_stop);
+        _entry = await _zip.CreateEntry($"xl/worksheets/sheet{_sheets}.xml", CompressionLevel.Optimal).OpenAsync(_stop);
         _sheet = XmlWriter.Create(_entry, new XmlWriterSettings { Async = true, Encoding = new UTF8Encoding(false), CheckCharacters = false });
         await _sheet.WriteStartDocumentAsync();
         await _sheet.WriteStartElementAsync(null, "worksheet", Main);
@@ -114,7 +114,8 @@ public sealed class ExcelFile : ITableFile
             }
             else
             {
-                var number = cell is DateTime at ? (at - Origin).TotalDays : Convert.ToDouble(cell, CultureInfo.InvariantCulture);
+                // À la seconde, comme elle s'affiche et comme dans le CSV : plus précise, elle alourdirait le fichier pour rien.
+                var number = cell is DateTime at ? Math.Round(Math.Floor((at - Origin).TotalSeconds) / 86_400, 8) : Convert.ToDouble(cell, CultureInfo.InvariantCulture);
                 await sheet.WriteElementStringAsync(null, "v", Main, number.ToString("R", CultureInfo.InvariantCulture));
             }
             await sheet.WriteEndElementAsync();
@@ -182,7 +183,7 @@ public sealed class CsvFile : ITableFile
     {
         if (_csv is not null) await _csv.DisposeAsync();
         // Avec la marque UTF-8 : sans elle, Excel abîme les accents.
-        _csv = new StreamWriter(await _zip.CreateEntry($"{_names[_tables++]}.csv", CompressionLevel.Fastest).OpenAsync(_stop), new UTF8Encoding(true));
+        _csv = new StreamWriter(await _zip.CreateEntry($"{_names[_tables++]}.csv", CompressionLevel.Optimal).OpenAsync(_stop), new UTF8Encoding(true));
         await RowAsync([.. columns.Select(c => c.Name)]);
     }
 

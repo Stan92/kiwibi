@@ -9,8 +9,9 @@ import { t } from '../../core/translation';
 import { Topic, topicNames } from '../account/notification-choices';
 import { AuthCard } from '../auth/auth-card';
 
-/** Ce que le lien a coupé : une catégorie, ou le bulletin. */
-type List = Topic | 'bulletin';
+/** Ce que le lien a coupé : une catégorie, ou ce qui se règle à part. */
+type List = Topic | 'bulletin' | 'readings';
+const isTopic = (list: List | null): list is Topic => list !== null && list in topicNames;
 
 /**
  * Ouverte par le lien « Ne plus recevoir ces e-mails » : coupe aussitôt cette liste, sans connexion, et propose de
@@ -28,13 +29,15 @@ type List = Topic | 'bulletin';
             <p>{{ 'Les e-mails « {{name}} » reviennent.' | translate: { name: name() } }}</p>
           } @else if (shown === 'bulletin') {
             <p>{{ 'Vous ne recevrez plus le bulletin.' | translate }}</p>
+          } @else if (shown === 'readings') {
+            <p>{{ 'Vous ne recevrez plus vos mesures par e-mail.' | translate }}</p>
           } @else {
             <p>{{ 'Vous ne recevrez plus les e-mails « {{name}} ».' | translate: { name: name() } }}</p>
             <p class="small text-secondary">{{ 'Les autres e-mails, et ceux sur votre compte et sa sécurité, continuent.' | translate }}</p>
           }
         </div>
         <div class="d-flex flex-wrap gap-2">
-          @if (shown !== 'bulletin' && !back()) {
+          @if (name() && !back()) {
             <button type="button" class="btn btn-outline-primary" [disabled]="busy()" (click)="undo()">{{ 'Annuler' | translate }}</button>
           }
           <a class="btn btn-primary" routerLink="/account" [queryParams]="{ tab: 'notifications' }">{{ 'Gérer mes choix' | translate }}</a>
@@ -55,7 +58,7 @@ export class Unsubscribe {
   /** Le nom de la catégorie coupée, dans la langue de la page. */
   protected readonly name = computed(() => {
     const list = this.list();
-    return list && list !== 'bulletin' ? t(topicNames[list].name) : '';
+    return isTopic(list) ? t(topicNames[list].name) : '';
   });
 
   constructor() {

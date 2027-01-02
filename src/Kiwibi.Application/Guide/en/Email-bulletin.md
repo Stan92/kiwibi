@@ -28,6 +28,18 @@ To stop it, choose **Never**, or use the **Stop receiving these emails** link at
 
 > The digest only exists if the server sends emails. Otherwise, the card says so.
 
+## Getting your readings too, as a file
+
+The **My readings by email** card, just below, sends the detail: an Excel workbook or CSV files. Nothing is checked at first.
+
+1. Check **Every day**, **Every week** or **Every month**; you can choose several.
+2. Choose **All my devices** or **The ones I choose** (50 at most).
+3. Choose **Excel** or **CSV**, then **Save**.
+
+The email leaves in the morning, at 7 a.m.: the daily one covers the day before, Monday's covers the past week, and the one on the first of the month covers the past month. For each reading, it shows the lowest, the highest, the average and how long readings were missing. The file has all the readings kept for a day, and one row per hour for a week or a month.
+
+A file over 10 MB isn't attached: a button opens it in Kiwibi, after signing in. **Send me yesterday's** sends an email right away, with your saved choices.
+
 ## Next
 
 - Emails and notifications

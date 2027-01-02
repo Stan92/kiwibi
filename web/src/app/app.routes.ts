@@ -239,6 +239,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/sign-ins/sign-ins').then((m) => m.SignIns),
       },
       {
+        path: 'readings',
+        title: mark('Votre fichier de mesures - Kiwibi'),
+        canActivate: [member],
+        loadComponent: () => import('./pages/readings/readings').then((m) => m.Readings),
+      },
+      {
         path: 'account',
         title: mark('Mon compte - Kiwibi'),
         canActivate: [member],
