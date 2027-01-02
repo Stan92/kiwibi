@@ -895,7 +895,7 @@ kiwibi-dialog > form {
 html.kb-map-over {
   overflow: hidden;
 
-  .kb-map.kb-map-full {
+  .kb-map-full {
     // Leaflet écrit la sienne sur la carte elle-même.
     position: fixed !important;
     inset: 0;
@@ -914,6 +914,127 @@ html.kb-map-over {
     pointer-events: none;
   }
 }
+
+// La carte et sa liste d'appareils, côte à côte ; sur téléphone, la liste prend le bas.
+.kb-map-frame {
+  position: relative;
+  display: flex;
+  height: max(22rem, calc(100dvh - 18.5rem));
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--kb-surface);
+  isolation: isolate;
+
+  .kb-map { flex: 1; min-width: 0; min-height: 0; height: auto; border-radius: 0; }
+}
+.kb-map-list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 20.5rem;
+  min-height: 0;
+  border-left: 1px solid var(--kb-border);
+
+  header { flex: none; display: flex; gap: .5rem; padding: .75rem; border-bottom: 1px solid var(--kb-border); }
+  header .btn { flex: none; width: 2.75rem; padding: 0; }
+  .find {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    padding: 0 .625rem;
+    border: 1px solid var(--kb-border);
+    border-radius: 4px;
+    background: var(--kb-inset);
+
+    &:focus-within { border-color: var(--kb-primary); }
+    .bi { color: var(--kb-muted); }
+    input { flex: 1; min-width: 0; height: 2.625rem; border: 0; outline: 0; background: none; color: inherit; font-size: 1rem; }
+  }
+  cdk-virtual-scroll-viewport { flex: 1; min-height: 0; overscroll-behavior: contain; }
+  // Toutes de la même hauteur : 56 px, comme « rowHeight » de map-list.ts.
+  h3, .row-item { height: 56px; margin: 0; padding: 0 .875rem; }
+  h3 { display: flex; align-items: flex-end; padding-bottom: .375rem; color: var(--kb-muted); font-size: .875rem; font-weight: 600; }
+  .row-item {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+
+    &:hover, &.on { background: var(--kb-tint); }
+    &:focus-visible { outline-offset: -3px; }
+    &.none .kb-kind { opacity: .5; }
+  }
+  .what { flex: 1; min-width: 0; }
+  .what b, .what small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what b { font-weight: 600; line-height: 1.3; }
+  .what small { color: var(--kb-muted); }
+  .what small.off { color: var(--kb-alert); }
+  mark { padding: 0; border-radius: 2px; }
+  .place { flex: none; color: var(--kb-link); font-size: .875rem; font-weight: 600; }
+  .empty { padding: 1.25rem 1rem; color: var(--kb-muted); }
+}
+// Repliée : une barre étroite, ou un bouton posé sur la carte d'un téléphone.
+.kb-map-open {
+  flex: none;
+  width: 3rem;
+  padding: 1rem 0;
+  border: 0;
+  border-left: 1px solid var(--kb-border);
+  background: var(--kb-surface);
+  color: inherit;
+  font-size: 1.125rem;
+  vertical-align: top;
+  align-content: start;
+
+  span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 767.98px) {
+  .kb-map-frame { flex-direction: column; }
+  .kb-map-frame.listed { height: max(32rem, calc(100dvh - 9rem)); }
+  .kb-map-list { width: auto; height: 55%; border-left: 0; border-top: 1px solid var(--kb-border); }
+  .kb-map-list header .bi { transform: none; }
+  .kb-map-list header .btn .bi { display: inline-block; transform: rotate(90deg); }
+  .kb-map-open {
+    position: absolute;
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 1;
+    width: auto;
+    min-height: 2.75rem;
+    padding: .5rem 1.125rem;
+    border: 0;
+    border-radius: 1.5rem;
+    background: var(--kb-primary);
+    color: var(--kb-on-primary);
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--kb-shadow);
+    transform: translateX(-50%);
+
+    span { position: static; width: auto; height: auto; clip-path: none; }
+  }
+}
+// Désigné dans la liste : un anneau qui bat, et le nom.
+.kb-map-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--kb-primary);
+  border-radius: 50%;
+  animation: kb-map-beat 1.1s ease-in-out infinite;
+}
+@keyframes kb-map-beat { 50% { transform: scale(1.18); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .kb-map-ring::before { animation: none; } }
+.leaflet-tooltip.kb-map-name { border: 0; background: var(--kb-surface); color: var(--kb-text); font: inherit; font-weight: 600; &::before { border-top-color: var(--kb-surface); } }
+.kb-map.searching :is(.kb-pin, .kb-cluster):not(.hit) { opacity: .3 !important; }
+
 // Les images d'OpenStreetMap n'existent qu'en clair.
 [data-bs-theme='dark'] .kb-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85); }
 

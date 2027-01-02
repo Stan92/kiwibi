@@ -11,7 +11,9 @@ async function whole(page: Page, map: Locator, native: boolean, leave: 'bouton' 
   await expect(exit).toBeVisible();
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(native);
   // Rien ne la recouvre, pas même la barre du haut ou la fenêtre qui la contient.
-  await expect.poll(() => map.evaluate((one) => {
+  await expect.poll(() => map.evaluate((alone) => {
+    // Avec sa liste d'appareils, si elle en a une.
+    const one = alone.closest('.kb-map-frame') ?? alone;
     const box = one.getBoundingClientRect();
     const corners = [[2, 2], [innerWidth - 2, 2], [2, innerHeight - 2], [innerWidth - 2, innerHeight - 2]];
     return box.width >= innerWidth && box.height >= innerHeight && corners.every(([x, y]) => one.contains(document.elementFromPoint(x, y)));

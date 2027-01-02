@@ -51,11 +51,13 @@ public class Program
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.ServiceWatcher>());
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.PublicStatusBoard>());
         builder.Services.AddKiwibiProtection(builder.Configuration);
+        builder.Services.AddKiwibiCompression();
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
         var app = builder.Build();
         app.UseKiwibiRequestLogging("/-");
+        app.UseResponseCompression();
         app.UseExceptionHandler();
         app.UseKiwibiProtection();
         app.UseRequestLanguage();

@@ -22,12 +22,26 @@ Each device has its category's icon. An offline device stands out from the other
 
 The button at the top right of the map gives it the whole screen. The same button, or the Esc key, goes back to the page. Every map in Kiwibi has it: the one on the home page, the one on this page, and the one where you choose a position. On an iPhone, the map fills the whole Kiwibi page.
 
+## Searching for a device
+
+To the right of the map, a list shows all your devices, grouped by place. On a phone, tap **Search for a device**: the list opens below the map.
+
+- **Type** a name, a place or a room, with or without accents. The list narrows down, and the other devices fade on the map.
+- **Hover** over a device in the list: a ring and its name point it out on the map, even inside a group. If it is out of view, the map slides to it.
+- **Tap it**: the map zooms in on it and opens its bubble.
+
+A bulb connected through a gateway is in the list; on the map, it is shown where its gateway is. Devices with **No location** come last: an administrator taps one to give it a location.
+
+The arrow next to the search box collapses the list. The list stays available in full screen.
+
 ## Filters
 
 At the top of the page:
 
 - **Place**: all places, or just one. The map re-centers on the chosen place.
 - **All**, **Online**, **Offline**: each button shows how many devices it covers.
+
+They also apply to the list.
 
 ## A device's bubble
 

@@ -5,6 +5,7 @@ using Kiwibi.Application.Announcements;
 using Kiwibi.Application.Demo;
 using Kiwibi.Application.Infrastructure.Monitoring;
 using Kiwibi.Application.Infrastructure.Security;
+using Kiwibi.Application.Web;
 using Kiwibi.Cloud;
 using Kiwibi.Cloud.Api;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -41,6 +42,7 @@ services.AddSingleton<IAnnouncementNotifier, LiveAnnouncements>();
 
 services.AddProblemDetails();
 services.AddKiwibiProtection(builder.Configuration);
+services.AddKiwibiCompression();
 services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
@@ -48,6 +50,7 @@ var app = builder.Build();
 await app.Services.PrepareKiwibiDatabaseAsync(app.Configuration);
 
 app.UseKiwibiRequestLogging(LiveHub.Path);
+app.UseResponseCompression();
 app.UseExceptionHandler();
 app.UseRequestLanguage();
 app.UseKiwibiProtection();

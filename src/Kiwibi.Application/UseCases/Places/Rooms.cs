@@ -58,12 +58,16 @@ public sealed class ListThingsHandler(KiwibiDbContext db, CatalogCache catalogs)
         return [.. devices.Select(d => d.Elements.Where(_ => !d.Bought || d.Elements.Count > 1).Select(e =>
             {
                 var kind = d.Contract?.In(catalog.Language).Kinds?.FirstOrDefault(k => k.Kind == e.Kind);
-                // La même règle que l'écran : une lampe se reconnaît à ce qu'elle s'allume.
-                var category = Categories.Find(kind?.Category ?? (kind?.Orders.Any(o => o.Code == "on") == true ? "light" : null)) ?? Categories.Find("other")!;
-                return new ThingView(d.Id, e.Id, Elements.Label(e, kind?.Name ?? "").Trim(), d.Name,
-                    new DeviceKind(category.Code, category.Icon, category.Color), d.PlaceId, d.Chosen.FirstOrDefault(c => c.Element == e.Id)?.RoomId);
+                return new ThingView(d.Id, e.Id, Elements.Label(e, kind?.Name ?? "").Trim(), d.Name, KindOf(kind), d.PlaceId, d.Chosen.FirstOrDefault(c => c.Element == e.Id)?.RoomId);
             }).Prepend(new ThingView(d.Id, null, d.Name, null, d.Kind, d.PlaceId, d.RoomId, d.LastSeenAt is null)).ToList())
             .OrderBy(things => things.TrueForAll(t => t.RoomId is not null)).SelectMany(things => things)];
+    }
+
+    /// <summary>La même règle que l'écran : une lampe se reconnaît à ce qu'elle s'allume.</summary>
+    internal static DeviceKind KindOf(ElementKind? kind)
+    {
+        var category = Categories.Find(kind?.Category ?? (kind?.Orders.Any(o => o.Code == "on") == true ? "light" : null)) ?? Categories.Find("other")!;
+        return new DeviceKind(category.Code, category.Icon, category.Color);
     }
 }
 
@@ -136,7 +140,7 @@ public sealed class DeleteRoomHandler(KiwibiDbContext db, RoomAutomations automa
 [AllowedFor(MemberRole.Administrator)]
 public sealed record PutInRoom(string DeviceId, string? Element, Guid? RoomId);
 
-public sealed class PutInRoomHandler(KiwibiDbContext db, SettingTrail trail) : ICommandHandler<PutInRoom, Done>
+public sealed class PutInRoomHandler(KiwibiDbContext db, SettingTrail trail, IAccountNotifier notifier) : ICommandHandler<PutInRoom, Done>
 {
     internal static readonly Error Elsewhere = Error.Invalid(T("Cette pièce n'est pas dans le lieu de cet appareil."));
 
@@ -152,6 +156,7 @@ public sealed class PutInRoomHandler(KiwibiDbContext db, SettingTrail trail) : I
         // Cette colonne seulement : la réception des mesures modifie les autres au même moment.
         await db.Devices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.RoomId, command.RoomId), stop);
         await trail.NoteAsync(db, device, ChangeAction.Updated, stop, new Dictionary<string, object?> { [nameof(Device.RoomId)] = command.RoomId });
+        await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new Done();
     }
 
@@ -176,6 +181,7 @@ public sealed class PutInRoomHandler(KiwibiDbContext db, SettingTrail trail) : I
             db.ElementRooms.Add(new ElementRoom { DeviceId = device.Id, Element = element, RoomId = room.Value });
         else return Error.Invalid(T("Cet élément n'existe plus : la carte ne l'annonce pas."));
         await db.SaveChangesAsync(stop);
+        await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new Done();
     }
 }

@@ -1,19 +1,19 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Live } from '../../core/live';
-import { Device, Position, Profile } from '../../core/models';
+import { MapDevice, Position, Profile } from '../../core/models';
 import { Session } from '../../core/session';
 import { provideTestTranslation } from '../../core/translation';
 import { DeviceMap } from '../../shared/device-map';
 import { PositionPicker } from '../../shared/position-picker';
 import { MapPage } from './map';
 
-const device = (id: string, online: boolean, position: Position | null, placeId = 'p1'): Device => ({
-  id, name: id, category: null, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, linked: true, placeId, position, online, lastSeenAt: null, version: null, sdk: null, capabilities: [], state: {}, latest: [], contractAt: null, forAssistant: true, aboutAccepted: null, closed: [], elements: [], abouts: {}, roomId: null, elementRooms: [], replacing: false, row: null,
+const device = (id: string, online: boolean, position: Position | null, placeId = 'p1', more: Partial<MapDevice> = {}): MapDevice => ({
+  id, name: id, kind: { category: 'other', icon: 'bi-cpu', color: 'other' }, placeId, roomId: null, position, online, lastSeenAt: null, value: null, objects: [], ...more,
 });
 const paris = { latitude: 48.8583, longitude: 2.2945 };
 
@@ -45,7 +45,8 @@ describe('carte', () => {
   const settings = () =>
     http.expectOne('/api/map').flush({ tileUrl: 'data:,{z}{x}{y}', attribution: 'OSM', canSearch: true });
 
-  it('place un appareil à sa position, à défaut à celle de son lieu, et signale les autres', async () => {
+  /** La page ouverte, avec trois appareils dont un sans position. */
+  const open = async () => {
     const fixture = TestBed.createComponent(MapPage);
     await tick(fixture);
     settings();
@@ -53,26 +54,61 @@ describe('carte', () => {
       { id: 'p1', name: 'Maison', position: paris, devices: 2, offline: 1 },
       { id: 'p2', name: 'Bureau', position: null, devices: 1, offline: 0 },
     ]);
-    http.expectOne('/api/map/devices').flush([
-      device('Salon', true, null), device('Serre', false, { latitude: 43.3, longitude: 5.4 }), device('Hall', true, null, 'p2'),
-    ]);
-    await tick(fixture);
-    const page = fixture.debugElement.query(By.directive(DeviceMap)).componentInstance as unknown as { markers(): { getLatLng(): { lat: number }; options: { title: string } }[] };
-    expect(page.markers().map((m) => [m.options.title, m.getLatLng().lat])).toEqual([
-      ['Salon, en ligne', 48.8583], ['Serre, hors ligne', 43.3],
-    ]);
-    expect(fixture.nativeElement.textContent).toContain("1 appareil n'a pas de position.");
-
-    // Une nouvelle lecture sans changement garde les mêmes points : les groupes ouverts le restent.
-    const before = page.markers();
-    (fixture.componentInstance as unknown as { resource: { reload(): void } }).resource.reload();
-    await tick(fixture);
-    http.expectOne('/api/map/devices').flush([
-      { ...device('Salon', true, null), lastSeenAt: '2026-12-17T10:00:00Z' },
+    http.expectOne('/api/map/things').flush([
+      device('Salon', true, null, 'p1', { objects: [{ id: 'a1', name: 'Lampadaire', kind: { category: 'light', icon: 'bi-lightbulb', color: 'switch' }, roomId: null }] }),
       device('Serre', false, { latitude: 43.3, longitude: 5.4 }), device('Hall', true, null, 'p2'),
     ]);
     await tick(fixture);
-    expect(page.markers()).toBe(before);
+    await tick(fixture);
+    const map = fixture.debugElement.query(By.directive(DeviceMap)).componentInstance as unknown as {
+      points: Map<string, { marker: { options: { title?: string }; getLatLng(): { lat: number } } }>; show(id: string | null): void;
+    };
+    return { fixture, points: map.points, map };
+  };
+
+  it('place un appareil à sa position, à défaut à celle de son lieu, et signale les autres', async () => {
+    const { fixture, points } = await open();
+    expect([...points.values()].map(({ marker }) => [marker.options.title, marker.getLatLng().lat])).toEqual([
+      ['Salon, en ligne', 48.8583], ['Serre, hors ligne', 43.3],
+    ]);
+    expect(fixture.nativeElement.textContent).toContain("1 appareil n'a pas de position.");
+  });
+
+  it('ne relit que ce qui a changé, sans refaire les autres points', async () => {
+    try {
+      const live = TestBed.inject(Live) as unknown as { changes: WritableSignal<number>; last: Map<string, Set<string>> | null };
+      const { fixture, points } = await open();
+      const [salon, serre] = [points.get('Salon')!.marker, points.get('Serre')!.marker];
+      const change = async (last: Map<string, Set<string>> | null) => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        live.last = last;
+        live.changes.update((n) => n + 1);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(3000);
+        vi.useRealTimers();
+        fixture.detectChanges();
+      };
+
+      await change(new Map([['device', new Set(['Serre', 'Salon'])]]));
+      // « Salon » n'est pas dans la réponse : il a été supprimé.
+      http.expectOne('/api/map/things?ids=Serre,Salon').flush([device('Serre', true, { latitude: 43.3, longitude: 5.4 })]);
+      await tick(fixture);
+      expect([...points.keys()]).toEqual(['Serre']);
+      expect(points.get('Serre')!.marker).toBe(serre);
+      expect(serre.options.title).toBe('Serre, en ligne');
+      expect(salon.options.title).toBe('Salon, en ligne');
+
+      // La mesure d'un appareil dont la ligne n'est pas à l'écran, ou une alerte : rien à relire.
+      await change(new Map([['measure', new Set(['Inconnu'])], ['alert', new Set(['x'])]]));
+      http.expectNone((r) => r.url === '/api/map/things');
+      // Après une coupure, on ne sait pas ce qui a changé.
+      await change(null);
+      http.expectOne('/api/map/things').flush([]);
+      await tick(fixture);
+      expect(points.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('choisit une position par une adresse, et explique une panne', async () => {

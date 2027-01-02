@@ -9,7 +9,7 @@ import { Session } from './session';
 @Injectable({ providedIn: 'root' })
 export class Live {
   private readonly session = inject(Session);
-  private readonly link = new LiveLink('/api/live', () => this.announce(), {
+  private readonly link = new LiveLink('/api/live', (kind, id) => this.announce(kind, id), {
     accessTokenFactory: async () => (await this.session.token()) ?? '',
   });
   private pending: ReturnType<typeof setTimeout> | undefined;
@@ -17,6 +17,9 @@ export class Live {
   private readonly count = signal(0);
   /** Augmente à chaque changement, au plus une fois par seconde même si les mesures affluent. */
   readonly changes = this.count.asReadonly();
+  /** Ce qui a changé au dernier « changes », par sorte ; null après une coupure : tout est à relire. Pour les longues listes. */
+  last: ReadonlyMap<string, ReadonlySet<string>> | null = null;
+  private coming: Map<string, Set<string>> | null = new Map();
   /** Faux pendant une coupure : ce qui est affiché peut être ancien. */
   readonly online = this.link.online;
   /** Augmente à chaque ouverture et reprise de la liaison. */
@@ -47,9 +50,13 @@ export class Live {
     if (this.session.signedIn()) await this.link.open();
   }
 
-  private announce(): void {
+  private announce(kind: unknown, id: unknown): void {
+    if (typeof kind !== 'string') this.coming = null;
+    else this.coming?.set(kind, (this.coming.get(kind) ?? new Set()).add(String(id)));
     this.pending ??= setTimeout(() => {
       this.pending = undefined;
+      this.last = this.coming;
+      this.coming = new Map();
       this.count.update((n) => n + 1);
     }, 1000);
   }

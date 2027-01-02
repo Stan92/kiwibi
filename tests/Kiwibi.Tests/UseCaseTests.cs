@@ -39,7 +39,7 @@ public class UseCaseTests(CloudFixture cloud)
         access.GrantAsync(default!, default!, default).ThrowsAsyncForAnyArgs(new ServiceUnavailableException(Ready("arrêté")));
 
         await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
-            new CreateDeviceHandler(db, access, Substitute.For<IDeviceSecrets>(), Substitute.For<IDeviceConnections>()).HandleAsync(new CreateDevice("Salon", place.Id, null, null), default));
+            new CreateDeviceHandler(db, access, Substitute.For<IDeviceSecrets>(), Substitute.For<IDeviceConnections>(), Substitute.For<IAccountNotifier>()).HandleAsync(new CreateDevice("Salon", place.Id, null, null), default));
 
         Assert.False(await db.Devices.AsNoTracking().AnyAsync());
     });

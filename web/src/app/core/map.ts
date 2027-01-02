@@ -75,7 +75,9 @@ export function prepareMap(map: L.Map, destroyed: DestroyRef): void {
 
 /** Annoncé par la carte quand elle prend tout l'écran ou le rend. */
 export const fullScreenChange = 'kiwibi:full';
-export const isFullScreen = (map: L.Map): boolean => map.getContainer().classList.contains('kb-map-full');
+export const isFullScreen = (map: L.Map): boolean => !!map.getContainer().closest('.kb-map-full');
+/** Rend l'écran : une fenêtre ne se verrait pas par-dessus. */
+export const leaveFullScreen = (map: L.Map): void => void map.fire('kiwibi:leave');
 
 /** Safari a longtemps gardé ses propres noms. */
 type OldSafari = { webkitRequestFullscreen?: () => void; webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
@@ -85,7 +87,8 @@ type OldSafari = { webkitRequestFullscreen?: () => void; webkitFullscreenElement
  * ne le permet que pour une vidéo), la carte couvre toute la page.
  */
 function fullScreen(map: L.Map, destroyed: DestroyRef): void {
-  const box = map.getContainer() as HTMLElement & OldSafari;
+  // Avec sa liste d'appareils, si elle en a une.
+  const box = (map.getContainer().closest('.kb-map-frame') ?? map.getContainer()) as HTMLElement & OldSafari;
   const page = document as Document & OldSafari;
   const given = () => (page.fullscreenElement ?? page.webkitFullscreenElement) === box;
   const button = L.DomUtil.create('a') as HTMLAnchorElement;
@@ -136,6 +139,7 @@ function fullScreen(map: L.Map, destroyed: DestroyRef): void {
   };
   show(false);
   control.addTo(map);
+  map.on('kiwibi:leave', () => { if (isFullScreen(map)) leave(); });
   document.addEventListener('fullscreenchange', changed);
   document.addEventListener('webkitfullscreenchange', changed);
   document.addEventListener('keydown', escape, true);

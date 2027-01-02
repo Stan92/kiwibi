@@ -5,6 +5,8 @@ using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Geocoding;
 using Kiwibi.Application.Maps;
+using Kiwibi.Core.Catalog;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Kiwibi.Tests;
@@ -96,6 +98,56 @@ public class MapTests(CloudFixture cloud)
         var stranger = await cloud.NewUserAsync();
         Assert.Empty((await stranger.GetFromJsonAsync<List<DeviceView>>("/api/map/devices"))!);
         Assert.Equal(HttpStatusCode.Unauthorized, (await cloud.CreateClient().GetAsync("/api/map/devices")).StatusCode);
+    }
+
+    [Fact]
+    public async Task La_liste_legere_dit_l_essentiel_et_se_relit_par_morceaux()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await (await user.PostAsJsonAsync("/api/places", new Cloud.Api.PlaceRequest("Maison", new Position(48.85, 2.35))))
+            .Content.ReadFromJsonAsync<Application.Places.PlaceView>();
+        var ids = new List<string>();
+        foreach (var name in new[] { "Ampoules", "Frigo", "Porte" })
+            ids.Add((await (await user.PostAsJsonAsync("/api/devices", new Cloud.Api.DeviceRequest(name, place!.Id, null)))
+                .Content.ReadFromJsonAsync<DeviceKeyView>())!.DeviceId);
+        var seen = DateTimeOffset.UtcNow.AddHours(-2);
+        await cloud.AsAccountOfAsync(ids[0], async db =>
+        {
+            (await db.Devices.SingleAsync(d => d.Id == ids[0])).Elements = [new Element("a1b2c3d4", "light", "Lampe du salon"), new Element("e5f6a7b8", "light", "")];
+            var fridge = await db.Devices.SingleAsync(d => d.Id == ids[1]);
+            fridge.LastSeenAt = seen;
+            foreach (var (metric, value) in new[] { ("battery", 80.0), ("humidity", 40), ("temperature", 4.2) })
+                fridge.Latest.Add(new LatestValue { DeviceId = fridge.Id, Metric = metric, Value = value, At = seen });
+        });
+
+        var all = (await user.GetFromJsonAsync<List<MapDevice>>("/api/map/things"))!;
+        Assert.Equal(["Ampoules", "Frigo", "Porte"], all.Select(d => d.Name));
+        Assert.Equal(["a1b2c3d4", "e5f6a7b8"], all[0].Objects.Select(o => o.Id));
+        Assert.Equal("Lampe du salon", all[0].Objects[0].Name);
+        Assert.Equal(("temperature", 4.2), (all[1].Value!.Metric, all[1].Value!.Value));
+        Assert.NotNull(all[1].LastSeenAt);
+        Assert.Null(all[2].Value);
+
+        // Ceux qui ont changé seulement ; un appareil d'un autre compte n'y est jamais.
+        Assert.Equal("Porte", Assert.Single((await user.GetFromJsonAsync<List<MapDevice>>($"/api/map/things?ids={ids[2]},inconnu"))!).Name);
+        var stranger = await cloud.NewUserAsync();
+        Assert.Empty((await stranger.GetFromJsonAsync<List<MapDevice>>($"/api/map/things?ids={string.Join(',', ids)}"))!);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cloud.CreateClient().GetAsync("/api/map/things")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("br", "br")]
+    [InlineData("gzip", "gzip")]
+    [InlineData("gzip, br", "br")]
+    [InlineData("identity", null)]
+    public async Task L_api_repond_compresse_dans_ce_que_connait_le_navigateur(string known, string? used)
+    {
+        var user = await cloud.NewUserAsync();
+        using var ask = new HttpRequestMessage(HttpMethod.Get, "/api/catalog");
+        ask.Headers.TryAddWithoutValidation("Accept-Encoding", known);
+        using var answer = await user.SendAsync(ask);
+        answer.EnsureSuccessStatusCode();
+        Assert.Equal(used, answer.Content.Headers.ContentEncoding.SingleOrDefault());
     }
 
     [Fact]

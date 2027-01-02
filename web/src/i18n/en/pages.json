@@ -1985,5 +1985,16 @@
   "Quoi faire": "What to do",
   "Rien d'urgent": "Nothing urgent",
   "1 panne en cours": "1 ongoing fault",
-  "{{count}} pannes en cours": "{{count}} ongoing faults"
+  "{{count}} pannes en cours": "{{count}} ongoing faults",
+  "Liste des appareils": "Device list",
+  "Nom, lieu ou pièce": "Name, place or room",
+  "Chercher un appareil": "Search for a device",
+  "Replier la liste": "Collapse the list",
+  "Placer": "Set location",
+  "Aucun appareil ne porte ce nom.": "No device has this name.",
+  "Aucun appareil ici.": "No devices here.",
+  "Sans position": "No location",
+  "sur {{name}}": "on {{name}}",
+  "1 résultat": "1 result",
+  "{{count}} résultats": "{{count}} results"
 }

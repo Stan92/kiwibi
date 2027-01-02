@@ -184,7 +184,7 @@ describe('accueil', () => {
     const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent!.includes(text))!;
     button('Personnaliser').click();
     await tick();
-    for (const request of http.match('/api/map/devices')) request.flush([]);
+    for (const request of http.match((r) => r.url === '/api/map/devices' || r.url === '/api/map/things')) request.flush([]);
     await tick();
     page.querySelectorAll('.kb-board.editing .kb-grip')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await tick();

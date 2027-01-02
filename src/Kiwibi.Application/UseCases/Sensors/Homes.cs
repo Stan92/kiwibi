@@ -110,7 +110,7 @@ public sealed class AddZigbeeDevicesHandler(KiwibiDbContext db, CatalogCache cat
         var addresses = chosen.Select(c => c.Ieee).OfType<string>().Distinct().ToArray();
         var things = await db.ZigbeeThings.Where(t => t.HomeId == home.Id && addresses.Contains(t.Ieee)).ToDictionaryAsync(t => t.Ieee, stop);
         var (catalog, now) = (await catalogs.GetAsync(stop), clock.GetUtcNow());
-        var places = new HashSet<Guid>();
+        var added = new List<(Guid Place, string Id)> { (home.PlaceId, home.Id) };
         foreach (var choice in chosen.DistinctBy(c => c.Ieee))
         {
             if (choice.Ieee is null || things.GetValueOrDefault(choice.Ieee) is not { } thing || thing.Gone) return Error.Invalid(T("Cet appareil n'est plus dans Zigbee2MQTT."));
@@ -134,11 +134,11 @@ public sealed class AddZigbeeDevicesHandler(KiwibiDbContext db, CatalogCache cat
                 (device.FirstSeenAt, device.LastSeenAt) = (at, at);
             }
             device.Online = gateway.Online && thing.Available != false && (thing.Available == true || thing.LastAt is not null);
-            places.Add(place);
+            added.Add((place, device.Id));
         }
         await db.SaveChangesAsync(stop);
         await transaction.CommitAsync(stop);
-        foreach (var place in places.Append(home.PlaceId).Distinct()) await notifier.NotifyAsync(home.AccountId, place, "device", home.Id);
+        foreach (var (place, id) in added) await notifier.NotifyAsync(home.AccountId, place, "device", id);
         return new Done();
     }
 

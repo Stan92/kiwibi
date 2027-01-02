@@ -35,7 +35,7 @@
 
   <section class="card" [attr.aria-label]="'Carte des appareils' | translate">
     @if (base.settings()) {
-      <kiwibi-device-map [devices]="devices() && shown()" [place]="place()" [device]="device()" />
+      <kiwibi-device-map list (placing)="put($event)" [devices]="devices() && shown()" [place]="place()" [device]="device()" />
     } @else {
       <p class="card-body text-secondary mb-0">@if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }</p>
     }
