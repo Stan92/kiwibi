@@ -238,6 +238,12 @@ public class FaultTests(CloudFixture cloud)
         var excel = await home.User.PostAsJsonAsync("/api/faults/export", new { timeZone = "UTC", format = "excel" }, Json);
         Assert.True(excel.IsSuccessStatusCode, await excel.Content.ReadAsStringAsync());
         Assert.NotEmpty(await excel.Content.ReadAsByteArrayAsync());
+        var json = await home.User.PostAsJsonAsync("/api/faults/export", new { kind = "command", timeZone = "UTC", format = "json" }, Json);
+        using (var zip = new ZipArchive(new MemoryStream(await json.Content.ReadAsByteArrayAsync())))
+        {
+            var faults = (await System.Text.Json.JsonDocument.ParseAsync(Assert.Single(zip.Entries).Open())).RootElement.GetProperty("faults").EnumerateArray().ToList();
+            Assert.Equal(2, faults.Count(f => f.GetProperty("device").GetString() == "Portail" && f.GetProperty("kind").GetString() == "command" && !f.GetProperty("ongoing").GetBoolean()));
+        }
         Assert.Equal(HttpStatusCode.BadRequest, (await home.User.PostAsJsonAsync("/api/faults/export", new { timeZone = "UTC", format = "pdf" }, Json)).StatusCode);
     }
 

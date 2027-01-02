@@ -42,7 +42,8 @@ public sealed class SetReadingMailsHandler(KiwibiDbContext db, CurrentAccount cu
     public async Task<Result<Done>> HandleAsync(SetReadingMails command, CancellationToken stop)
     {
         var rhythms = (command.Rhythms ?? []).Distinct().ToList();
-        if (!rhythms.TrueForAll(Enum.IsDefined) || !Enum.IsDefined(command.Format)) return Error.Invalid(T("Ce choix n'existe pas."));
+        // Personne ne lit du JSON dans sa messagerie ; un programme a l'accès en lecture.
+        if (!rhythms.TrueForAll(Enum.IsDefined) || !Enum.IsDefined(command.Format) || command.Format == ExportFormat.Json) return Error.Invalid(T("Ce choix n'existe pas."));
         string[]? devices = null;
         if (rhythms.Count > 0 && command.Devices is { } chosen)
         {

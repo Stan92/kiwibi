@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
@@ -178,6 +179,12 @@ public sealed class GetFaultsHandler(FaultReader reader) : IQueryHandler<GetFaul
         new(await reader.OpenAsync(query.Filter, stop), await reader.HistoryAsync(query.Filter, query.Page, Math.Clamp(query.Size, 1, MaxSize), stop));
 }
 
+/// <summary>Une panne en JSON, pour un appareil. Les noms des champs ne changent jamais.</summary>
+/// <param name="To">Vide : elle dure, ou elle n'a pas de durée.</param>
+/// <param name="Text">Ce qui s'est passé, en clair ; <paramref name="Explanation"/> dit la cause, si Kiwibi la connaît.</param>
+public sealed record FaultRow(
+    string DeviceId, string Device, string? Element, string Place, FaultKind Kind, string Text, FaultCause Cause, string? Explanation, DateTimeOffset From, DateTimeOffset? To, bool Ongoing);
+
 /// <summary>Le journal en fichier : ce que montrent les filtres, une ligne par appareil.</summary>
 /// <param name="From">Le premier jour, « 2026-12-01 », à l'heure de la personne ; vide : tout ce qui est gardé.</param>
 [AllowedFor(MemberRole.User)]
@@ -189,7 +196,7 @@ public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, Cur
 
     public async Task<Result<MeasureFile>> HandleAsync(ExportFaults command, CancellationToken stop)
     {
-        if (command.Format == ExportFormat.Pdf) return Error.Invalid(T("Choisissez Excel ou CSV."));
+        if (command.Format == ExportFormat.Pdf) return Error.Invalid(T("Choisissez Excel, CSV ou JSON."));
         if (command.TimeZone is null || !TimeZoneInfo.TryFindSystemTimeZoneById(command.TimeZone, out var zone)) return Error.Invalid(T("Ce fuseau horaire n'existe pas."));
         var period = default(Period);
         if (command.From is not null || command.To is not null)
@@ -201,6 +208,9 @@ public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, Cur
         var filter = new FaultFilter(command.Device, command.Place, command.Kind, period);
         var language = Language.Current;
         var name = FileNames.Clean($"Kiwibi - {T("Journal des pannes").In(language)} - {TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone):yyyy-MM-dd}", 110);
+        if (command.Format == ExportFormat.Json)
+            return gate.Pass(current.UserId, new MeasureFile(name + ".zip", JsonRows.ContentType, 0, (output, cancel) => JsonRows.ZipAsync(output, "faults",
+                new { TimeZone = zone.Id, PreparedAt = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone) }, [new("faults", RowsAsync(filter, zone, language, cancel))], cancel)));
         var excel = command.Format == ExportFormat.Excel;
         return gate.Pass(current.UserId, new MeasureFile(name + (excel ? ".xlsx" : ".zip"), excel ? ExcelFile.ContentType : CsvFile.ContentType, 0,
             (output, cancel) => WriteAsync(output, filter, excel, zone, language, cancel)));
@@ -218,21 +228,31 @@ public sealed class ExportFaultsHandler(FaultReader reader, ExportGate gate, Cur
                 new(Say(T("Début")), 21), new(Say(T("Fin")), 21), new(Say(T("Durée (minutes)")), 17), new(Say(T("Appareil")), 26), new(Say(T("Lieu")), 20),
                 new(Say(T("Ce qui s'est passé")), 44), new(Say(T("Cause")), 40),
             ]);
-        var open = (await reader.OpenAsync(filter, stop)).Where(f => filter.Period.To is not { } to || f.Since < to);
-        foreach (var fault in open) await RowsAsync(fault);
-        for (var page = 1; page <= MaxRows / Batch; page++)
-        {
-            var read = await reader.HistoryAsync(filter, page, Batch, stop);
-            foreach (var fault in read.Items) await RowsAsync(fault);
-            if (page * Batch >= read.Total) return;
-        }
-
-        async Task RowsAsync(FaultView fault)
-        {
+        await foreach (var fault in FaultsAsync(filter, stop))
             foreach (var d in fault.Devices)
                 await file.RowAsync(Local(d.Since), d.EndedAt is { } end ? Local(end) : null,
                     fault.Instant || d.EndedAt is null ? null : (int)Math.Round((d.EndedAt.Value - d.Since).TotalMinutes),
                     d.Element is null ? d.Name : $"{d.Name} - {d.Element}", d.PlaceName, Say(d.What), fault.Why is null ? "" : Say(fault.Why));
+    }
+
+    private async IAsyncEnumerable<FaultRow> RowsAsync(FaultFilter filter, TimeZoneInfo zone, string language, [EnumeratorCancellation] CancellationToken stop)
+    {
+        await foreach (var fault in FaultsAsync(filter, stop))
+            foreach (var d in fault.Devices)
+                yield return new FaultRow(d.DeviceId, d.Name, d.Element, d.PlaceName, fault.Kind, d.What.In(language), fault.Cause, fault.Why?.In(language),
+                    TimeZoneInfo.ConvertTime(d.Since, zone), d.EndedAt is { } end && !fault.Instant ? TimeZoneInfo.ConvertTime(end, zone) : null, d.EndedAt is null);
+    }
+
+    /// <summary>Celles en cours, puis les autres, lues par paquets.</summary>
+    private async IAsyncEnumerable<FaultView> FaultsAsync(FaultFilter filter, [EnumeratorCancellation] CancellationToken stop)
+    {
+        foreach (var fault in await reader.OpenAsync(filter, stop))
+            if (filter.Period.To is not { } to || fault.Since < to) yield return fault;
+        for (var page = 1; page <= MaxRows / Batch; page++)
+        {
+            var read = await reader.HistoryAsync(filter, page, Batch, stop);
+            foreach (var fault in read.Items) yield return fault;
+            if (page * Batch >= read.Total) yield break;
         }
     }
 }

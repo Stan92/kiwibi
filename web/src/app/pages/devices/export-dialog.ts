@@ -60,7 +60,7 @@ export function exportDays(period: 'week' | 'month', now: Date): { from: string;
             <p class="form-text mb-0">{{ 'Du {{from}} au {{to}}' | translate: shown() }}</p>
           }
         </div>
-        <kiwibi-file-format [label]="'Le fichier' | translate" [(value)]="format" />
+        <kiwibi-file-format json [label]="'Le fichier' | translate" [(value)]="format" />
         @if (format() !== 'pdf') { <kiwibi-pick [label]="'Le détail' | translate" [choices]="details()" [(value)]="detail" /> }
         <p class="kb-well d-flex gap-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ "S'il manque des mesures sur cette période, le fichier le dira, avec les heures." | translate }}</span></p>
       </div>

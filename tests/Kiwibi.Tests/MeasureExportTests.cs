@@ -101,6 +101,35 @@ public class MeasureExportTests(CloudFixture cloud)
     }
 
     [Fact]
+    public async Task En_JSON_les_noms_des_champs_ne_changent_pas_avec_la_langue()
+    {
+        var (user, id) = await MeasuredAsync("Réserve");
+        user.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+        var (content, name) = await ReadAsync(user, Asked(id, ExportDetail.Hourly, ExportFormat.Json));
+        Assert.EndsWith(".zip", name);
+        using var zip = new ZipArchive(new MemoryStream(content));
+        Assert.Equal("measures.json", Assert.Single(zip.Entries).FullName);
+        var text = await new StreamReader(zip.Entries[0].Open()).ReadToEndAsync();
+        Assert.Contains("\"Réserve\"", text);
+        var file = JsonDocument.Parse(text).RootElement;
+        Assert.Equal((Zone, "hourly"), (file.GetProperty("timeZone").GetString(), file.GetProperty("detail").GetString()));
+        var measures = file.GetProperty("measures").Deserialize<List<MeasureRow>>(Json)!;
+        Assert.Equal(6, measures.Count);
+        Assert.Equal(new MeasureRow(id, "Réserve", "Magasin", "temperature", "Temperature", "°C", measures[0].At, 4.25, 4.25, 9.5), measures[0]);
+        // L'heure du lieu, avec son décalage : aucun doute sur l'instant.
+        Assert.Equal((Noon, TimeZoneInfo.FindSystemTimeZoneById(Zone).GetUtcOffset(Noon)), (measures[0].At, measures[0].At.Offset));
+        // De 14 h à 16 h, puis de 18 h à la fin du jour demandé.
+        var gaps = file.GetProperty("missing").Deserialize<List<MissingRow>>(Json)!;
+        var missing = gaps[0];
+        Assert.Equal(2, gaps.Count);
+        Assert.Equal((120, Kiwibi.Core.Readings.GapCause.Unknown, "temperature"), ((int)(missing.To - missing.From).TotalMinutes, missing.Cause, missing.Measure));
+
+        // Jamais dans un e-mail.
+        var mails = await user.PutAsJsonAsync("/api/me/readings", new { rhythms = new[] { "daily" }, format = "json", timeZone = Zone }, Json);
+        Assert.Equal(HttpStatusCode.BadRequest, mails.StatusCode);
+    }
+
+    [Fact]
     public async Task Les_demandes_impossibles_sont_refusees()
     {
         var (user, id) = await MeasuredAsync("Réserve");

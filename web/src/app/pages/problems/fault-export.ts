@@ -19,6 +19,7 @@ import { HistoryChoice } from '../devices/history-filter';
       <p>{{ (filtered() ? text.filtered : text.all) | translate }}</p>
       <kiwibi-pick [label]="'Le fichier' | translate" [choices]="formats" [(value)]="format" />
       @if (format() === 'csv') { <p class="form-text mb-0">{{ 'Pour un autre logiciel : une archive ZIP.' | translate }}</p> }
+      @if (format() === 'json') { <p class="form-text mb-0">{{ 'Pour un programme : une archive ZIP, aux noms de champs en anglais.' | translate }}</p> }
     </kiwibi-dialog>
   `,
 })
@@ -31,8 +32,8 @@ export class FaultExport extends DialogBase {
     filtered: mark('Le fichier contient ce que montrent les filtres choisis.'), all: mark('Le fichier contient toutes les pannes gardées, 12 mois au plus.'),
   };
   protected readonly filtered = computed(() => Object.values(this.choice).some(Boolean));
-  protected readonly formats = [{ key: 'excel' as const, name: 'Excel' }, { key: 'csv' as const, name: 'CSV' }];
-  protected readonly format = signal<'excel' | 'csv' | null>('excel');
+  protected readonly formats = [{ key: 'excel' as const, name: 'Excel' }, { key: 'csv' as const, name: 'CSV' }, { key: 'json' as const, name: 'JSON' }];
+  protected readonly format = signal<'excel' | 'csv' | 'json' | null>('excel');
 
   protected save(): Promise<void> {
     const { kind, from, to, place, device } = this.choice;

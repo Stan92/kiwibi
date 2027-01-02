@@ -25,7 +25,10 @@ test("remplacer une ampoule : l'autre prend sa place, son nom et son favori", as
     await expect(other).toBeHidden();
 
     await salon.getByRole('button', { name: 'Autres actions : Salon' }).click();
+    // La fenêtre compte ce qui est déjà enregistré.
+    const kept = page.waitForResponse((r) => r.url().includes('/api/favorites') && r.request().method() !== 'GET');
     await page.getByRole('button', { name: 'Ajouter aux favoris' }).click();
+    await kept;
 
     await salon.getByRole('button', { name: 'Autres actions : Salon' }).click();
     await page.getByRole('button', { name: 'Remplacer…' }).click();

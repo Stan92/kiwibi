@@ -1259,7 +1259,7 @@
   "Redémarrage imprévu": "Unexpected restart",
   "Commande sans succès": "Failed command",
   "Batterie presque vide": "Battery almost empty",
-  "Choisissez Excel ou CSV.": "Choose Excel or CSV.",
+  "Choisissez Excel, CSV ou JSON.": "Choose Excel, CSV or JSON.",
   "Journal des pannes": "Fault log",
   "Pannes": "Faults",
   "Ce qui s'est passé": "What happened",

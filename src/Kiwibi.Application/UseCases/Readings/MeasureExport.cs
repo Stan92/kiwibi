@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Files;
@@ -15,9 +16,19 @@ namespace Kiwibi.Application.Readings;
 /// <summary>Toutes les mesures gardées, ou une ligne par heure.</summary>
 public enum ExportDetail { All, Hourly }
 
-public enum ExportFormat { Excel, Csv, Pdf }
+public enum ExportFormat { Excel, Csv, Pdf, Json }
 
 internal sealed record MeasureSource(string Device, string Name, string Place, string Metric, string Measure, string? Unit, int Decimals);
+
+/// <summary>Une mesure en JSON. Les noms des champs ne changent jamais : un programme les lit.</summary>
+/// <param name="Measure">Le code de la grandeur, « temperature » ; <paramref name="Name"/> est son nom dans la langue demandée.</param>
+/// <param name="Average">La moyenne de la durée demandée ; pour toutes les mesures, la valeur gardée.</param>
+public sealed record MeasureRow(
+    string DeviceId, string Device, string Place, string Measure, string Name, string? Unit, DateTimeOffset At, double Average, double Min, double Max);
+
+/// <param name="Cause">Le code ; <paramref name="Explanation"/> le dit en clair.</param>
+public sealed record MissingRow(
+    string DeviceId, string Device, string Place, string Measure, string Name, DateTimeOffset From, DateTimeOffset To, GapCause Cause, string Explanation);
 
 /// <param name="Metrics">Les mesures choisies ; null : toutes celles de l'appareil.</param>
 public sealed record ExportedDevice(string Id, List<string>? Metrics = null);
@@ -60,6 +71,10 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         var name = FileNames.Clean($"Kiwibi - {title} - {first:yyyy-MM-dd} - {last:yyyy-MM-dd}", 110) + format switch { ExportFormat.Excel => ".xlsx", ExportFormat.Pdf => ".pdf", _ => ".zip" };
         if (format == ExportFormat.Pdf)
             return new MeasureFile(name, ReportPdf.ContentType, rows, (output, cancel) => reporter.WriteAsync(output, sources, period, zone, language, cancel));
+        if (format == ExportFormat.Json)
+            return new MeasureFile(name, JsonRows.ContentType, rows, (output, cancel) => JsonRows.ZipAsync(output, "measures",
+                new { From = TimeZoneInfo.ConvertTime(period.From, zone), To = TimeZoneInfo.ConvertTime(period.To, zone), TimeZone = zone.Id, detail, PreparedAt = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone) },
+                [new("measures", RowsAsync(sources, period, zone, detail, cancel)), new("missing", MissingAsync(sources, period, zone, language, cancel))], cancel));
         return new MeasureFile(name, format == ExportFormat.Excel ? ExcelFile.ContentType : CsvFile.ContentType, rows,
             (output, cancel) => WriteAsync(output, sources, period, zone, detail, format, language, cancel));
     }
@@ -148,7 +163,7 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
         foreach (var source in sources)
             await foreach (var point in Points(source, period, zone, detail).WithCancellation(stop))
                 await file.RowAsync(source.Name, source.Place, source.Measure, source.Unit, Local(point.At, zone), point.At.UtcDateTime,
-                    detail == ExportDetail.Hourly ? Math.Round(point.Average, Math.Clamp(source.Decimals + 1, 0, 10)) : point.Average, point.Min, point.Max);
+                    Average(source, point, detail), point.Min, point.Max);
 
         await file.StartAsync([],
             [
@@ -165,6 +180,28 @@ public sealed class MeasureExporter(KiwibiDbContext db, CurrentAccount account, 
                 await file.RowAsync(source.Name, source.Place, source.Measure, Local(gap.Since, zone), Local(gap.Until, zone),
                     (int)Math.Round((gap.Until - gap.Since).TotalMinutes), Say(Why(gap.Cause)), missing.EverySeconds);
         }
+    }
+
+    /// <summary>La moyenne d'une heure a des décimales sans fin : une de plus que la mesure suffit.</summary>
+    private static double Average(MeasureSource source, Devices.MeasurePoint point, ExportDetail detail) =>
+        detail == ExportDetail.All ? point.Average : Math.Round(point.Average, Math.Clamp(source.Decimals + 1, 0, 10));
+
+    private async IAsyncEnumerable<MeasureRow> RowsAsync(
+        List<MeasureSource> sources, Span period, TimeZoneInfo zone, ExportDetail detail, [EnumeratorCancellation] CancellationToken stop)
+    {
+        foreach (var source in sources)
+            await foreach (var point in Points(source, period, zone, detail).WithCancellation(stop))
+                yield return new MeasureRow(source.Device, source.Name, source.Place, source.Metric, source.Measure, source.Unit,
+                    TimeZoneInfo.ConvertTime(point.At, zone), Average(source, point, detail), point.Min, point.Max);
+    }
+
+    private async IAsyncEnumerable<MissingRow> MissingAsync(
+        List<MeasureSource> sources, Span period, TimeZoneInfo zone, string language, [EnumeratorCancellation] CancellationToken stop)
+    {
+        foreach (var source in sources)
+            foreach (var gap in (await gaps.FindAsync(source.Device, source.Metric, period.From, period.To, stop, MaxGaps))?.Gaps ?? [])
+                yield return new MissingRow(source.Device, source.Name, source.Place, source.Metric, source.Measure,
+                    TimeZoneInfo.ConvertTime(gap.Since, zone), TimeZoneInfo.ConvertTime(gap.Until, zone), gap.Cause, Why(gap.Cause).In(language));
     }
 
     private static Text Why(GapCause cause) => cause switch
