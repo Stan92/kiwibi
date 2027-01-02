@@ -270,7 +270,7 @@ export class DevicePage {
     return (Object.keys(tabNames) as TabCode[]).filter((code) => shown[code])
       .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }))
       // Un simple capteur ne se commande pas : cette rubrique montre seulement ce qu'il dit.
-      .map((tab) => (tab.code === 'orders' && (this.device()!.bought || this.device()!.machine) && !answers(this.device()!) ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
+      .map((tab) => (tab.code === 'orders' && (this.device()!.bought || this.device()!.machine) && !answers(this.device()!) && !this.orderGroups().length ? { ...tab, name: t('États'), icon: 'bi-toggles' } : tab));
   });
   // Un direct éteint n'est pas ce qu'on vient voir, ni les automatismes : la page s'ouvre alors sur la rubrique suivante.
   protected readonly active = computed(() => (this.tabs().find((t) => t.code === this.tab())
@@ -374,6 +374,7 @@ export class DevicePage {
       // La liaison reste aux membres du compte, jamais à une assistance ; la corbeille se rattrape.
       ...(!this.session.member() ? [] : d.machine ? [
         { icon: 'bi-tags', name: t('Ses valeurs'), run: () => this.router.navigate(['/machines', d.id]) },
+        { icon: 'bi-sliders', name: t('La commander'), run: () => this.router.navigate(['/machines', d.id, 'controls']) },
         { icon: 'bi-hdd-network', name: t('Changer de boîtier'), run: () => this.moveMachine() },
       ] : d.linked ? [
         { icon: 'bi-key', name: t('Changer la clé'), run: () => this.run(this.actions.renewKey(d)) },

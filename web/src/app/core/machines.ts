@@ -83,7 +83,36 @@ export interface MachineModel {
   parity: string;
   stopBits: number;
   values: ModelValue[];
+  /** Ce que la fiche dit que l'on peut régler. */
+  controls: MachineControl[];
 }
+
+export type ControlKind = 'switch' | 'button' | 'number';
+
+/** Ce que l'on peut écrire dans une machine : une seule case, et les seules valeurs qu'elle peut recevoir. */
+export interface MachineControl {
+  spot: string;
+  name: string;
+  kind: ControlKind;
+  unit: string | null;
+  factor: number;
+  add: number;
+  min: number | null;
+  max: number | null;
+  /** Ce qu'attend la machine pour « en marche » (ou pour un appui), et pour l'arrêt. */
+  on: number;
+  off: number;
+  automated: boolean;
+  assisted: boolean;
+  /** Donné par Kiwibi. */
+  code: string | null;
+}
+
+/** 20 commandes au plus par machine. */
+export const MAX_CONTROLS = 20;
+
+/** Une case de la table des contacts ne connaît que 0 et 1 ; les autres peuvent attendre n'importe quel nombre. */
+export const isCoil = (spot: string): boolean => spot.startsWith('coil:');
 
 /** La description enregistrée d'une machine. */
 export interface MachineSheet {
@@ -94,6 +123,9 @@ export interface MachineSheet {
   stopBits: number;
   every: number;
   rule: { model: string | null; values: ValueRule[] };
+  controls?: MachineControl[] | null;
+  /** Permis par une personne, avec son mot de passe. */
+  commanded?: boolean;
 }
 
 export interface MachineView {
@@ -101,6 +133,8 @@ export interface MachineView {
   boxId: string | null;
   boxName: string | null;
   boxOnline: boolean;
+  /** Son boîtier peut écrire : réglé sur place. */
+  boxWrites: boolean;
   sheet: MachineSheet;
 }
 

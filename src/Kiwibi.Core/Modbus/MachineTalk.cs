@@ -9,7 +9,7 @@ public sealed record MachineLine(string Id, bool Wired);
 
 /// <summary>
 /// Ce que Kiwibi demande à un boîtier, sans le ranger parmi les commandes de la personne. Le premier mot est aussi ce qu'un
-/// boîtier annonce quand il sait lire des machines. Aucune de ces demandes n'écrit dans une machine.
+/// boîtier annonce quand il sait lire des machines. Aucune de ces demandes n'écrit dans une machine : voir <see cref="MachineControl"/>.
 /// </summary>
 public static class MachineTalk
 {
@@ -22,6 +22,8 @@ public static class MachineTalk
     public const string Device = "device", Code = "code", Sheet = "sheet";
     /// <summary>Dans l'état du boîtier : ses lignes.</summary>
     public const string Lines = "lines";
+    /// <summary>De même : « on » s'il peut aussi écrire dans les machines. Réglé sur place ; Kiwibi ne fait que le lire.</summary>
+    public const string Writes = "writes";
 
     /// <summary>Les adresses essayées par une même demande : elle doit finir avant que Kiwibi ne cesse d'attendre.</summary>
     public const int MaxFind = 10;

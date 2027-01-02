@@ -2,16 +2,19 @@ using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Persistence;
+using Kiwibi.Application.Auth;
 using Kiwibi.Application.Sensors;
 using Kiwibi.Application.Trash;
 using Kiwibi.Core.Accounts;
 using Kiwibi.Core.Modbus;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kiwibi.Application.Machines;
 
 /// <param name="BoxName">Null : son boîtier n'existe plus, ou n'est pas dans un lieu que gère la personne.</param>
-public sealed record MachineView(string Id, string? BoxId, string? BoxName, bool BoxOnline, MachineSheet Sheet);
+/// <param name="BoxWrites">Le boîtier peut écrire dans ses machines.</param>
+public sealed record MachineView(string Id, string? BoxId, string? BoxName, bool BoxOnline, bool BoxWrites, MachineSheet Sheet);
 
 /// <summary>La description d'une machine. Null : ce n'en est pas une, ou la personne ne la gère pas.</summary>
 public sealed record GetMachine(string Id);
@@ -21,8 +24,8 @@ public sealed class GetMachineHandler(KiwibiDbContext db, CurrentAccount current
     public async Task<MachineView?> HandleAsync(GetMachine query, CancellationToken stop)
     {
         if (current.Role > MemberRole.Administrator || await db.Machines.AsNoTracking().SingleOrDefaultAsync(m => m.DeviceId == query.Id, stop) is not { } machine) return null;
-        var box = await db.Devices.Where(d => d.Id == machine.BoxId).Select(d => new { d.Name, d.Online }).SingleOrDefaultAsync(stop);
-        return new MachineView(machine.DeviceId, machine.BoxId, box?.Name, box?.Online == true, machine.Sheet);
+        var box = await db.Devices.Where(d => d.Id == machine.BoxId).Select(d => new { d.Name, d.Online, d.State }).SingleOrDefaultAsync(stop);
+        return new MachineView(machine.DeviceId, machine.BoxId, box?.Name, box?.Online == true, box is not null && MachineBoxes.Writes(box.State), machine.Sheet);
     }
 }
 
@@ -68,7 +71,8 @@ public sealed class CreateMachineHandler(KiwibiDbContext db, MachineKeeper keepe
 
     public async Task<Result<MachineCreatedView>> HandleAsync(CreateMachine command, CancellationToken stop)
     {
-        var (sheet, error) = await keeper.CheckAsync(command.Sheet, null, stop);
+        // On ne commande qu'une machine déjà lue, et après l'avoir permis : voir AllowMachineControls.
+        var (sheet, error) = await keeper.CheckAsync(command.Sheet is { } given ? given with { Controls = null, Commanded = false } : null, null, stop);
         if (sheet is null) return error!;
         // Avant de créer quoi que ce soit : un boîtier absent ne la recevrait pas.
         if ((await boxes.FindAsync(command.BoxId, sheet.Line, stop)).Error is { } absent) return absent;
@@ -110,12 +114,50 @@ public sealed class UpdateMachineHandler(KiwibiDbContext db, MachineKeeper keepe
     public async Task<Result<Done>> HandleAsync(UpdateMachine command, CancellationToken stop)
     {
         if (await db.Machines.SingleOrDefaultAsync(m => m.DeviceId == command.Id, stop) is not { } machine) return Error.NotFound;
-        var (sheet, error) = await keeper.CheckAsync(command.Sheet, machine.Sheet, stop);
+        // L'accord ne se donne pas ici : il demande un mot de passe. Sans lui, les commandes restent celles d'avant.
+        var given = command.Sheet is null ? null : command.Sheet with
+        {
+            Commanded = machine.Sheet.Commanded, Controls = machine.Sheet.Commanded ? command.Sheet.Controls : machine.Sheet.Controls,
+        };
+        var (sheet, error) = await keeper.CheckAsync(given, machine.Sheet, stop);
         if (sheet is null) return error!;
         // Le boîtier d'abord : Kiwibi ne montre jamais une description que personne n'applique.
         if (await keeper.KeepAsync(machine.BoxId, machine.DeviceId, sheet, null, stop) is { } refused) return refused;
         machine.Sheet = sheet;
         await db.SaveChangesAsync(stop);
+        return new Done();
+    }
+}
+
+/// <summary>Permet de commander cette machine, ou l'interdit de nouveau. Ses commandes décrites sont gardées.</summary>
+/// <param name="Password">Redemandé pour permettre ; interdire ne doit jamais attendre.</param>
+[AllowedFor(MemberRole.Administrator)]
+[NotInSandbox]
+public sealed record AllowMachineControls(string Id, bool Allowed, string? Password);
+
+public sealed class AllowMachineControlsHandler(KiwibiDbContext db, UserManager<AppUser> users, CurrentAccount current, MachineKeeper keeper, IAccountNotifier notifier)
+    : ICommandHandler<AllowMachineControls, Done>
+{
+    public async Task<Result<Done>> HandleAsync(AllowMachineControls command, CancellationToken stop)
+    {
+        if (await db.Machines.SingleOrDefaultAsync(m => m.DeviceId == command.Id, stop) is not { } machine) return Error.NotFound;
+        if (machine.Sheet.Commanded == command.Allowed) return new Done();
+        if (command.Allowed)
+        {
+            var user = (await users.FindByIdAsync(current.UserId.ToString()))!;
+            if (await Passwords.CheckAsync(users, user, command.Password) is { } wrong) return wrong;
+            var box = await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == machine.BoxId, stop);
+            if (box is null || !MachineBoxes.Writes(box.State)) return new Error(ErrorKind.Conflict, T("Son boîtier n'a pas le droit d'écrire : cela se règle sur place."));
+        }
+        var sheet = machine.Sheet with { Commanded = command.Allowed };
+        var refused = await keeper.KeepAsync(machine.BoxId, machine.DeviceId, sheet, null, stop);
+        // Interdire vaut même sans le boîtier : Kiwibi n'enverra plus rien, et il l'apprendra à la prochaine description.
+        if (refused is not null && command.Allowed) return refused;
+        machine.Sheet = sheet;
+        var device = await db.Devices.SingleAsync(d => d.Id == machine.DeviceId, stop);
+        if (!command.Allowed && device.Contract is { } contract) device.Contract = contract with { Orders = [] };
+        await db.SaveChangesAsync(stop);
+        await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new Done();
     }
 }

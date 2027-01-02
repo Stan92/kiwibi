@@ -11,7 +11,7 @@ namespace Kiwibi.Gateway.Machines;
 /// fichier, et continue de les lire sans Internet comme après un redémarrage.
 /// </summary>
 public sealed class MachineBox(
-    DeviceLink link, IReadOnlyList<MachineLineReader> lines, string file, string version, ILoggerFactory logs)
+    DeviceLink link, IReadOnlyList<MachineLineReader> lines, string file, string version, bool writes, ILoggerFactory logs)
 {
     /// <param name="Code">Son code de connexion. Il contient une clé.</param>
     private sealed record Kept(string Code, MachineSheet Sheet);
@@ -26,7 +26,7 @@ public sealed class MachineBox(
     public async Task RunAsync(CancellationToken stop)
     {
         foreach (var kept in Load()) Start(kept, stop);
-        link.State = () => new Dictionary<string, string> { [MachineTalk.Lines] = MachineTalk.Write(lines.Select(l => l.Line)) };
+        link.State = () => new Dictionary<string, string> { [MachineTalk.Lines] = MachineTalk.Write(lines.Select(l => l.Line)), [MachineTalk.Writes] = writes ? "on" : "off" };
         link.Answer = question => question.Type switch
         {
             MachineTalk.Read => ReadAsync(question.Data, stop),
@@ -49,7 +49,8 @@ public sealed class MachineBox(
     private void Start(Kept kept, CancellationToken stop)
     {
         var code = ConnectionCode.Parse(kept.Code)!;
-        _machines[code.DeviceId] = (kept, new Machine(code, kept.Sheet, LineOf, version, logs.CreateLogger($"Machine {code.DeviceId}"), stop));
+        _machines[code.DeviceId] = (kept, new Machine(code, kept.Sheet, LineOf, writes, version,
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!, $"waiting-{code.DeviceId}.json"), logs.CreateLogger($"Machine {code.DeviceId}"), stop));
     }
 
     private static int Number(IReadOnlyDictionary<string, string> data, string name) =>
@@ -129,6 +130,7 @@ public sealed class MachineBox(
             if (_machines.Remove(id, out var machine))
             {
                 await machine.Machine.DisposeAsync();
+                machine.Machine.Forget();
                 Save();
             }
             return new(true, null);

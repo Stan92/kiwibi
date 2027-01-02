@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kiwibi.Application;
 using Kiwibi.Application.Devices;
+using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Machines;
 using Kiwibi.Application.Machines;
 using Kiwibi.Application.Places;
@@ -27,13 +28,14 @@ public class MachineTests(CloudFixture cloud)
     /// <summary>Un boîtier relié par son vrai code de connexion, arrêté avec l'essai.</summary>
     private sealed class Box(string code, string file, params MachineLineReader[] lines) : IAsyncDisposable
     {
+        public bool Writes { get; init; }
         private readonly CancellationTokenSource _stop = new();
         private readonly DeviceLink _link = new(ConnectionCode.Parse(code)!, MachineService.Contract, "1.3.0", NullLogger.Instance) { Skills = [MachineTalk.Read] };
         private Task _running = Task.CompletedTask;
 
         public Box Start()
         {
-            _running = new MachineBox(_link, lines, file, "1.3.0", NullLoggerFactory.Instance).RunAsync(_stop.Token);
+            _running = new MachineBox(_link, lines, file, "1.3.0", Writes, NullLoggerFactory.Instance).RunAsync(_stop.Token);
             return this;
         }
 
@@ -150,6 +152,119 @@ public class MachineTests(CloudFixture cloud)
             await DoneAsync(user.PostAsJsonAsync($"/api/trash/device/{id}/erase", new ConfirmRequest(CloudFixture.Password)));
             await CloudFixture.UntilAsync(() => Task.FromResult(!System.IO.File.ReadAllText(File("deux")).Contains(id)), "la machine oubliée par son boîtier");
             await box.DisposeAsync();
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
+    public async Task Une_machine_ne_se_commande_qu_avec_les_trois_accords()
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await ReadAsync<PlaceView>(user.PostAsJsonAsync("/api/places", new PlaceRequest("Atelier", null)));
+        var card = await ReadAsync<DeviceKeyView>(user.PostAsJsonAsync("/api/devices", new DeviceRequest("Boîtier", place.Id, null)));
+        var folder = Path.Combine(Path.GetTempPath(), $"kiwibi-{Guid.NewGuid():N}");
+        await using var machine = new ModbusMachine();
+        machine.Cells[(3, 10)] = 40;
+        var host = $"127.0.0.1:{machine.Port}";
+        Box Open(bool writes) => new Box(card.Connection!, Path.Combine(folder, "machines.json"), new MachineLineReader(new NetworkWire(host))) { Writes = writes }.Start();
+        var box = Open(false);
+        try
+        {
+            async Task<bool> WritesAsync(bool wanted) => (await ReadAsync<List<MachineBoxView>>(user.GetAsync("/api/machines/boxes"))).Any(b => b.Online && b.Lines.Count == 1 && b.Writes == wanted);
+            await CloudFixture.UntilAsync(() => WritesAsync(false), "le boîtier");
+            var sheet = new MachineSheet(host, 1, 9600, "N", 1, 5, new(null, [Measure("input:1:int16", "temperature", "°C", 0.1)]),
+                [new("coil:0:bit", "Pompe", ControlKind.Switch), new("holding:10:int16", "Température voulue", ControlKind.Number, "°C", 0.1, 0, 2, 8, Automated: true)], Commanded: true);
+            var id = (await ReadAsync<MachineCreatedView>(user.PostAsJsonAsync("/api/machines", new MachineRequest(card.DeviceId, "Chambre froide", place.Id, sheet)))).Id;
+            Task<DeviceView> DeviceAsync() => ReadAsync<DeviceView>(user.GetAsync($"/api/devices/{id}"));
+            Task<MachineView> MachineAsync() => ReadAsync<MachineView>(user.GetAsync($"/api/machines/{id}"));
+            Task<HttpResponseMessage> AllowAsync(bool allowed, string? password = CloudFixture.Password) =>
+                user.PutAsJsonAsync($"/api/machines/{id}/controls", new MachineControlsRequest(allowed, password));
+            Task<HttpResponseMessage> OrderAsync(string type, string value) =>
+                user.PostAsJsonAsync($"/api/devices/{id}/commands", new { type, data = new Dictionary<string, string> { ["value"] = value } });
+            async Task<DeviceCommandView> LastAsync() => (await ReadAsync<Page<DeviceCommandView>>(user.GetAsync($"/api/devices/{id}/commands"))).Items[0];
+            async Task EndsAsync(string type, string value, CommandStatus status)
+            {
+                await DoneAsync(OrderAsync(type, value));
+                await CloudFixture.UntilAsync(async () => (await LastAsync()).Status == status, $"{type} {value} : {status}");
+            }
+            await CloudFixture.UntilAsync(async () => await DeviceAsync() is { Online: true, ContractAt: not null }, "la machine");
+
+            // L'écran ne peut pas se donner l'accord, ni le demander à un boîtier qui ne fait que lire.
+            Assert.False((await MachineAsync()).Sheet.Commanded);
+            Assert.Equal(HttpStatusCode.Conflict, (await AllowAsync(true)).StatusCode);
+            await box.DisposeAsync();
+            box = Open(true);
+            await CloudFixture.UntilAsync(() => WritesAsync(true), "le boîtier qui écrit");
+            await CloudFixture.UntilAsync(async () => await DeviceAsync() is { Online: true }, "la machine de retour");
+            Assert.False((await AllowAsync(true, "pas le bon")).IsSuccessStatusCode);
+            await DoneAsync(AllowAsync(true));
+            await DoneAsync(user.PutAsJsonAsync($"/api/machines/{id}", sheet with { Commanded = false }));
+            Assert.True((await MachineAsync()).Sheet.Commanded);
+            await CloudFixture.UntilAsync(async () => await DeviceAsync() is { State.Count: 2, Capabilities.Length: 2 }, "ses commandes et leur valeur");
+            Assert.Equal(("off", "4"), ((await DeviceAsync()).State["set_pompe"], (await DeviceAsync()).State["set_temperature_voulue"]));
+
+            // « Fait » quand la machine a gardé la valeur ; déjà réglée, elle n'est pas réécrite.
+            await EndsAsync("set_temperature_voulue", "4.5", CommandStatus.Done);
+            Assert.Equal(45, machine.Cells[(3, 10)]);
+            await EndsAsync("set_pompe", "on", CommandStatus.Done);
+            Assert.Equal(1, machine.Cells[(1, 0)]);
+            var written = machine.Written.Count;
+            await EndsAsync("set_pompe", "on", CommandStatus.Done);
+            Assert.Equal(written, machine.Written.Count);
+            await CloudFixture.UntilAsync(async () => (await DeviceAsync()).State["set_pompe"] == "on", "la pompe en marche à l'écran");
+
+            // Hors limites : arrêtée avant le boîtier. Têtue : ce n'est pas « fait ».
+            Assert.Equal(HttpStatusCode.BadRequest, (await OrderAsync("set_temperature_voulue", "20")).StatusCode);
+            machine.Stubborn = true;
+            await EndsAsync("set_temperature_voulue", "6", CommandStatus.Failed);
+            machine.Stubborn = false;
+
+            // Un automatisme n'a droit qu'à ce qui est coché.
+            Task<HttpResponseMessage> PlanAsync(string type, string value) => user.PostAsJsonAsync($"/api/devices/{id}/schedules",
+                new { type, data = new Dictionary<string, string> { ["value"] = value }, days = "1", time = "08:00", timeZone = "Europe/Paris" });
+            Assert.Contains("pas permise aux automatismes", await (await PlanAsync("set_pompe", "off")).Content.ReadAsStringAsync());
+            await DoneAsync(PlanAsync("set_temperature_voulue", "5"));
+
+            // L'accord retiré, plus rien ne part.
+            await DoneAsync(AllowAsync(false, null));
+            Assert.False((await OrderAsync("set_pompe", "off")).IsSuccessStatusCode);
+            await CloudFixture.UntilAsync(async () => await DeviceAsync() is { State.Count: 0, Capabilities.Length: 0 }, "les commandes retirées");
+            Assert.Equal(2, (await MachineAsync()).Sheet.Controls!.Length);
+        }
+        finally
+        {
+            await box.DisposeAsync();
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Les_mesures_d_une_coupure_survivent_a_un_redemarrage()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"kiwibi-{Guid.NewGuid():N}");
+        var file = Path.Combine(folder, "waiting.json");
+        var user = await cloud.NewUserAsync();
+        var place = await ReadAsync<PlaceView>(user.PostAsJsonAsync("/api/places", new PlaceRequest("Atelier", null)));
+        var card = await ReadAsync<DeviceKeyView>(user.PostAsJsonAsync("/api/devices", new DeviceRequest("Compteur", place.Id, null)));
+        var code = ConnectionCode.Parse(card.Connection!)!;
+        var at = DateTimeOffset.UtcNow.AddHours(-2);
+        async Task LiveAsync(ConnectionCode to, Func<DeviceLink, Task> during)
+        {
+            using var stop = new CancellationTokenSource();
+            await using var link = new DeviceLink(to, MachineService.Contract, "1.3.0", NullLogger.Instance) { WaitingFile = file, Present = true };
+            var running = link.RunAsync(stop.Token);
+            await during(link);
+            await stop.CancelAsync();
+            await running;
+        }
+        try
+        {
+            // Internet coupé : personne à cette adresse. Le boîtier s'arrête avec sa mesure, et la retrouve.
+            await LiveAsync(code with { Port = 1 }, async link => await link.SendAsync(new Dictionary<string, double> { ["temperature"] = 12.5 }, at));
+            Assert.Contains("waiting", Assert.Single(Directory.GetFiles(folder)));
+            await LiveAsync(code, _ => CloudFixture.UntilAsync(async () =>
+                (await ReadAsync<DeviceView>(user.GetAsync($"/api/devices/{card.DeviceId}"))).Latest.Any(l => l.Value == 12.5), "la mesure gardée"));
+            Assert.Empty(Directory.GetFiles(folder));
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
     }

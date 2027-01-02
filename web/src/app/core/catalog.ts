@@ -43,6 +43,8 @@ export interface Order {
   group?: string | null;
   /** Envoyé par Kiwibi lui-même, au cours d'un autre geste : jamais proposé. */
   internal?: boolean;
+  /** Seulement de la main d'une personne : ni automatisme, ni durée, ni ambiance. */
+  manual?: boolean;
 }
 
 /** Ce qu'une carte décrit elle-même : son modèle, et ce qui lui est propre. Ses codes ne valent que pour elle. */

@@ -137,6 +137,12 @@ public sealed record Order(
 
     public const string Reboot = "reboot";
 
+    /// <summary>Seulement de la main d'une personne : ni automatisme, ni durée, ni ambiance.</summary>
+    public bool Manual { get; init; }
+
+    /// <summary>L'assistant ne la propose pas.</summary>
+    public bool Unassisted { get; init; }
+
     public TimeSpan Lifetime => TimeSpan.FromSeconds(LifetimeSeconds);
 
     /// <summary>Le nom d'un de ses paramètres dans l'état annoncé par la carte.</summary>

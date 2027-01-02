@@ -22,12 +22,13 @@ public sealed class MachineService(IOptions<GatewaySettings> options, ILoggerFac
             return;
         }
         IMachineWire[] wires = [.. settings.Ports.Where(p => p.Length > 0).Select(p => new SerialWire(p)), .. settings.Hosts.Where(h => h.Length > 0).Select(h => new NetworkWire(h))];
+        if (settings.Writes) log.LogWarning("Ce boîtier peut écrire dans les machines que Kiwibi aura permis de commander (Kiwibi:Machines:Writes)");
         if (wires.Length == 0) log.LogWarning("Aucune ligne n'est réglée (Kiwibi:Machines:Ports ou Hosts)");
         await using var link = new DeviceLink(code, Contract, CameraService.Version, log) { Skills = [MachineTalk.Read] };
         try
         {
             await new MachineBox(link, [.. wires.Select(w => new MachineLineReader(w))], Path.Combine(options.Value.DataDirectory, "machines.json"),
-                CameraService.Version, logs).RunAsync(stop);
+                CameraService.Version, settings.Writes, logs).RunAsync(stop);
         }
         catch (Exception e) when (!stop.IsCancellationRequested) { log.LogError(e, "Boîtier arrêté"); }
     }

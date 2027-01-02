@@ -32,6 +32,8 @@ public static class CatalogModel
             }
             e.HasKey(o => o.Code);
             e.Ignore(o => o.Lifetime);
+            e.Ignore(o => o.Manual);   // propre aux machines, et à leur contrat
+            e.Ignore(o => o.Unassisted);
             e.Property(o => o.Code).HasMaxLength(40);
             e.Property(o => o.Name).HasMaxLength(60);
             e.Property(o => o.Warning).HasMaxLength(200);

@@ -11,7 +11,7 @@ import { t } from './translation';
 
 /** Un réglage dont la carte dit la valeur : sans elle, Kiwibi ne saurait pas quoi remettre. */
 export const canTime = (order: Order): boolean =>
-  canPrepare(order) && order.parameters.length > 0
+  canPrepare(order) && !order.manual && order.parameters.length > 0
   && order.parameters.every((p) => p.kind === 'switch' || p.kind === 'number' || p.kind === 'choice' || p.kind === 'color');
 
 /** Les durées proposées, en minutes. */

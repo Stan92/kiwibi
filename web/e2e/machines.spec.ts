@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addThing, choose, signUp, startBox } from './kiwibi';
+import { addThing, choose, openOrders, password, signUp, startBox } from './kiwibi';
 
 test('une machine Modbus se trouve, se décrit et donne ses mesures', async ({ page }, info) => {
   test.slow();
@@ -81,6 +81,48 @@ test('une machine Modbus se trouve, se décrit et donne ses mesures', async ({ p
     await choose(head, 'Ses valeurs');
     await expect(page.getByLabel('Lire la machine')).toHaveValue('5');
     await page.getByRole('link', { name: 'Sa page' }).first().click();
+
+    // La commander : trois accords, puis un réglage avec ses limites.
+    await choose(head, 'La commander');
+    await shot('accords');
+    await page.getByRole('button', { name: 'Permettre de la commander' }).click();
+    const consent = page.getByRole('dialog');
+    await consent.getByLabel('Votre mot de passe Kiwibi').fill(password);
+    await consent.getByRole('checkbox').check();
+    await consent.getByRole('button', { name: 'Permettre', exact: true }).click();
+    await expect(consent).toBeHidden({ timeout: 15_000 });
+    await page.getByRole('region', { name: 'Proposées par sa fiche' }).getByRole('button', { name: /Temperature correction/i }).click();
+    await expect(page.getByText('en ce moment')).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel('Son nom', { exact: true }).fill('Correction');
+    await expect(page.getByLabel('Jamais au-dessus de')).toHaveValue('1');
+    await shot('limites');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const orders = page.getByRole('region', { name: 'Ses commandes' });
+    await expect(orders).toContainText('De -1 à 1', { timeout: 15_000 });
+
+    // Un autre, trouvé d'après la notice.
+    await orders.getByRole('button', { name: 'Ajouter une commande' }).click();
+    await page.getByLabel('Son nom', { exact: true }).fill('Pompe');
+    await page.getByLabel('Son numéro dans la notice').fill('0');
+    await page.getByRole('button', { name: 'Lire maintenant' }).click();
+    await page.getByRole('button', { name: /contact 0/ }).click({ timeout: 15_000 });
+    await shot('commande');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(orders).toContainText('Pompe', { timeout: 15_000 });
+    await shot('commandes');
+
+    // Sur sa page : à confirmer, puis « fait » quand la machine l'a gardé.
+    await page.getByRole('link', { name: 'Sa page' }).first().click();
+    await openOrders(page);
+    const pump = page.getByRole('switch', { name: 'Pompe' });
+    await expect(pump).not.toBeChecked({ timeout: 15_000 });
+    await shot('piloter');
+    await pump.click();
+    const sure = page.getByRole('dialog');
+    await expect(sure).toContainText("personne n'y travaille");
+    await sure.getByRole('button', { name: 'Pompe' }).click();
+    await expect(sure).toBeHidden({ timeout: 15_000 });
+    await expect(pump).toBeChecked({ timeout: 20_000 });
 
     // Débranchée, elle le dit elle-même.
     box.unplug();

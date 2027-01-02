@@ -25,6 +25,11 @@ public sealed class MachineSettings
     public string[] Ports { get; set; } = [];
     /// <summary>Les machines du réseau local : « 192.168.1.50 », ou « 192.168.1.50:1502 ».</summary>
     public string[] Hosts { get; set; } = [];
+    /// <summary>
+    /// Ce boîtier peut écrire dans ses machines. Faux au départ, et réglable ici seulement : un compte volé, ou un serveur
+    /// piraté, ne suffit pas à commander une usine. Kiwibi demande encore deux autres accords.
+    /// </summary>
+    public bool Writes { get; set; }
 }
 
 /// <summary>Une caméra, et l'appareil Kiwibi qu'elle devient.</summary>

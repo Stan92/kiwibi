@@ -136,6 +136,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/machines/machine').then((m) => m.MachinePage),
       },
       {
+        path: 'machines/:id/controls',
+        title: mark('Commander la machine - Kiwibi'),
+        loadComponent: () => import('./pages/machines/machine-controls').then((m) => m.MachineControls),
+      },
+      {
         path: 'machines/:id',
         title: mark('Machine - Kiwibi'),
         loadComponent: () => import('./pages/machines/machine').then((m) => m.MachinePage),

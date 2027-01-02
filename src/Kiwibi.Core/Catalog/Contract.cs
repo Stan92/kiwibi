@@ -116,7 +116,7 @@ public sealed record DeviceContract(string Model, string Name, string? Maker, Si
         JsonObject OrderOf(Order order, string key) => Merge(new JsonObject
         {
             ["code"] = order.Code, ["name"] = order.Name, ["lifetime"] = order.LifetimeSeconds, ["resend"] = order.CanResend,
-            ["warning"] = order.Warning, ["group"] = order.Group,
+            ["warning"] = order.Warning, ["group"] = order.Group, ["manual"] = order.Manual ? true : null, ["unassisted"] = order.Unassisted ? true : null,
             ["parameters"] = new JsonArray([.. order.Parameters.Select(p => (JsonNode)Merge(new JsonObject
             {
                 ["code"] = p.Code, ["name"] = p.Name, ["kind"] = p.Kind.ToString().ToLowerInvariant(), ["required"] = p.Required,
@@ -295,7 +295,7 @@ public sealed record DeviceContract(string Model, string Name, string? Maker, Si
         return new Order(Text(order, "code") ?? "", name,
             order.TryGetProperty("lifetime", out var l) && l.TryGetInt32(out var lifetime) ? lifetime : DefaultLifetimeSeconds,
             order.TryGetProperty("resend", out var resend) && resend.ValueKind == JsonValueKind.True,
-            parameters, Text(order, "warning", 200), Text(order, "group", 40));
+            parameters, Text(order, "warning", 200), Text(order, "group", 40)) { Manual = Yes(order, "manual"), Unassisted = Yes(order, "unassisted") };
     }
 
     /// <summary>Les éléments décrits d'une liste. Un simple code renvoie au vocabulaire commun : rien à décrire.</summary>
@@ -306,6 +306,8 @@ public sealed record DeviceContract(string Model, string Name, string? Maker, Si
     private static ParameterKind KindOf(string? word) =>
         Enum.TryParse<ParameterKind>(word, ignoreCase: true, out var kind) && Enum.IsDefined(kind) && !char.IsAsciiDigit(word![0])
             ? kind : ParameterKind.Text;
+
+    private static bool Yes(JsonElement parent, string name) => parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
     private static double? Number(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)

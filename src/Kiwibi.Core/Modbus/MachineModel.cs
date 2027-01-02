@@ -15,7 +15,8 @@ public sealed record ModelValue(string Name, string? Group, ValueRule Rule, bool
 /// La fiche d'un modèle de machine, au format « .mbmap » version 2 : comment la joindre, et ce que veulent dire ses cases.
 /// Écrite par d'autres : tout ce qui ne se comprend pas est laissé de côté.
 /// </summary>
-public sealed record MachineModel(string Name, int Unit, int Speed, string Parity, int StopBits, List<ModelValue> Values)
+/// <param name="Controls">Ce que la fiche dit que l'on peut régler. Des propositions : la personne choisit, et donne ses limites.</param>
+public sealed record MachineModel(string Name, int Unit, int Speed, string Parity, int StopBits, List<ModelValue> Values, List<MachineControl> Controls)
 {
     private const int MaxName = 60;
     /// <summary>De quoi démarrer ; la personne en coche d'autres.</summary>
@@ -29,12 +30,15 @@ public sealed record MachineModel(string Name, int Unit, int Speed, string Parit
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || Text(root, "model") is not { } model || !root.TryGetProperty("registers", out var registers)) return null;
-            var values = new List<ModelValue>();
+            var (values, controls) = (new List<ModelValue>(), new List<MachineControl>());
             foreach (var register in registers.EnumerateArray())
+            {
                 if (ReadValue(root, register) is { } value && values.All(v => v.Rule.Path != value.Rule.Path)) values.Add(value);
+                if (ReadControl(root, register) is { } control && controls.All(c => c.Spot != control.Spot)) controls.Add(control);
+            }
             return new MachineModel(model!.StartsWith(Text(root, "vendor") ?? "", StringComparison.OrdinalIgnoreCase) ? model : $"{Text(root, "vendor")} {model}", Within(Whole(root, "unit_id") ?? 1, 1, MachineSheet.MaxUnit),
                 Whole(root, "baudrate") is { } speed && MachineSheet.Speeds.Contains(speed) ? speed : 9600,
-                Text(root, "parity") is { } parity && MachineSheet.Parities.Contains(parity) ? parity : "E", Whole(root, "stopbits") == 2 ? 2 : 1, Choose(values));
+                Text(root, "parity") is { } parity && MachineSheet.Parities.Contains(parity) ? parity : "E", Whole(root, "stopbits") == 2 ? 2 : 1, Choose(values), controls);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; }
     }
@@ -54,16 +58,43 @@ public sealed record MachineModel(string Name, int Unit, int Speed, string Parit
         ];
     }
 
-    private static ModelValue? ReadValue(JsonElement root, JsonElement register)
+    private static (string Name, RegisterSpot Spot)? ReadSpot(JsonElement root, JsonElement register)
     {
-        if (Text(register, "name") is not { } name || Text(register, "access") == "W" || Whole(register, "address") is not { } address) return null;
+        if (Text(register, "name") is not { } name || Whole(register, "address") is not { } address) return null;
         // Un texte, un morceau de case ou une puissance de dix rangée ailleurs : Kiwibi ne sait pas encore les lire.
         if (register.TryGetProperty("bits", out _) || register.TryGetProperty("scale_factor", out _)) return null;
         if (Area(Text(register, "area")) is not { } area || Shape(Text(register, "type")) is not { } shape) return null;
         var spot = new RegisterSpot(area, address - (Whole(root, "address_base") ?? 0), shape, Order(root, register, shape), shape == RegisterShape.Bit ? Whole(register, "bit") ?? 0 : 0);
-        if (RegisterSpot.Parse(spot.ToString()) != spot) return null;
+        return RegisterSpot.Parse(spot.ToString()) == spot ? (name.Length > MaxName ? name[..MaxName] : name, spot) : null;
+    }
 
-        name = name.Length > MaxName ? name[..MaxName] : name;
+    private static MachineControl? ReadControl(JsonElement root, JsonElement register)
+    {
+        if (Text(register, "access") is not ("W" or "RW") || ReadSpot(root, register) is not var (name, spot)) return null;
+        // La changer ferait disparaître la machine : elle répondrait à une autre adresse, ou à une autre vitesse.
+        if (Has(name, "address", "baud", "parity", "stop bit", "slave", "unit id", "station", "modbus", "communication")) return null;
+        if (spot.Area == RegisterArea.Coil) return new(spot.ToString(), name, ControlKind.Switch);
+        if (spot.Area != RegisterArea.Holding || spot.Shape == RegisterShape.Bit) return null;
+        var (factor, add) = (Number(register, "scale") ?? 1, Number(register, "offset") ?? 0);
+        if (!double.IsFinite(factor) || factor == 0 || !double.IsFinite(add)) return null;
+        var unit = Text(register, "unit") is { Length: <= 12 } given ? Same(given) : null;
+        var (min, max) = Limits(Number(register, "write_min"), Number(register, "write_max"), factor, add);
+        return new(spot.ToString(), name, ControlKind.Number, unit, factor, add, min, max);
+    }
+
+    /// <summary>Les fiches ne disent pas si leurs limites sont celles de la case ou de la valeur : Kiwibi propose les plus étroites.</summary>
+    private static (double? Min, double? Max) Limits(double? min, double? max, double factor, double add)
+    {
+        if (min is not { } low || max is not { } high || !(low < high)) return (null, null);
+        var (one, other) = (Math.Round(low * factor + add, 6), Math.Round(high * factor + add, 6));
+        var cells = (Min: Math.Min(one, other), Max: Math.Max(one, other));
+        return cells.Max - cells.Min < high - low ? cells : (low, high);
+    }
+
+    private static ModelValue? ReadValue(JsonElement root, JsonElement register)
+    {
+        if (Text(register, "access") == "W" || ReadSpot(root, register) is not var (name, spot)) return null;
+        var shape = spot.Shape;
         var group = Text(register, "group");
         if (shape == RegisterShape.Bit)
         {

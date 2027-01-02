@@ -144,6 +144,38 @@ public class MachineLineTests
         }
     }
 
+    [Theory]
+    [InlineData("coil:0:bit", 1, "01050000FF008C3A")]
+    [InlineData("holding:259:int16", -10, "01060103FFF6B980")]
+    [InlineData("holding:10:float32", 4.5, "0110000A00020440900000")]
+    public async Task Une_case_s_ecrit_par_la_fonction_attendue(string place, double value, string frame)
+    {
+        var wires = new FakeWires { Machines = { [1] = asked => asked[..6] } };
+        using var line = new MachineLineReader(wires);
+        var spot = RegisterSpot.Parse(place)!;
+        Assert.True(await line.WriteAsync(First, spot, spot.Write(value)!, DateTimeOffset.UtcNow.AddMinutes(1), default));
+        Assert.StartsWith(frame, Convert.ToHexString(Assert.Single(wires.Asked)));
+    }
+
+    [Fact]
+    public async Task Une_commande_arrivee_trop_tard_n_est_jamais_ecrite()
+    {
+        var wires = new FakeWires { Machines = { [1] = asked => asked[..6] } };
+        using var line = new MachineLineReader(wires);
+        Assert.False(await line.WriteAsync(First, RegisterSpot.Parse("coil:0:bit")!, [1], DateTimeOffset.UtcNow.AddSeconds(-1), default));
+        Assert.Empty(wires.Asked);
+    }
+
+    [Fact]
+    public async Task Une_ecriture_sans_reponse_n_est_pas_recommencee()
+    {
+        var wires = new FakeWires { Machines = { [1] = _ => null } };
+        using var line = new MachineLineReader(wires);
+        var error = await Assert.ThrowsAsync<MachineException>(() => line.WriteAsync(First, RegisterSpot.Parse("coil:0:bit")!, [1], DateTimeOffset.UtcNow.AddMinutes(1), default));
+        Assert.Equal(MachineTalk.Silent, error.Code);
+        Assert.Single(wires.Asked);
+    }
+
     [Fact]
     public async Task L_adaptateur_retire_puis_rebranche_est_retrouve()
     {
