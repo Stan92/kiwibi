@@ -82,7 +82,7 @@ test("chacun compose son accueil : choisir, déplacer, changer de taille, et rev
   const dialog = page.getByRole('dialog');
   const customize = page.getByRole('button', { name: 'Personnaliser' });
   try {
-    for (const type of ['switch', 'notify', 'reboot']) await expect(async () => void (await user.addFavorite(lamp.deviceId, type))).toPass({ timeout: 30_000 });
+    for (const type of ['switch', 'notify', 'reboot']) await user.addFavorite(lamp.deviceId, type);
     for (const [name, icon] of [['Bonne nuit', 'moon'], ['Soirée film', 'film']]) await user.addScene(place.id, name, icon, [{ deviceId: lamp.deviceId, type: 'switch', data: { state: 'on' } }]);
     await page.goto('/dashboard');
     const switches = page.getByRole('listitem', { name: 'Lampe : Marche ou arrêt' });
@@ -208,7 +208,7 @@ test("un favori ajouté ensuite arrive seul sur l'accueil, et le raccourci de l'
     await dialog.getByRole('button', { name: "C'est bon" }).click();
     await page.getByRole('button', { name: 'Terminé' }).click();
     await expect(page.getByRole('button', { name: 'Personnaliser' })).toBeVisible();
-    await expect(async () => void (await user.addFavorite(lamp.deviceId, 'switch'))).toPass({ timeout: 30_000 });
+    await user.addFavorite(lamp.deviceId, 'switch');
 
     // « Tous, et les prochains » est resté allumé pour les favoris : celui-ci arrive seul.
     await page.goto('/dashboard#favoris');

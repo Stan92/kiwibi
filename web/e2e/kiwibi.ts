@@ -55,7 +55,9 @@ export async function signUp(page: Page) {
         expect(put.ok()).toBe(true);
       }
     },
-    addFavorite: (deviceId: string, type: string) => post<unknown>('/api/favorites', { deviceId, type }),
+    /** Refusé tant que la carte n'a pas dit qu'elle sait le faire, ce qui vient juste après sa description. */
+    addFavorite: (deviceId: string, type: string) =>
+      expect(async () => void (await post<unknown>('/api/favorites', { deviceId, type }))).toPass({ timeout: 30_000 }),
     /** Un accueil composé de ces seuls widgets. */
     setHome: async (widgets: object[]) => {
       const put = await page.request.put('/api/me/home', { data: { widgets, follows: [] }, headers: { Authorization: `Bearer ${accessToken}` } });
