@@ -22,7 +22,7 @@ Il faut être administrateur.
 
 ## 1. Installer le boîtier
 
-Ouvrez **Aide**, puis **Une machine Modbus**. Le guide donne les commandes à copier une par une, du branchement de l'adaptateur à la mise en route. Le boîtier apparaît alors dans **Appareils**, en ligne.
+Ouvrez **Aide**, puis **Machine Modbus**. Le guide donne les commandes à copier une par une, du branchement de l'adaptateur à la mise en route. Le boîtier apparaît alors dans **Appareils**, en ligne.
 
 Un seul boîtier lit plusieurs machines.
 

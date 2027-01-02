@@ -71,6 +71,7 @@ public sealed class ExportDataHandler(
             Alerts = await db.AlertPreferences.Where(p => p.UserId == user.Id)
                 .Select(p => new { p.QuietFrom, p.QuietTo, p.TimeZone, p.UrgentAnytime }).SingleOrDefaultAsync(stop),
             Notifications = choices,
+            Home = await db.PersonalHomes.Where(h => h.UserId == user.Id).Select(h => h.Layout).SingleOrDefaultAsync(stop),
             Bulletin = await db.BulletinPreferences.Where(p => p.UserId == user.Id)
                 .Select(p => new { p.Weekly, p.Day, p.Time, p.TimeZone, p.NextAt }).SingleOrDefaultAsync(stop),
             Browsers = await db.Sessions.Where(s => s.UserId == user.Id).OrderBy(s => s.CreatedAt)

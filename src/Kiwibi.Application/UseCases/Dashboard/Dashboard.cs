@@ -4,10 +4,12 @@ using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Fleet;
+using Kiwibi.Application.Home;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Places;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Fleet;
+using Kiwibi.Core.Home;
 using Kiwibi.Core.Languages;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,6 +50,13 @@ public sealed record ThingInRoomView(
 public sealed record RoomCardView(
     Guid PlaceId, Guid? RoomId, List<ReadingView> Readings, List<ThingInRoomView> Things, int Others, int Offline, int Lights = 0, int Lit = 0);
 
+/// <summary>Un appareil dont un widget montre une mesure ou la dernière photo.</summary>
+/// <param name="PhotoId">La dernière photo, si un widget la montre ; null s'il n'y en a pas.</param>
+public sealed record HomeDeviceView(
+    string Id, string Name, Guid PlaceId, bool Online, DateTimeOffset? ContractAt, List<LatestView> Latest, Guid? PhotoId = null, DateTimeOffset? PhotoAt = null);
+
+/// <param name="Layout">L'accueil que la personne s'est composé ; null : celui d'origine.</param>
+/// <param name="Devices">Ceux que ses widgets montrent, parmi ceux qu'elle voit encore.</param>
 /// <param name="Expected">Les cartes reliées et déjà vues, sans celles éteintes exprès : celles qui devraient répondre.</param>
 /// <param name="Answering">Parmi elles, celles qui répondent.</param>
 /// <param name="Rooms">Rien pour une pièce vide.</param>
@@ -55,7 +64,8 @@ public sealed record RoomCardView(
 /// <param name="Unusual">Ce qui sort de l'habitude, trois lignes au plus : ce n'est pas « à regarder ».</param>
 /// <param name="FirstSteps">Où en est le premier branchement, tant qu'aucune carte du compte n'a été vue ; sinon rien.</param>
 public sealed record DashboardView(
-    int Expected, int Answering, WatchView Watch, List<RoomCardView> Rooms, int Problems, List<UnusualView> Unusual, FirstStepsView? FirstSteps = null);
+    int Expected, int Answering, WatchView Watch, List<RoomCardView> Rooms, int Problems, List<UnusualView> Unusual,
+    FirstStepsView? FirstSteps = null, HomeLayout? Layout = null, List<HomeDeviceView>? Devices = null);
 
 /// <summary>
 /// Les trois étapes du premier branchement : un lieu, un appareil, une carte connectée.
@@ -76,7 +86,7 @@ public sealed class GetDashboardHandler(
 {
     /// <summary>L'accueil montre l'essentiel : au-delà, chaque sujet a sa page.</summary>
     public const int MaxWatched = 50;
-    public const int ThingsPerRoom = 4;
+    public const int ThingsPerRoom = 3;
     public const int MaxUnusual = 3;
     private const string Battery = BatteryReader.Metric;
     /// <summary>Ce qui se comprend par la dernière chose annoncée : « Porte fermée, il y a 3 h ».</summary>
@@ -104,13 +114,29 @@ public sealed class GetDashboardHandler(
         // Une carte déliée, ou jamais branchée, n'a pas à répondre.
         var expected = devices.Where(d => d.Linked && d.LastSeenAt is not null && (d.Online || !d.OffExpected)).ToList();
         var language = (await catalogs.GetAsync(Language.Current, stop)).Language;
+        var layout = await db.HomeAsync(current, stop);
         return new DashboardView(
             expected.Count, expected.Count(d => d.Online),
             await WatchAsync(devices, expected, language, stop),
             Rooms(devices, await ReportsAsync(devices, stop), language),
             await (await problems.AmongAsync(db.Events, stop)).CountAsync(stop),
             [.. (await unusual.HandleAsync(new ListUnusual(), stop)).Take(MaxUnusual)],
-            await FirstStepsAsync(stop));
+            await FirstStepsAsync(stop), layout, await ShownAsync(devices, layout, stop));
+    }
+
+    private async Task<List<HomeDeviceView>> ShownAsync(List<Seen> devices, HomeLayout? layout, CancellationToken stop)
+    {
+        var shown = new List<HomeDeviceView>();
+        foreach (var asked in (layout?.Widgets ?? []).Where(w => w.DeviceId is not null).GroupBy(w => w.DeviceId))
+        {
+            if (devices.Find(d => d.Id == asked.Key) is not { } device) continue;
+            var photo = asked.Any(w => w.Kind == HomeKind.Photo)
+                ? await db.Photos.Where(p => p.DeviceId == device.Id).OrderByDescending(p => p.At).ThenByDescending(p => p.EventId)
+                    .Select(p => new { p.EventId, p.At }).FirstOrDefaultAsync(stop)
+                : null;
+            shown.Add(new HomeDeviceView(device.Id, device.Name, device.PlaceId, device.Online, device.ContractAt, device.Latest, photo?.EventId, photo?.At));
+        }
+        return shown;
     }
 
     private async Task<WatchView> WatchAsync(List<Seen> devices, List<Seen> expected, string language, CancellationToken stop)

@@ -32,14 +32,51 @@ String lights put away until next year are not broken. Next to a device that no 
 
 > Everywhere else the device stays "Offline", and your alert rules keep working.
 
-## Scenes
+## Your widgets
 
-Several lights and devices set in one tap: "Movie night", "Good night"… See Scenes.
+Below that first card, Home is made of **widgets**: a scene, a lamp, a room, the weather… Everyone composes their own, and finds it on their phone as well as on their computer. Yours changes nothing for the other members of the account.
 
-## The house mode, and questions
+Until you choose anything, Kiwibi shows the house mode, your scenes, your favorites, your rooms and what happened today.
 
-- **Home**, **Away**, **Night**, **Vacation**: four buttons, if an administrator has turned on house modes.
-- When a scenario asks first, its question stays here until someone answers or time runs out. Tap **Answer**.
+The colored line at the top of a widget tells you what it is: purple, the house and scenes; blue, a device; teal, a room; gray, something to read. The key is at the bottom of the page.
+
+### Compose your Home page
+
+1. Choose **Customize**. The widgets shrink to their names: nothing can be sent by mistake.
+2. Choose **Choose widgets**, and check the ones you want to see.
+3. Drag a widget by its **⠿** handle. On a phone, press for a moment before dragging. The dotted outline shows where it will go.
+4. A widget's **⋮** button changes its size, or removes it from your Home page.
+5. **Done** keeps your Home page; **Cancel** leaves it as it was.
+
+With the keyboard: Tab to the handle, then move the widget with the arrow keys.
+
+For scenes, favorites and rooms, **All, and new ones** shows them all, and will add new ones by itself. Turn it off to keep only some of them.
+
+Kiwibi arranges the widgets without leaving gaps, so one of them may be a little larger, or a little higher on the page, than what you chose.
+
+**Go back to the original home page** clears your choices.
+
+> Removing a widget doesn't silence anything: a room missing from Home keeps its alerts. **Needs a look** always stays at the top, so you never miss one.
+
+### What you can put there
+
+| Widget | What it shows |
+|---|---|
+| House mode | **Home**, **Away**, **Night**, **Vacation**, if an administrator has turned on house modes |
+| A scene | "Movie night", "Good night"… run in one tap |
+| A favorite | a lamp, a setting or a button, controlled right there |
+| A room | its temperature, its humidity and what turns on in it |
+| The weather | for a place set on the map |
+| A measurement | in large type, or as a 24-hour chart |
+| The latest photo | from a camera |
+| The map | your places; tapping it opens Places and map |
+| Today | what has happened since this morning |
+
+48 widgets at most.
+
+## Kiwibi's questions
+
+When a scenario asks first, its question stays at the top of Home until someone answers or time runs out. Tap **Answer**.
 
 ## While you were away
 
@@ -59,21 +96,9 @@ Each person has their own favorites. Yours change nothing for the other members 
 2. Next to the setting you want, open the **⋮** menu, then **Add to favorites**. A star marks the setting.
 3. For a bulb behind a gateway, open the bulb's **⋮** menu, then **Add to favorites**.
 
-The new favorite goes to the end. To remove it, tap its star on the Home page, or choose **Remove from favorites** in the same menu.
+The new favorite goes to the end of your Home page. If you chose to show only some of them, the message offers **Put on my home page**. To take it out of your favorites, choose **Remove from favorites** in the same menu.
 
 > If the device is offline, its favorite stays visible but grayed out. A setting too large for a small card (a message with a title and text, a drawing) opens in a window.
-
-### Change the order
-
-As soon as there are two favorites, the **Rearrange** button appears.
-
-1. Choose **Rearrange**. The cards shrink to their names: nothing can be sent by mistake.
-2. Drag a card by its **⠿** handle. On a phone, press for a moment before dragging.
-3. Choose **Done** to keep the new order, or **Cancel**.
-
-With the keyboard: Tab to the handle, then move the card with the arrow keys.
-
-Kiwibi keeps the order: you find it on all your devices.
 
 ## My rooms
 
@@ -86,13 +111,13 @@ One card per room, with:
 
 **Turn off the lights** turns off every light that is on in the room at once. Plugs, heating and watering are left alone. The button appears once the room has two lights; it is for administrators only.
 
-Four items at most per card. Tap the room's name to open the list of its devices.
+Three items at most per card. Tap the room's name to open the list of its devices.
 
 As long as you have no rooms, Home shows one card per place. To create some: Arranging your devices by room.
 
 ## What happened today
 
-At the bottom, one line gives the latest event of the day. Tap it to see the last ten: a door opened, motion, a device back online… The bell in the top bar opens the rest.
+The **Today** widget shows the latest events of the day: a door opened, motion, a device back online… The bell in the top bar opens the rest.
 
 ## The Problems page
 

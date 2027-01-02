@@ -16,6 +16,7 @@ import {
 } from '../../core/walls';
 import { DialogBase } from '../../shared/dialog-base';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { sizeNames } from './widget-sizes';
 
 /** Ce que chaque sorte de widget montre : son nom, son icône, une phrase. */
 export const widgetKinds: { kind: WidgetKind; name: string; icon: string; text: string }[] = [
@@ -31,8 +32,6 @@ export const widgetKinds: { kind: WidgetKind; name: string; icon: string; text: 
   { kind: 'mode', name: mark('Mode de la maison'), icon: 'bi-house-heart', text: mark('Présent, Absent, Nuit ou Vacances, à changer en passant.') },
   { kind: 'button', name: mark('Bouton'), icon: 'bi-toggle-on', text: mark('Une commande ou une ampoule, à toucher sur la tablette.') },
 ];
-
-export const sizeNames: Record<WidgetSize, string> = { 1: mark('Petit'), 2: mark('Large'), 4: mark('Toute la largeur') };
 
 /** La clé d'un bouton proposé. */
 const buttonKey = (b: { deviceId?: string | null; type?: string | null; element?: string | null }) =>
@@ -86,7 +85,7 @@ const buttonKey = (b: { deviceId?: string | null; type?: string | null; element?
             </select>
             <div class="form-text mb-3">{{ 'Toute personne devant cette tablette pourra la lancer.' | translate }}</div>
           } @else if (scenes.all()) {
-            <p class="text-secondary small mb-3">{{ "Aucune ambiance pour le moment : créez-en une sur l'accueil." | translate }}</p>
+            <p class="text-secondary small mb-3">{{ "Aucune ambiance pour le moment : créez-en une dans « Automatismes »." | translate }}</p>
           }
         }
         @case ('mode') {

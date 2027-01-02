@@ -42,6 +42,8 @@ export class SensorDialog extends DialogBase implements OnInit {
   sensor: Sensor | null = null;
   /** Le lieu proposé, puis celui choisi : le suivant est souvent au même endroit. */
   placeId = '';
+  /** Le nom proposé : celui de son modèle. */
+  called = '';
   access: SensorAccess | null = null;
 
   private readonly http = inject(HttpClient);
@@ -50,7 +52,7 @@ export class SensorDialog extends DialogBase implements OnInit {
 
   ngOnInit(): void {
     this.form.setValue({
-      name: this.sensor?.name ?? '',
+      name: this.sensor?.name ?? this.called.slice(0, 60),
       placeId: this.sensor?.placeId ?? (this.placeId || this.park.places()?.[0]?.id) ?? '',
     });
   }

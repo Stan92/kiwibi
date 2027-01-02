@@ -22,7 +22,8 @@ import { Band } from '../../shared/band';
 import { Dialogs } from '../../shared/dialogs';
 import { PasswordDialog } from '../../shared/password-dialog';
 import { TimeField } from '../../shared/time-field';
-import { WidgetDialog, sizeNames, widgetKinds } from './widget-dialog';
+import { WidgetDialog, widgetKinds } from './widget-dialog';
+import { sizeNames } from './widget-sizes';
 
 /** Un écran tout neuf : l'heure, « À voir », et rien d'autre à choisir. */
 const STARTER: WallWidget[] = [{ kind: 'clock', size: 2 }, { kind: 'troubles', size: 2 }];

@@ -1,4 +1,13 @@
-<kiwibi-band [heading]="'Accueil' | translate" />
+<kiwibi-band [heading]="board.editing() ? ('Personnaliser' | translate) : ('Accueil' | translate)" [crumbs]="false">
+  @if (board.editing()) {
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-plain" [disabled]="board.saving()" (click)="board.cancel()">{{ 'Annuler' | translate }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="board.saving()" (click)="board.finish()">{{ 'Terminé' | translate }}</button>
+    </div>
+  } @else if (park.deviceCount() && board.mayEdit()) {
+    <button type="button" class="btn btn-plain" (click)="board.edit()"><i class="bi bi-sliders me-2" aria-hidden="true"></i>{{ 'Personnaliser' | translate }}</button>
+  }
+</kiwibi-band>
 <div class="kb-content">
   @if (failed()) {
     <div class="kb-alert" role="alert">
@@ -31,35 +40,19 @@
       <p class="text-secondary mb-0">
         @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }
       </p>
-    } @else if (park.deviceCount()) {
+    } @else if (board.editing()) {
+      <kiwibi-home-editor />
+    } @else {
       @if (home(); as now) {
         <!-- Une lecture en panne ne permet pas de dire que tout va bien. -->
         @if (!failed() || now.watch.alerts.length) { <kiwibi-watch [home]="now" (changed)="reload()" /> }
         <kiwibi-unusual [unusual]="now.unusual" (changed)="reload()" />
         <kiwibi-absence />
         <kiwibi-questions />
-        <kiwibi-modes />
-        <kiwibi-scenes />
-        <kiwibi-favorites />
-        <kiwibi-room-cards [cards]="now.rooms" />
-        <section class="card" aria-labelledby="today-title">
-          <button type="button" class="kb-fold" [attr.aria-expanded]="unfolded()" aria-controls="today" (click)="unfolded.set(!unfolded())">
-            <i class="bi bi-clock-history" aria-hidden="true"></i>
-            <span class="kb-shrink flex-grow-1">
-              <strong class="d-block" id="today-title">{{ 'Ce qui s\'est passé aujourd\'hui' | translate }}</strong>
-              <span class="small text-secondary text-break">{{ last() }}</span>
-            </span>
-            <i class="bi" [class.bi-chevron-down]="!unfolded()" [class.bi-chevron-up]="unfolded()" aria-hidden="true"></i>
-          </button>
-          @if (unfolded()) {
-            <div id="today">
-              @if (events()?.items?.length) { <kiwibi-events [events]="events()!.items" [named]="true" /> }
-              <p class="card-body mb-0">
-                <a routerLink="/problems">{{ now.problems > 1 ? ('{{count}} problèmes en 24 heures' | translate: { count: now.problems }) : now.problems ? ('1 problème en 24 heures' | translate) : ('Aucun problème en 24 heures' | translate) }}</a>
-              </p>
-            </div>
-          }
-        </section>
+        <kiwibi-arrange-invite />
+      }
+      @if (board.settled()) {
+        <kiwibi-home-grid />
       } @else {
         <p class="text-secondary mb-0">
           @if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }

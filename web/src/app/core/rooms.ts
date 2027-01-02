@@ -78,6 +78,7 @@ export class Rooms {
   private readonly resource = httpResource<Room[]>(() => (this.session.profile() ? { url: '/api/rooms' } : undefined));
   /** Null tant que rien n'est arrivé. */
   readonly all = latest(this.resource, this.session.profile);
+  readonly failed = computed(() => !!this.resource.error());
   private readonly byId = computed(() => new Map(this.all()?.map((r) => [r.id, r])));
 
   find(id: string | null | undefined): Room | null {

@@ -19,7 +19,7 @@ const ROWS = 10;
     <div class="kb-well kb-chart" #frame>
       @if (points().length) {
         <svg
-          [attr.width]="width()" [attr.height]="height" role="img" tabindex="0" [attr.aria-label]="summary()"
+          [attr.width]="width()" [attr.height]="height()" role="img" tabindex="0" [attr.aria-label]="summary()"
           (pointermove)="point($event)" (pointerdown)="point($event)" (pointerleave)="hovered.set(null)"
           (blur)="hovered.set(null)" (keydown)="move($event)"
         >
@@ -28,7 +28,7 @@ const ROWS = 10;
             <text class="end" [attr.x]="pad.left - 8" [attr.y]="tick.y + 4">{{ tick.text }}</text>
           }
           @for (tick of xTicks(); track tick.time) {
-            <text class="middle" [attr.x]="tick.x" [attr.y]="height - 8">{{ tick.text }}</text>
+            <text class="middle" [attr.x]="tick.x" [attr.y]="height() - 8">{{ tick.text }}</text>
           }
           @for (part of band(); track $index) { <path class="usual" [attr.d]="part" /> }
           @for (part of parts(); track $index) {
@@ -39,9 +39,9 @@ const ROWS = 10;
             }
           }
           @if (future(); as path) { <path class="ahead" [attr.d]="path" /> }
-          @if (cursor(); as x) { <line class="moment" [attr.x1]="x" [attr.x2]="x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" /> }
+          @if (cursor(); as x) { <line class="moment" [attr.x1]="x" [attr.x2]="x" [attr.y1]="pad.top" [attr.y2]="height() - pad.bottom" /> }
           @if (reading(); as r) {
-            <line class="cross" [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" />
+            <line class="cross" [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="pad.top" [attr.y2]="height() - pad.bottom" />
             <circle class="dot ring" [attr.cx]="r.x" [attr.cy]="r.y" r="5" />
           }
         </svg>
@@ -111,6 +111,8 @@ export class MeasureChart {
   readonly words = input<Vocabulary | null>(null);
   /** Vrai : la courbe seule, sans le tableau des valeurs. */
   readonly bare = input(false);
+  /** Vrai : elle prend la hauteur que la page lui laisse (un widget de l'accueil). */
+  readonly fill = input(false);
 
   /** Un instant à montrer d'un trait : l'heure choisie dans « Revoir un moment ». */
   readonly at = input<number | null>(null);
@@ -119,7 +121,7 @@ export class MeasureChart {
     loading: mark('Chargement…'), empty: mark('Aucune mesure sur cette durée.'),
     hide: mark('Masquer le tableau'), show: mark('Voir les valeurs'),
   };
-  protected readonly height = HEIGHT;
+  protected readonly height = signal(HEIGHT);
   protected readonly pad = PAD;
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   protected readonly width = signal(600);
@@ -128,7 +130,10 @@ export class MeasureChart {
     const destroyed = inject(DestroyRef);
     // Dessiné à la vraie largeur : le texte garde sa taille sur un téléphone.
     afterNextRender(() => {
-      const observer = new ResizeObserver(([entry]) => this.width.set(Math.max(240, Math.floor(entry.contentRect.width))));
+      const observer = new ResizeObserver(([entry]) => {
+        this.width.set(Math.max(240, Math.floor(entry.contentRect.width)));
+        if (this.fill()) this.height.set(Math.max(130, Math.floor(entry.contentRect.height)));
+      });
       observer.observe(this.frame().nativeElement);
       destroyed.onDestroy(() => observer.disconnect());
     });
@@ -153,7 +158,7 @@ export class MeasureChart {
   protected readonly cursor = computed(() => (this.at() === null ? null : this.x()(this.at()!)));
   private readonly y = computed(() => {
     const [low, high] = [this.values()[0], this.values().at(-1)!];
-    return (value: number) => PAD.top + ((high - value) / (high - low)) * (HEIGHT - PAD.top - PAD.bottom);
+    return (value: number) => PAD.top + ((high - value) / (high - low)) * (this.height() - PAD.top - PAD.bottom);
   });
 
   protected readonly yTicks = computed(() =>

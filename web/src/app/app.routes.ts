@@ -100,6 +100,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/guides/guides').then((m) => m.GuidesPage),
       },
       {
+        path: 'help/device',
+        title: mark('Un appareil - Kiwibi'),
+        loadComponent: () => import('./pages/compatible/compatible').then((m) => m.CompatiblePage),
+      },
+      {
         path: 'help/:guide',
         title: mark('Guide - Kiwibi'),
         loadComponent: () => import('./pages/guides/guide').then((m) => m.GuidePage),

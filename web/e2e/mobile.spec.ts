@@ -17,7 +17,7 @@ test.describe('sur un petit téléphone', () => {
     await expect(dialog).toBeHidden();
 
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /maximum-scale=1, user-scalable=no/);
-    for (const path of ['dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'create', 'create/silent', 'users', 'sign-ins', 'account', 'problems', 'help', 'help/zigbee?way=none', 'help/zigbee?way=none&step=4', 'help/zigbee?way=assistant&step=1']) {
+    for (const path of ['dashboard', 'devices', `devices/${device.deviceId}`, 'map', 'places', 'alerts', 'create', 'create/silent', 'users', 'sign-ins', 'account', 'problems', 'help', 'help?q=ikea', `help/device?id=${encodeURIComponent('zigbee|IKEA|E2206')}`, 'help/zigbee?way=none', 'help/zigbee?way=none&step=4', 'help/zigbee?way=assistant&step=1']) {
       await page.goto(`/${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
@@ -30,8 +30,12 @@ test.describe('sur un petit téléphone', () => {
         inside: [...document.querySelectorAll<HTMLElement>('main *:not(.kb-tabs)')]
           .filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX))
           .map((e) => `${e.tagName.toLowerCase()}.${e.className}`),
+        // Ce que la page coupe à droite, sans défiler : un texte qui ne revient pas à la ligne.
+        cut: [...document.querySelectorAll<HTMLElement>('main *')]
+          .filter((e) => !e.closest('.kb-tabs, .leaflet-container, .visually-hidden') && e.getBoundingClientRect().right > innerWidth + 1)
+          .map((e) => `${e.tagName.toLowerCase()}.${e.className}`),
       }));
-      expect(wide, path).toEqual({ page: 0, bar: 0, inside: [] });
+      expect(wide, path).toEqual({ page: 0, bar: 0, inside: [], cut: [] });
     }
   });
 

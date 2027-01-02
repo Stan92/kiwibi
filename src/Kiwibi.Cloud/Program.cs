@@ -101,6 +101,7 @@ api.MapTrash();
 api.MapWebhooks();
 api.MapSensors();
 api.MapMachines();
+api.MapCompatible();
 api.MapWalls();
 api.MapPasses();
 api.MapFleet();

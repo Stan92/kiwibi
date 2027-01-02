@@ -47,9 +47,10 @@ public class FavoriteTests(CloudFixture cloud)
         var user = await cloud.NewUserAsync();
         var (place, device) = await DeviceAsync(user, "Salon");
 
-        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(user, device, "switch")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(user, device, "switch")).StatusCode);   // déjà là : rien de plus
-        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(user, device, "light", Salon)).StatusCode);
+        var added = await ReadAsync<FavoriteAdded>(AddAsync(user, device, "switch"));
+        Assert.True(added.OnHome);   // l'accueil d'origine les montre tous
+        Assert.Equal(added, await ReadAsync<FavoriteAdded>(AddAsync(user, device, "switch")));   // déjà là : rien de plus
+        await ReadAsync<FavoriteAdded>(AddAsync(user, device, "light", Salon));
         foreach (var (type, element) in new (string?, string?)[] { ("drawing", null), ("inconnu", null), ("light.on", null), (null, null), ("light", "autre"), ("camera", Salon) })
             Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(user, device, type, element)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await AddAsync(user, "inconnu", "switch")).StatusCode);
@@ -63,7 +64,7 @@ public class FavoriteTests(CloudFixture cloud)
         var (member, _) = await MemberAsync(user, MemberRole.User, place);
         Assert.Empty(await ListAsync(member));
         Assert.Equal(HttpStatusCode.NotFound, (await member.DeleteAsync($"/api/favorites/{mine[0].Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(member, device, "switch")).StatusCode);   // un simple utilisateur aussi
+        await ReadAsync<FavoriteAdded>(AddAsync(member, device, "switch"));   // un simple utilisateur aussi
         Assert.Single(await ListAsync(member));
 
         Assert.Equal(HttpStatusCode.NoContent, (await user.DeleteAsync($"/api/favorites/{mine[0].Id}")).StatusCode);
@@ -89,35 +90,6 @@ public class FavoriteTests(CloudFixture cloud)
         Assert.True((await user.PutAsJsonAsync($"/api/users/{id}", new UpdateUserRequest(MemberRole.User, [salon]))).IsSuccessStatusCode);
         Assert.Equal(lamp, Assert.Single(await ListAsync(member)).DeviceId);
         Assert.Equal(HttpStatusCode.NotFound, (await AddAsync(member, elsewhere, "switch")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Chacun_range_ses_favoris_et_un_nouveau_se_met_a_la_fin()
-    {
-        var user = await cloud.NewUserAsync();
-        var (_, device) = await DeviceAsync(user, "Salon");
-        await AddAsync(user, device, "switch");
-        await AddAsync(user, device, "light", Salon);
-        await AddAsync(user, device, "reboot");
-        var ids = (await ListAsync(user)).Select(f => f.Id).ToList();
-
-        // Le dernier en tête ; le deuxième, que la liste oublie (ajouté ailleurs entre-temps), se met après. Un inconnu est ignoré.
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await user.PutAsJsonAsync("/api/favorites/order", new ArrangeFavorites([ids[2], Guid.NewGuid(), ids[0]]))).StatusCode);
-        Assert.Equal([ids[2], ids[0], ids[1]], (await ListAsync(user)).Select(f => f.Id));
-
-        await AddAsync(user, device, "drawing");   // refusé : ne compte pas
-        var (_, other) = await DeviceAsync(user, "Cave");
-        await AddAsync(user, other, "switch");
-        var now = await ListAsync(user);
-        Assert.Equal(4, now.Count);
-        Assert.Equal(other, now[^1].DeviceId);
-
-        // Un autre membre ne range que les siens.
-        var (member, _) = await MemberAsync(user, MemberRole.User, now[0].PlaceId, now[^1].PlaceId);
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await member.PutAsJsonAsync("/api/favorites/order", new ArrangeFavorites([.. now.Select(f => f.Id).Reverse()]))).StatusCode);
-        Assert.Equal(now.Select(f => f.Id), (await ListAsync(user)).Select(f => f.Id));
     }
 
     /// <summary>Un membre invité, connecté.</summary>

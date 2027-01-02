@@ -43,6 +43,9 @@ const rhythms = [
 export class MachinePage {
   /** L'appareil d'une machine déjà ajoutée. Absent : une nouvelle. */
   readonly id = input<string>();
+  /** Un modèle déjà choisi dans le catalogue, et son nom. */
+  readonly asked = input<string | undefined>(undefined, { alias: 'model' });
+  readonly called = input<string>();
 
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
@@ -172,6 +175,7 @@ export class MachinePage {
     this.join({ boxId: box.id, line: line.id });
     if (this.park.places()?.some((p) => p.id === box.placeId)) this.placeId.set(box.placeId);
     this.step.set('model');
+    if (this.asked() && !this.model()) void this.chooseModel({ id: this.asked()!, vendor: '', model: this.called() ?? '', about: '' });
   }
 
   protected async chooseModel(found: ModelFound): Promise<void> {

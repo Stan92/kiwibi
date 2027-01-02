@@ -4,7 +4,7 @@ Une ambiance règle plusieurs lampes et appareils d'un lieu, d'un seul geste : �
 
 ## Créer une ambiance
 
-Un administrateur les crée, sur l'accueil, rubrique **Ambiances**.
+Un administrateur les crée dans **Automatismes**, onglet **Ambiances**. Tant qu'il n'y en a aucune, une tuile de l'accueil le propose aussi.
 
 1. Mettez d'abord la pièce comme vous l'aimez : Kiwibi reprend les réglages du moment.
 2. Choisissez **Créer une ambiance**, puis cochez les appareils. Les lampes et les prises viennent d'abord ; le volume et le reste sont sous **Autres réglages**. **Continuer**.
@@ -15,7 +15,7 @@ Seuls les réglages dont l'appareil annonce la valeur peuvent y entrer : c'est c
 
 ## La lancer
 
-Touchez sa tuile sur l'accueil. Toute personne qui voit le lieu le peut, même un simple utilisateur.
+Touchez sa tuile sur l'accueil, ou choisissez-la dans **Automatismes**, onglet **Ambiances**. Toute personne qui voit le lieu le peut, même un simple utilisateur.
 
 Une fenêtre montre le résultat, appareil par appareil : **Fait**, **C'était déjà ainsi**, ou la raison d'un échec. Un appareil injoignable n'arrête pas les autres, et rien ne lui est envoyé plus tard.
 

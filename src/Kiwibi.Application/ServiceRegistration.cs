@@ -250,6 +250,9 @@ public static class ServiceRegistration
             });
         }
 
+        // Une machine que ce serveur ne sait pas ouvrir n'est pas promise par le catalogue.
+        var machines = !string.IsNullOrWhiteSpace(configuration["Kiwibi:Machines:ModelsUrl"]);
+        services.AddSingleton(_ => new Compatibility.CompatibleList(machines ? ModelLibrary.Known : []));
         if (configuration["Kiwibi:Machines:ModelsUrl"] is { } models && !string.IsNullOrWhiteSpace(models))
         {
             services.AddSingleton<ModelLibrary.Guard>();

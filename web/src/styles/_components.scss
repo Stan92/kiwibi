@@ -1522,47 +1522,6 @@ kiwibi-dialog > form {
 }
 .kb-timed-open { margin-top: .25rem; font-size: .875rem; }
 
-// Les favoris du tableau de bord : une petite carte chacun, côte à côte.
-.kb-favorites {
-  list-style: none;
-  margin: 0;
-  padding: 0 1rem 1rem;
-  display: grid;
-  gap: .75rem;
-  grid-template-columns: 1fr;
-}
-// Une colonne sur téléphone, deux sur tablette, trois puis quatre selon la largeur de la carte (le menu en prend une
-// part). Dès deux colonnes, toutes les cartes prennent la hauteur de la plus haute, commandes calées en bas.
-.kb-favorites-card { container-type: inline-size; }
-@container (min-width: 34rem) { .kb-favorites { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; } }
-@container (min-width: 52rem) { .kb-favorites { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (min-width: 66rem) { .kb-favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.kb-favorites-hint {
-  margin: 0 1rem .75rem;
-  padding: .5rem .75rem;
-  border-radius: 5px;
-  background: var(--kb-tint);
-  color: var(--kb-link);
-  font-size: .875rem;
-}
-.kb-favorite {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  min-width: 0;
-  padding: .75rem;
-  border: 1px solid var(--kb-border);
-  border-radius: 5px;
-  background: var(--kb-surface);
-}
-.kb-favorite-body { margin-top: auto; }
-// « Réorganiser » : des cartes réduites, avec leur poignée.
-.kb-favorites.editing {
-  grid-auto-rows: auto;
-
-  .kb-favorite { flex-direction: row; align-items: center; padding: .5rem .75rem .5rem .25rem; background: var(--kb-inset); }
-  .kb-favorite-head { flex: 1; }
-}
 .kb-grip {
   display: grid;
   place-items: center;
@@ -1578,41 +1537,6 @@ kiwibi-dialog > form {
   cursor: grab;
 
   &:hover, &:focus-visible, &:active { background: var(--kb-tint); color: var(--kb-primary); }
-}
-// Pendant le glissement : la carte suit le pointeur, droite ; sa place d'arrivée est en pointillés.
-.kb-favorite.cdk-drag-preview {
-  border-color: var(--kb-primary);
-  background: var(--kb-surface);
-  box-shadow: var(--kb-card-shadow);
-  .kb-grip { cursor: grabbing; background: var(--kb-tint); color: var(--kb-primary); }
-}
-.kb-favorite.cdk-drag-placeholder {
-  border: 2px dashed var(--kb-primary);
-  background: var(--kb-tint);
-  > * { visibility: hidden; }
-}
-.kb-favorites.cdk-drop-list-dragging .kb-favorite:not(.cdk-drag-placeholder), .kb-favorite.cdk-drag-animating {
-  transition: transform 200ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .kb-favorites.cdk-drop-list-dragging .kb-favorite, .kb-favorite.cdk-drag-animating { transition: none; }
-}
-.kb-favorite-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: .5rem;
-
-  > div { min-width: 0; }
-}
-.kb-favorite-bulb {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-
-  > div { min-width: 0; }
-
-  .form-switch .form-check-input { margin: 0; float: none; }
 }
 // Un réglage, et son bouton « … » à droite. L'étoile dit qu'il est en favori.
 .kb-setting-row {
@@ -2050,11 +1974,9 @@ kiwibi-dialog > form {
 }
 
 // Rien à dire : pas d'espace vide à la place de la carte.
-kiwibi-watch, kiwibi-unusual, kiwibi-absence, kiwibi-favorites { &:empty { display: none; } }
+kiwibi-watch, kiwibi-unusual, kiwibi-absence, kiwibi-arrange-invite { &:empty { display: none; } }
 
-// Une carte par pièce : son titre s'ouvre, ses lampes se commandent.
 // Les modes de la maison : quatre boutons côte à côte, le mode en cours en couleur.
-.kb-mode-list { display: grid; gap: 1rem; &:empty { display: none; } .kb-head { padding: 0; } }
 .kb-modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2100,7 +2022,7 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
 
   .btn { display: grid; justify-items: center; gap: .25rem; min-height: 5.25rem; align-content: center; font-size: 1.25rem; font-weight: 600; }
 }
-// Les ambiances de l'accueil : deux par ligne sur téléphone, toute la tuile se touche.
+// Les ambiances : deux par ligne sur téléphone, toute la tuile se touche.
 .kb-scenes {
   display: grid;
   gap: .75rem;
@@ -2176,12 +2098,7 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
   &.failed { color: var(--kb-alert); }
 }
 
-.kb-rooms {
-  display: grid;
-  gap: .75rem;
-  align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-}
+// Une pièce de l'accueil : son titre s'ouvre, ses lampes se commandent.
 .kb-room-head {
   display: flex;
   align-items: center;
@@ -2301,7 +2218,72 @@ kiwibi-mode-fields .kb-modes { grid-template-columns: repeat(2, minmax(0, 1fr));
   max-width: 54rem;
   margin-inline: auto;
 }
-.kb-guide-none { grid-column: 1 / -1; margin: 0; }
+// Le catalogue des appareils : une réponse a toujours son dessin et ses mots.
+.kb-works {
+  display: inline-flex;
+  align-items: center;
+  gap: .4375rem;
+  font-weight: 600;
+
+  &.tried { color: var(--kb-online); }
+  &.should { color: var(--kb-link); }
+  &.computer { color: var(--kb-warn); }
+  &.no { color: var(--kb-muted); }
+}
+.kb-hits {
+  overflow: hidden;
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 12px;
+
+  > * {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .125rem .875rem;
+    width: 100%;
+    padding: .75rem .875rem;
+    text-align: left;
+    text-decoration: none;
+    color: var(--kb-text);
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--kb-border);
+
+    &:first-child { border-top: 0; }
+    &:hover { background: var(--kb-tint); }
+    &:focus-visible { outline-offset: -2px; }
+  }
+  strong, small { display: block; overflow-wrap: anywhere; }
+  small { color: var(--kb-muted); }
+  .kb-works { font-size: .875rem; }
+  // Étroit, une fenêtre ou un téléphone : la réponse passe sous le nom.
+  .modal-body & > * { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .modal-body & kiwibi-answer { grid-area: 2 / 2; }
+  .modal-body & .kb-kind { grid-row: 1 / 3; }
+  .modal-body & .bi-chevron-right { grid-area: 1 / 3 / 3; }
+  @media (max-width: 767.98px) {
+    > * { grid-template-columns: auto minmax(0, 1fr) auto; }
+    kiwibi-answer { grid-area: 2 / 2; }
+    .kb-kind { grid-row: 1 / 3; }
+    .bi-chevron-right { grid-area: 1 / 3 / 3; }
+  }
+}
+.kb-compatible {
+  border-left: .3125rem solid var(--kb-muted);
+  &.tried { border-left-color: var(--kb-online); }
+  &.should { border-left-color: var(--kb-link); }
+  &.computer { border-left-color: var(--kb-warn); }
+}
+.kb-does {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  .bi { margin-right: .5rem; color: var(--kb-online); }
+}
 .kb-guide-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .kb-guide-care { background: var(--kb-warn-tint); .bi { color: var(--kb-warn); } }
 .kb-guide .kb-guide-rail { margin: 0; }

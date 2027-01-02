@@ -22,7 +22,7 @@ You need to be an administrator.
 
 ## 1. Installing the box
 
-Open **Help**, then **A Modbus machine**. The guide gives you the commands to copy one by one, from connecting the adapter to starting the box. The box then shows up in **Devices**, online.
+Open **Help**, then **Modbus machine**. The guide gives you the commands to copy one by one, from connecting the adapter to starting the box. The box then shows up in **Devices**, online.
 
 One box can read several machines.
 

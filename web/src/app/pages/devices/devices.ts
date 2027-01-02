@@ -20,6 +20,7 @@ import { Pager } from '../../shared/pager';
 import { SearchBox } from '../../shared/search-box';
 import { Tab, TabBar } from '../../shared/tab-bar';
 import { Tidy } from '../rooms/tidy';
+import { CompatibleActions } from '../compatible/compatible-actions';
 import { SensorActions } from '../sensors/sensor-actions';
 import { SensorList } from '../sensors/sensor-list';
 import { Sensors } from '../../core/sensors';
@@ -214,10 +215,16 @@ export class Devices {
     void this.router.navigate([], { queryParams: { place: place || null, room: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
+  private readonly compatible = inject(CompatibleActions);
+
   /** Sans capteur du commerce ni boîtier, il n'y a qu'une chose à ajouter : une carte. */
   protected async add(): Promise<void> {
-    const choice = this.sensors.open() || this.boxes.all()?.length ? await this.sensorActions.choose() : 'card';
-    if (choice === 'card') await this.run(this.actions.edit(null));
+    const { choice, found, heard } = this.sensors.open() || this.boxes.all()?.length ? await this.sensorActions.choose() : { choice: 'card', found: null, heard: null };
+    if (found && found.entry !== 'card' || heard) {
+      const added = found ? await this.compatible.add(found) : await this.compatible.start(heard!);
+      if (added === 'sensor') this.open('sensors');
+      else if (added) this.reload();
+    } else if (found || choice === 'card') await this.run(this.actions.edit(null));
     else if (choice === 'zigbee') await this.run(this.sensorActions.addHome());
     else if (choice === 'machine') await this.router.navigate(['/machines/new']);
     else if (choice === 'sensor' && (await this.sensorActions.add())) this.open('sensors');

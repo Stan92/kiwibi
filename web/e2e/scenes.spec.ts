@@ -18,7 +18,7 @@ test('une ambiance part toute seule, à une heure ou dans un scénario', async (
     await page.goto('/dashboard');
     await expect(page.getByRole('switch', { name: 'Salon : marche ou arrêt' })).toBeChecked({ timeout: 30_000 });
     // Créée à l'écran : on y prend la lampe telle qu'elle est.
-    await page.getByRole('region', { name: 'Ambiances' }).getByRole('button', { name: /Créer une ambiance/ }).click();
+    await page.getByRole('button', { name: /Créer une ambiance/ }).click();
     await dialog.getByRole('checkbox', { name: /^Salon/ }).check();
     await dialog.getByRole('button', { name: 'Continuer' }).click();
     await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -72,7 +72,7 @@ test('une ambiance part toute seule, à une heure ou dans un scénario', async (
     await expect(page.getByRole('listitem', { name: 'Le soir' })).toBeVisible();
 
     // La supprimer dit ce qui s'arrêtera.
-    await page.goto('/dashboard');
+    await page.goto('/automations?tab=scenes');
     await page.getByRole('button', { name: 'Autres actions pour Soirée film' }).click();
     await page.getByRole('button', { name: 'Mettre Soirée film à la corbeille' }).click();
     await expect(dialog).toContainText("2 automatismes la lancent et s'arrêteront : « Le soir » et Lancer l'ambiance : Soirée film (tous les jours à 21:00).");
@@ -94,10 +94,9 @@ test('une ambiance se crée des réglages du moment, se lance, et se remet comme
     await expect(lamp).toBeChecked({ timeout: 30_000 });
 
     // Quels appareils : l'ampoule telle qu'elle est.
-    const scenes = page.getByRole('region', { name: 'Ambiances' });
-    await expect(scenes).toContainText("Plusieurs lampes et appareils réglés d'un seul geste.");
+    await expect(page.getByRole('listitem', { name: 'Créer une ambiance' })).toContainText("Plusieurs lampes et appareils réglés d'un seul geste.");
     await shot(page, 'ambiances-vide');
-    await scenes.getByRole('button', { name: /Créer une ambiance/ }).click();
+    await page.getByRole('button', { name: /Créer une ambiance/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: 'Continuer' })).toBeDisabled();
     const line = dialog.getByRole('checkbox', { name: /^Salon/ });
@@ -130,7 +129,7 @@ test('une ambiance se crée des réglages du moment, se lance, et se remet comme
     await expect(lamp).not.toBeChecked({ timeout: 15_000 });
 
     // Remise comme avant depuis la tuile, puis plus rien à remettre.
-    const back = scenes.getByRole('button', { name: '« Au lit » : remettre comme avant' });
+    const back = page.getByRole('listitem', { name: 'Au lit' }).getByRole('button', { name: '« Au lit » : remettre comme avant' });
     await expect(back).toBeVisible();
     await shot(page, 'ambiances-tuile');
     await back.click();
@@ -141,6 +140,8 @@ test('une ambiance se crée des réglages du moment, se lance, et se remet comme
     await expect(back).toHaveCount(0);
 
     // Modifiée, elle garde ce qui avait été choisi ; supprimée, « Annuler » la rend.
+    await page.goto('/automations?tab=scenes');
+    const scenes = page.getByRole('region', { name: 'Ambiances' });
     const more = scenes.getByRole('button', { name: 'Autres actions pour Au lit' });
     await more.click();
     await page.getByRole('button', { name: 'Modifier Au lit' }).click();
@@ -175,7 +176,7 @@ test("Kiwa prépare une ambiance : rien ne part avant l'accord", async ({ page }
     const lamp = page.getByRole('switch', { name: 'Salon : marche ou arrêt' });
     await expect(lamp).toBeChecked({ timeout: 30_000 });
     // Prise telle qu'elle est, la lampe est ensuite éteinte : l'ambiance la rallumera.
-    await page.getByRole('region', { name: 'Ambiances' }).getByRole('button', { name: /Créer une ambiance/ }).click();
+    await page.getByRole('button', { name: /Créer une ambiance/ }).click();
     await dialog.getByRole('checkbox', { name: /^Salon/ }).check();
     await dialog.getByRole('button', { name: 'Continuer' }).click();
     await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();

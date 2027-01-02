@@ -1,6 +1,7 @@
 import { FirstSteps } from '../pages/dashboard/first-steps';
 import { Alert, Comparison } from './alerts';
 import { DeviceElement } from './elements';
+import { HomeLayout } from './home-layout';
 import { DeviceKind } from './models';
 
 /** Ce qui demande de l'attention. Tout est vide : tout va bien. */
@@ -68,6 +69,19 @@ export interface Unusual {
   since: string;
 }
 
+/** Un appareil dont un widget montre une mesure, ou la dernière photo. */
+export interface HomeDevice {
+  id: string;
+  name: string;
+  placeId: string;
+  online: boolean;
+  contractAt: string | null;
+  latest: Reading[];
+  /** Null s'il n'y a pas de photo, ou si aucun widget ne la montre. */
+  photoId?: string | null;
+  photoAt?: string | null;
+}
+
 export interface Home {
   /** Les cartes qui devraient répondre, et parmi elles celles qui répondent. */
   expected: number;
@@ -80,4 +94,8 @@ export interface Home {
   unusual: Unusual[];
   /** Tant qu'aucune carte du compte n'a été vue, pour qui peut la brancher. */
   firstSteps: FirstSteps | null;
+  /** L'accueil que la personne s'est composé ; null : celui d'origine. */
+  layout?: HomeLayout | null;
+  /** Les appareils que ses widgets montrent. */
+  devices?: HomeDevice[] | null;
 }

@@ -13,7 +13,6 @@ using Kiwibi.Application.Weather;
 using Kiwibi.Core.Cameras;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Walls;
-using Kiwibi.Core.Weather;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -449,9 +448,6 @@ public sealed class GetWallWeatherHandler(KiwibiDbContext db, CurrentAccount cur
         if (current.Wall is not { } session || weather is null) return null;
         var widgets = await db.WallScreens.Where(w => w.Id == session.Id).Select(w => w.Widgets).SingleAsync(stop);
         if (widgets.All(w => w.Kind != WidgetKind.Weather)) return null;
-        var place = await db.Places.Where(p => p.Latitude != null && p.Longitude != null).OrderBy(p => p.Name)
-            .Select(p => new { p.Latitude, p.Longitude }).FirstOrDefaultAsync(stop);
-        if (place is null) return null;
-        return await weather.ForecastAsync(WeatherCodes.Blur(place.Latitude!.Value), WeatherCodes.Blur(place.Longitude!.Value), stop);
+        return await weather.FirstAsync(db.Places, stop);
     }
 }

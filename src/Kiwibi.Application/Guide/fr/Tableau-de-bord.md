@@ -32,14 +32,51 @@ Une guirlande rangée jusqu'à l'an prochain n'est pas en panne. À côté d'un 
 
 > Partout ailleurs, l'appareil reste « Hors ligne », et vos règles d'alerte continuent.
 
-## Les ambiances
+## Vos widgets
 
-Plusieurs lampes et appareils réglés d'un seul geste : « Soirée film », « Bonne nuit »… Voir Les ambiances.
+Sous cette première carte, l'accueil est fait de **widgets** : une ambiance, une lampe, une pièce, la météo… Chacun compose le sien, et le retrouve sur son téléphone comme sur son ordinateur. Le vôtre ne change rien pour les autres membres du compte.
 
-## Le mode de la maison, et les questions
+Tant que vous n'avez rien choisi, Kiwibi montre le mode de la maison, vos ambiances, vos favoris, vos pièces et ce qui s'est passé aujourd'hui.
 
-- **Présent**, **Absent**, **Nuit**, **Vacances** : quatre boutons, si un administrateur a allumé les modes de la maison.
-- Quand un scénario demande d'abord, sa question reste ici jusqu'à la réponse ou la fin du délai. Touchez **Répondre**.
+Le trait de couleur en haut d'un widget dit ce qu'il est : violet, la maison et les ambiances ; bleu, un appareil ; turquoise, une pièce ; gris, une information à lire. La légende est en bas de la page.
+
+### Composer son accueil
+
+1. Choisissez **Personnaliser**. Les widgets se réduisent à leur nom : rien ne peut partir par erreur.
+2. Choisissez **Choisir les widgets**, et cochez ceux que vous voulez voir.
+3. Faites glisser un widget par sa poignée **⠿**. Sur un téléphone, appuyez un court instant avant de glisser. Les pointillés montrent où il ira.
+4. Le bouton **⋮** d'un widget change sa taille, ou le retire de votre accueil.
+5. **Terminé** garde votre accueil ; **Annuler** le laisse comme avant.
+
+Au clavier : avancez avec Tab jusqu'à la poignée, puis déplacez le widget avec les flèches.
+
+Pour les ambiances, les favoris et les pièces, **Tous, et les prochains** les montre tous, et ajoutera les nouveaux tout seul. Éteignez-le pour n'en garder que certains.
+
+Kiwibi range les widgets sans laisser de vide : l'un d'eux peut donc être un peu plus grand, ou un peu plus haut dans la page, que ce que vous avez choisi.
+
+**Revenir à l'accueil d'origine** efface vos choix.
+
+> Retirer un widget ne fait taire personne : une pièce absente de l'accueil garde ses alertes. **À regarder** reste toujours en haut, pour ne jamais en manquer une.
+
+### Ce que l'on peut y mettre
+
+| Widget | Ce qu'il montre |
+|---|---|
+| Mode de la maison | **Présent**, **Absent**, **Nuit**, **Vacances**, si un administrateur a allumé les modes |
+| Une ambiance | « Soirée film », « Bonne nuit »… à lancer d'un geste |
+| Un favori | une lampe, un réglage ou un bouton, à commander sur place |
+| Une pièce | sa température, son humidité et ce qui s'y allume |
+| La météo | celle d'un lieu placé sur la carte |
+| Une mesure | en grand, ou en courbe sur 24 heures |
+| La dernière photo | celle d'une caméra |
+| La carte | vos lieux ; la toucher ouvre Lieux et carte |
+| Aujourd'hui | ce qui s'est passé depuis ce matin |
+
+48 widgets au plus.
+
+## Les questions de Kiwibi
+
+Quand un scénario demande d'abord, sa question reste en haut de l'accueil jusqu'à la réponse ou la fin du délai. Touchez **Répondre**.
 
 ## Pendant votre absence
 
@@ -59,21 +96,9 @@ Chaque personne a ses propres favoris. Les vôtres ne changent rien pour les aut
 2. À côté du réglage voulu, ouvrez le menu **⋮**, puis **Ajouter aux favoris**. Une étoile marque le réglage.
 3. Pour une ampoule d'une passerelle, ouvrez le menu **⋮** de l'ampoule, puis **Ajouter aux favoris**.
 
-Le nouveau favori se place à la fin. Pour le retirer, touchez son étoile sur l'accueil, ou choisissez **Retirer des favoris** dans le même menu.
+Le nouveau favori arrive à la fin de votre accueil. Si vous avez choisi de n'en montrer que certains, le message propose **Mettre sur mon accueil**. Pour l'enlever des favoris, choisissez **Retirer des favoris** dans le même menu.
 
 > Si l'appareil est hors ligne, son favori reste affiché mais grisé. Un réglage trop grand pour une petite carte (un message avec titre et texte, un dessin) s'ouvre dans une fenêtre.
-
-### Changer l'ordre
-
-Dès qu'il y a deux favoris, le bouton **Réorganiser** apparaît.
-
-1. Choisissez **Réorganiser**. Les cartes se réduisent à leur nom : rien ne peut partir par erreur.
-2. Faites glisser une carte par sa poignée **⠿**. Sur un téléphone, appuyez un court instant avant de glisser.
-3. Choisissez **Terminé** pour garder le nouvel ordre, ou **Annuler**.
-
-Au clavier : avancez avec Tab jusqu'à la poignée, puis déplacez la carte avec les flèches.
-
-L'ordre est gardé par Kiwibi : vous le retrouvez sur tous vos appareils.
 
 ## Mes pièces
 
@@ -86,13 +111,13 @@ Une carte par pièce, avec :
 
 **Éteindre les lumières** éteint d'un coup toutes les lumières allumées de la pièce. Les prises, le chauffage et l'arrosage ne sont pas touchés. Ce bouton apparaît dès que la pièce a deux lumières ; il est réservé aux administrateurs.
 
-Quatre éléments au plus par carte. Toucher le nom de la pièce ouvre la liste de ses appareils.
+Trois éléments au plus par carte. Toucher le nom de la pièce ouvre la liste de ses appareils.
 
 Tant que vous n'avez pas de pièce, l'accueil montre une carte par lieu. Pour en créer : Ranger ses appareils par pièce.
 
 ## Ce qui s'est passé aujourd'hui
 
-En bas, une ligne donne le dernier événement du jour. Touchez-la pour voir les dix derniers : une porte ouverte, un mouvement, un appareil revenu en ligne… La cloche de la barre du haut ouvre la suite.
+Le widget **Aujourd'hui** donne les derniers événements du jour : une porte ouverte, un mouvement, un appareil revenu en ligne… La cloche de la barre du haut ouvre la suite.
 
 ## La page Problèmes
 

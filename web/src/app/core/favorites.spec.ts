@@ -6,13 +6,14 @@ import { Toasts } from './toasts';
 
 const lamp: Favorite = {
   id: 'f1', deviceId: 'd1', deviceName: 'Lampe', placeId: 'p1', online: true, contractAt: null, state: {},
-  type: 'switch', elementId: null, element: null,
+  type: 'switch', elementId: null, element: null, kind: { category: 'light', icon: 'bi-lightbulb', color: 'switch' },
 };
 
 describe('Favorites', () => {
   let http: HttpTestingController;
   let favorites: Favorites;
   const said: string[] = [];
+  let offered: { run: () => unknown } | null = null;
 
   const settle = async () => {
     TestBed.tick();
@@ -25,7 +26,7 @@ describe('Favorites', () => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
-        { provide: Toasts, useValue: { success: (t: string) => said.push(t), failure: (t: string) => said.push(`! ${t}`) } },
+        { provide: Toasts, useValue: { success: (t: string) => said.push(t), failure: (t: string) => said.push(`! ${t}`), offer: (t: string, action: { run: () => unknown }) => { said.push(t); offered = action; } } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -53,8 +54,19 @@ describe('Favorites', () => {
     const adding = favorites.toggle('d1', 'light', 'salon', 'Salon');
     const sent = http.expectOne({ method: 'POST', url: '/api/favorites' });
     expect(sent.request.body).toEqual({ deviceId: 'd1', type: 'light', element: 'salon' });
-    sent.flush(null);
+    sent.flush({ id: 'f2', onHome: true });
     await adding;
+    expect(offered).toBeNull();
     expect(said).toEqual(['« Marche ou arrêt » retiré des favoris', '« Salon » ajouté aux favoris']);
+  });
+
+  it("propose de le mettre sur l'accueil à qui choisit ses favoris un par un", async () => {
+    const adding = favorites.toggle('d1', 'light', 'salon', 'Salon');
+    http.expectOne({ method: 'POST', url: '/api/favorites' }).flush({ id: 'f2', onHome: false });
+    await adding;
+    offered!.run();
+    http.expectOne({ method: 'POST', url: '/api/me/home/favorites/f2' }).flush(null);
+    await settle();
+    expect(said).toEqual(['« Salon » ajouté aux favoris', '« Salon » est sur votre accueil']);
   });
 });

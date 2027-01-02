@@ -76,6 +76,20 @@ test('un Zigbee2MQTT fait entrer ses appareils, et ils se commandent', async ({ 
     await expect(things.getByRole('listitem')).toHaveCount(3);
     await expect(things.getByRole('button', { name: /^Ajouter \d+ appareils$/ })).toBeVisible();
     await shot('maison');
+
+    // L'antenne est là : depuis le catalogue, il ne reste qu'à présenter l'appareil.
+    const home = page.url();
+    await page.goto('/help?q=nous p3z');
+    await page.getByRole('button', { name: /Nous P3Z/ }).click();
+    await expect(page.getByText("Vous avez déjà tout ce qu'il faut.")).toBeVisible();
+    await page.getByRole('button', { name: "L'ajouter" }).click();
+    const pairing = page.getByRole('dialog', { name: 'Mettez-le en appairage' });
+    await expect(pairing.getByRole('status')).toContainText('à ajouter.');
+    await shot('appairage');
+    await pairing.getByRole('button', { name: 'Choisir' }).click();
+    await expect(page.getByRole('dialog', { name: 'Zigbee du bas' })).toBeVisible();
+    await page.goto(home);
+    await expect(things.getByRole('listitem')).toHaveCount(3);
   } finally {
     stop();
   }

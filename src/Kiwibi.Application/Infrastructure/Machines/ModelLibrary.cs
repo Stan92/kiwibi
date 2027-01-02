@@ -31,6 +31,9 @@ public sealed class ModelLibrary(HttpClient http, ModelLibrary.Guard guard) : IM
             .Select(p => new Entry(p[0], p[1], p[2], p[3], p[4], int.Parse(p[5]), p[6]))];
     });
 
+    /// <summary>Toute la liste, pour le catalogue des appareils.</summary>
+    public static IReadOnlyList<ModelFound> Known => [.. All.Value.Select(e => new ModelFound(e.Id, e.Vendor, e.Model, e.About))];
+
     public int Count => All.Value.Length;
 
     public List<ModelFound> Search(string text, int most) =>
