@@ -1,7 +1,9 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input, linkedSignal, model } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import { filter, firstValueFrom } from 'rxjs';
 import { delayText } from '../../core/alerts';
 import { dateTime } from '../../core/format';
 import { latest } from '../../core/latest';
@@ -107,6 +109,11 @@ export class SilenceFields {
   });
   private readonly found = httpResource<Sign[]>(() => (this.where() ? { url: '/api/alert-rules/signs', params: this.where()! } : undefined));
   protected readonly signs = latest(this.found, computed(() => JSON.stringify(this.where())));
+  private readonly listed = toObservable(computed(() => !this.where() || !!this.signs() || this.found.status() === 'error'));
+  /** La liste de cet endroit est lue : avant, enregistrer partirait sans aucun signe. */
+  settled(): Promise<boolean> {
+    return firstValueFrom(this.listed.pipe(filter((listed) => listed)));
+  }
 
   protected readonly other = linkedSignal<boolean, boolean>({
     source: () => !silenceSpans.some((hours) => hours * 60 === this.minutes()), computation: (odd, before) => before?.value || odd,
