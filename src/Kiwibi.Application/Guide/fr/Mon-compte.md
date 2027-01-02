@@ -21,7 +21,7 @@ La page est découpée en rubriques.
 
 ## Applications et IA
 
-- **Intelligence artificielle** (super administrateur seulement) : la clé Claude (Anthropic) ou OpenAI du compte. Avec une clé, les fonctions d'IA de Kiwibi s'ouvrent à tous les utilisateurs du compte ; leur usage est facturé par ce service, sur votre compte chez lui. Kiwibi vérifie la clé, la chiffre et ne la montre plus ; la carte affiche la consommation du mois. Elle permet aussi d'autoriser, pour tout le compte, l'envoi des commandes de l'assistant sans accord.
+- **Intelligence artificielle** (super administrateur seulement) : la clé Claude (Anthropic) ou OpenAI du compte. Avec une clé, les fonctions d'IA de Kiwibi s'ouvrent à tous les utilisateurs du compte ; leur usage est facturé par ce service, sur votre compte chez lui. Ou bien **votre propre IA**, à l'adresse que vous donnez : elle est alors la seule à répondre (voir Kiwa). Kiwibi vérifie la clé, la chiffre et ne la montre plus ; la carte affiche la consommation du mois. Elle permet aussi d'autoriser, pour tout le compte, l'envoi des commandes de l'assistant sans accord.
 - **Assistant** (quand Kiwa est ouvert) : **L'assistant s'adresse à vous** **en vous vouvoyant** ou **en vous tutoyant** (proposé seulement quand Kiwibi est en français). Ce choix ne vaut que pour vous. Un administrateur ou le super administrateur peut aussi, si le super administrateur le permet, demander que les commandes qu'il demande à l'assistant partent sans attendre son accord : seulement tout de suite, vers un appareil en ligne et utilisable par l'assistant, et jamais une commande qui demande confirmation. Voir Kiwa.
 - **Applications reliées** : relier Kiwibi à Claude. Voir Intégrations.
 

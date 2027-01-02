@@ -134,6 +134,25 @@ Kiwa relies on an AI service: **Claude** (Anthropic) or **OpenAI**. The account'
 
 Kiwibi checks the key with the service, encrypts it and never shows it again: only its last four characters stay visible. **Replace** and **Remove** change it or forget it. Removing a key in Kiwibi does not revoke it with the service: delete it there too.
 
+## Your own AI
+
+If you don't want to send anything to Claude or OpenAI, Kiwa can use an AI service you choose: on a server of yours, or with a hosting company. It must speak like OpenAI, which Ollama, vLLM and Mistral do.
+
+1. In the same card, click **Use your own AI**.
+2. Give the **service address** (it often ends with `/v1`) and its key, if it requires one, then **Look for models**.
+3. Choose a **model**, type your password, then **Test and save**. The test can take nearly a minute; none of your data is sent.
+
+Once in use, **it is the only one that answers**. If it is down, Kiwa says so: your questions never go to Claude or OpenAI, even if their keys are saved. To go back, click **Remove**.
+
+If the test fails, Kiwibi says why:
+
+| Message | What to do |
+|---|---|
+| The model lost the beginning of the text | Give it at least 32,000 tokens of context. With Ollama: `OLLAMA_CONTEXT_LENGTH=32768`, then restart it. |
+| It can't call tools | Choose a model that can. With vLLM, start it with `--enable-auto-tool-choice` and `--tool-call-parser`. |
+| It is too slow | A real graphics card is needed: each question sends about 20,000 tokens. |
+| The server isn't answering | It must be reachable from the Internet, over `https://`, unless Kiwibi is installed at your site and this setting is allowed. |
+
 With both keys, Kiwibi picks the service according to the need, and switches to the other if one refuses. Without a key, the **Assistant** button does not appear.
 
 ### The monthly cap

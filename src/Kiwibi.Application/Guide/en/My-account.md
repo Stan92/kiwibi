@@ -21,7 +21,7 @@ The page is split into sections.
 
 ## Apps and AI
 
-- **Artificial intelligence** (super administrator only): the account's Claude (Anthropic) or OpenAI key. With a key, Kiwibi's AI features open to every user of the account; their use is billed by that service, on your account with them. Kiwibi checks the key, encrypts it and never shows it again; the card shows this month's usage. It also lets you allow, for the whole account, assistant commands to be sent without approval.
+- **Artificial intelligence** (super administrator only): the account's Claude (Anthropic) or OpenAI key. With a key, Kiwibi's AI features open to every user of the account; their use is billed by that service, on your account with them. Or **your own AI**, at the address you give: it is then the only one that answers (see Kiwa). Kiwibi checks the key, encrypts it and never shows it again; the card shows this month's usage. It also lets you allow, for the whole account, assistant commands to be sent without approval.
 - **Assistant** (when Kiwa is available): in English, this card only holds the choice to send commands without being asked, so it does not appear for a plain user. (In French, it also offers whether Kiwa says "vous" or "tu".) An administrator or the super administrator can, if the super administrator allows it, have the commands they ask the assistant for sent without waiting for their approval: only right away, to an online device available to the assistant, and never a command that asks for confirmation. See Kiwa.
 - **Linked apps**: link Kiwibi to Claude. See Integrations.
 
