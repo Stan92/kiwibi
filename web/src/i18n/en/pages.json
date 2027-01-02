@@ -1,4 +1,9 @@
 {
+  "Quand prévenir ?": "When to alert?",
+  "Seulement si ça dure": "Only if it lasts",
+  "Même un instant": "Even for a moment",
+  "Une porte de frigo ouverte un instant ne dérange personne.": "A fridge door opened for a moment bothers no one.",
+  "Dès que ça dépasse, même si la mesure est déjà revenue à la normale.": "As soon as it is crossed, even if the reading is already back to normal.",
   "00:00": "12 AM",
   "12:00": "12 PM",
   "24:00": "12 AM",
@@ -47,7 +52,6 @@
   "Surveiller": "Watch",
   "Le décompte commence quand Kiwibi voit l'état changer. Si l'appareil est hors ligne, l'alerte attend son retour.": "The countdown starts when Kiwibi sees the state change. If the device is offline, the alert waits for it to come back.",
   "Pendant plus de (minutes)": "For more than (minutes)",
-  "0 : dès le premier dépassement.": "0: as soon as it is first crossed.",
   "Événement": "Event",
   "Les répétitions dans le quart d'heure suivant ne préviennent pas de nouveau.": "Repeats within the next 15 minutes don't notify again.",
   "Après une absence de plus de (minutes)": "After being away for more than (minutes)",

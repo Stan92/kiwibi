@@ -88,6 +88,25 @@ public sealed class AlertWatcher(
             && latest![d.Id].Any(l => l.Metric == BatteryReader.Metric)).Select(d => d.Id)];
         var ends = powered.Length == 0 ? [] : await batteries.ReadAsync(powered, now, stop);
         var opened = new List<(Alert Alert, Watched Device)>();
+        var past = new PastMeasures(db, now);
+        var late = await db.LateReadings.AsNoTracking().ToDictionaryAsync(l => l.DeviceId, stop);
+        // Toutes arrivées : elles sont relues une fois, puis oubliées.
+        var settledNow = late.Values.Where(l => now - l.LastAt >= LateReadings.Settle).ToList();
+        foreach (var settled in settledNow)
+        {
+            late.Remove(settled.DeviceId);
+            if (devices.Find(d => d.Id == settled.DeviceId) is not { } back) continue;
+            foreach (var rule in rules.Where(r => r.Kind == AlertKind.Measure && Covers(r, back)))
+            {
+                var (told, ongoing) = await past.ReplayAsync(rule, back.Id, back.Online, settled, current.GetValueOrDefault((rule.Id, back.Id, null)), stop);
+                if (told is not null)
+                {
+                    opened.Add((told, back));
+                    changed.Add((back.PlaceId, back.Id));
+                }
+                if (ongoing is not null) current[(rule.Id, back.Id, null)] = ongoing;
+            }
+        }
 
         foreach (var rule in rules)
         {
@@ -119,7 +138,7 @@ public sealed class AlertWatcher(
                 {
                     // Un appareil jamais vu n'est pas encore installé : ce n'est pas une panne.
                     AlertKind.Offline => (!device.Online && device.LastSeenAt is not null, device.LastSeenAt ?? now, null),
-                    AlertKind.Measure => Measure(rule, device, latest!, now),
+                    AlertKind.Measure => Measure(rule, device, latest!, late.GetValueOrDefault(device.Id), alert, now),
                     AlertKind.Change => Change(rule, device, moves, wasOpen, now),
                     AlertKind.Battery => Battery(rule, ends.GetValueOrDefault(device.Id), latest![device.Id], alert, now),
                     _ => (seen > 0 || (alert is not null && now - alert.LastAt < EventHold), now, null),
@@ -148,6 +167,17 @@ public sealed class AlertWatcher(
                 if (wasOpen != (alert?.OpenedAt is not null && alert.ClosedAt is null))
                     changed.Add((device.PlaceId, device.Id));
             }
+            // « Même un instant » : ce qui a dépassé et est revenu entre deux passages.
+            if (rule is { Kind: AlertKind.Measure, Minutes: 0 })
+                foreach (var spike in await past.SpikesAsync(rule,
+                    [.. devices.Where(d => Covers(rule, d) && !late.ContainsKey(d.Id) && !current.ContainsKey((rule.Id, d.Id, null))
+                        && opened.All(o => o.Alert.RuleId != rule.Id || o.Device.Id != d.Id)).Select(d => d.Id)],
+                    id => devices.Exists(d => d.Id == id && d.Online), stop))
+                {
+                    var where = devices.Find(d => d.Id == spike.DeviceId)!;
+                    opened.Add((spike, where));
+                    changed.Add((where.PlaceId, where.Id));
+                }
             // Sorti de la pièce ou du lieu : la règle ne le regarde plus.
             foreach (var left in current.Values.Where(a => a.RuleId == rule.Id && devices.Find(d => d.Id == a.DeviceId) is { } d && !Covers(rule, d)))
                 if (End(db, left, now)) changed.Add((devices.Find(d => d.Id == left.DeviceId)!.PlaceId, left.DeviceId));
@@ -157,6 +187,9 @@ public sealed class AlertWatcher(
         var fallenAt = await GroupAsync(db, current.Values, opened, devices, shared, now, changed, stop);
         if (mails is not null) await PlanMailsAsync(db, opened, fallenAt, now, stop);
         await db.SaveChangesAsync(stop);
+        // Après seulement : relues deux fois, elles ne préviennent qu'une. D'autres arrivées entre-temps le seront au prochain passage.
+        foreach (var settled in settledNow)
+            await db.LateReadings.Where(l => l.DeviceId == settled.DeviceId && l.LastAt == settled.LastAt).ExecuteDeleteAsync(stop);
         return changed;
     }
 
@@ -337,10 +370,12 @@ public sealed class AlertWatcher(
     }
 
     private static (bool Active, DateTimeOffset Since, double? Value) Measure(
-        AlertRule rule, Watched device, ILookup<string, LatestValue> latest, DateTimeOffset now)
+        AlertRule rule, Watched device, ILookup<string, LatestValue> latest, LateReading? late, Alert? alert, DateTimeOffset now)
     {
         // Hors ligne, la dernière valeur est ancienne : elle ne prouve plus rien.
         if (!device.Online) return (false, now, null);
+        // Elle envoie ce qu'elle avait gardé : on ne conclut rien avant d'avoir tout reçu.
+        if (latest[device.Id].Any(l => Thresholds.Covers(rule.Signal!, l.Metric) && late.IsPast(l.At))) return (alert is not null, now, null);
         var passed = rule.Passed(latest[device.Id]);
         return passed.Count == 0 ? (false, now, null) : (true, now, rule.Comparison == Comparison.Above ? passed.Max() : passed.Min());
     }

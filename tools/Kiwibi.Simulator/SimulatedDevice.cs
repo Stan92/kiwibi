@@ -151,9 +151,9 @@ public sealed class SimulatedDevice(string id, string key, string host, int port
     }
 
     /// <summary>Envoie une mesure. Hors ligne, elle est seulement gardée.</summary>
-    public Task MeasureAsync(Dictionary<string, double> values, CancellationToken stop = default)
+    public Task MeasureAsync(Dictionary<string, double> values, CancellationToken stop = default, DateTimeOffset? at = null)
     {
-        var telemetry = new Telemetry(Guid.CreateVersion7().ToString("N"), DateTimeOffset.UtcNow, values);
+        var telemetry = new Telemetry(Guid.CreateVersion7().ToString("N"), at ?? DateTimeOffset.UtcNow, values);
         _waiting[telemetry.Id] = telemetry;
         return _client.IsConnected ? PublishAsync(_topics.Telemetry(id), telemetry, false, stop) : Task.CompletedTask;
     }

@@ -1341,6 +1341,33 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("HomeOrders");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.LateReading", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FirstAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("From")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("LastAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("To")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("DeviceId");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("LateReadings");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.LatestValue", b =>
                 {
                     b.Property<string>("DeviceId")
@@ -4061,6 +4088,21 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasOne("Kiwibi.Application.Domain.Sensor", null)
                         .WithMany()
                         .HasForeignKey("HomeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.LateReading", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kiwibi.Application.Domain.Device", null)
+                        .WithOne()
+                        .HasForeignKey("Kiwibi.Application.Domain.LateReading", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

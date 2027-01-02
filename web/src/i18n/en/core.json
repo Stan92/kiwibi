@@ -1,4 +1,5 @@
 {
+  "{{name}} : jusqu'à {{value}} (seuil : {{limit}})": "{{name}}: up to {{value}} (threshold: {{limit}})",
   "Lecture du guide…": "Reading the guide…",
   "Préparation du message…": "Preparing the message…",
   "Appareil hors ligne": "Device offline",

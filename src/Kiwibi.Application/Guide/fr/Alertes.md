@@ -8,7 +8,7 @@ Une **règle d'alerte** dit à Kiwibi quand vous prévenir : une carte qui ne r�
 
 | De quoi voulez-vous être prévenu ? | Ce qui ouvre l'alerte |
 |---|---|
-| **Une mesure dépasse une valeur** | Une mesure passe **au-dessus** ou **au-dessous** d'un seuil, tout de suite (0 minute) ou pendant plus de N minutes. |
+| **Une mesure dépasse une valeur** | Une mesure passe **au-dessus** ou **au-dessous** d'un seuil, pendant plus de N minutes (10 par défaut) ou **même un instant** : Kiwibi prévient alors aussi d'une pointe déjà passée. |
 | **Une mesure change vite** | Une mesure **monte** ou **baisse** de tant en un temps donné, de 15 minutes à 24 heures. |
 | **Quelque chose arrive** | La carte annonce un événement : porte ouverte, personne détectée… |
 | **Quelque chose dure trop** | Une porte reste ouverte, une ampoule reste allumée… pendant plus de N minutes. |
@@ -92,6 +92,8 @@ Touchez une règle pour la modifier. Son bouton **⋮** propose aussi **Suspendr
 ### Une coupure d'Internet ou de courant
 
 Si au moins trois appareils d'un même lieu se taisent en même temps, vous recevez **un seul message**, puis un seul quand ils sont revenus. La liste n'a qu'une ligne ; **Voir les … appareils** les nomme. Au retour, Kiwibi dit si c'était sans doute le courant ou Internet, quand les cartes permettent de le savoir.
+
+Après une coupure, une carte envoie les mesures qu'elle avait gardées. Kiwibi les relit, et un seul message dit ce qui s'est passé entre-temps, avec les vraies heures. Les automatismes, eux, ne réagissent jamais à une mesure en retard.
 
 Pour voir si d'autres appareils se taisent aussi, « ne répond plus » n'est jamais annoncé avant un peu plus de 3 minutes de silence, sauf par une règle urgente.
 

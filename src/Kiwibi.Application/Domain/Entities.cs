@@ -263,6 +263,22 @@ public sealed class Measurement : IAccountOwned
     }
 }
 
+/// <summary>
+/// Des mesures arrivées en retard, pas encore relues par les règles d'alerte. Une par appareil au plus, effacée une fois
+/// relue.
+/// </summary>
+public sealed class LateReading : IAccountOwned
+{
+    public Guid AccountId { get; set; }
+    public required string DeviceId { get; set; }
+    /// <summary>La plus ancienne et la plus récente, d'après la carte.</summary>
+    public DateTimeOffset From { get; set; }
+    public DateTimeOffset To { get; set; }
+    /// <summary>L'arrivée de la première et de la dernière.</summary>
+    public DateTimeOffset FirstAt { get; set; }
+    public DateTimeOffset LastAt { get; set; }
+}
+
 /// <summary>La dernière valeur de chaque grandeur, pour l'afficher sans relire l'historique.</summary>
 public sealed class LatestValue : IAccountOwned
 {

@@ -4,6 +4,7 @@ using Kiwibi.Application.Infrastructure.Monitoring;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Infrastructure.Security;
 using Kiwibi.Application.Infrastructure.Vision;
+using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Machines;
 using Kiwibi.Application.Scenarios;
@@ -99,6 +100,8 @@ public sealed class MessageStore(
         private readonly List<(string Type, string Result)> _finished = [];
         private int _stored, _duplicates, _rejected;
 
+        private readonly Dictionary<Device, (DateTimeOffset From, DateTimeOffset To, DateTimeOffset ReceivedAt)> _late = [];
+
         public List<(Device Device, string Id, Ack Ack)> Acks { get; } = [];
         public HashSet<(string Device, Guid Place, string Kind)> Changes { get; } = [];
         /// <summary>L'état d'un élément a changé : une porte, une ampoule.</summary>
@@ -129,6 +132,7 @@ public sealed class MessageStore(
                 if (message.Topic.Kind == MessageKind.Status) await ReadStatusAsync(device, message, stop);
                 if (message.Topic.Kind == MessageKind.Reply) await ReadReplyAsync(device, message, stop);
             }
+            foreach (var (device, late) in _late) await LateReadings.NoteAsync(db, device, late.From, late.To, late.ReceivedAt, stop);
             await db.SaveChangesAsync(stop);
 
             // Après l'enregistrement seulement : un essai raté ne compte pas.
@@ -194,6 +198,9 @@ public sealed class MessageStore(
             _stored++;
 
             var at = DeviceClock.Resolve(telemetry.At, message.ReceivedAt);
+            if (message.ReceivedAt - at > LateReadings.Late)
+                _late[device] = _late.TryGetValue(device, out var late)
+                    ? (at < late.From ? at : late.From, at > late.To ? at : late.To, message.ReceivedAt) : (at, at, message.ReceivedAt);
             foreach (var (metric, value) in telemetry.Values)
             {
                 // Une grandeur inconnue du catalogue est gardée : la refuser la perdrait pour toujours.

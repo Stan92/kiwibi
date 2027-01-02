@@ -8,7 +8,7 @@ An **alert rule** tells Kiwibi when to warn you: a board that stops responding, 
 
 | What do you want to be told about? | What opens the alert |
 |---|---|
-| **A reading passes a value** | A reading goes **above** or **below** a threshold, right away (0 minutes) or for more than N minutes. |
+| **A reading passes a value** | A reading goes **above** or **below** a threshold, for more than N minutes (10 by default) or **even for a moment**: Kiwibi then also tells you about a spike that is already over. |
 | **A reading changes fast** | A reading **rises** or **falls** by a given amount within a given time, from 15 minutes to 24 hours. |
 | **Something happens** | The board reports an event: door opened, person detected… |
 | **Something lasts too long** | A door stays open, a light stays on… for more than N minutes. |
@@ -92,6 +92,8 @@ Tap a rule to edit it. Its **⋮** button also offers **Pause** or **Resume**, a
 ### An Internet or power outage
 
 If at least three devices in the same place go silent together, you get **a single message**, then a single one when they are back. The list has only one line; **Show the … devices** names them. When they return, Kiwibi says whether it was probably the power or the Internet, if the boards make it possible to tell.
+
+After an outage, a board sends the readings it had kept. Kiwibi goes through them, and a single message tells you what happened in the meantime, with the real times. Automations never react to a late reading.
 
 To see whether other devices go silent too, "stopped responding" is never announced before a little over 3 minutes of silence, except by an urgent rule.
 

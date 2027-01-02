@@ -62,7 +62,7 @@ internal static class AlertTexts
     public static Text? Ending(Alert alert, Catalog catalog, TimeZoneInfo zone)
     {
         // Un retour en ligne n'est pas un problème : rien à dire de sa fin.
-        if (alert.ClosedAt is not { } end || alert.Rule!.Kind == AlertKind.Online) return null;
+        if (alert.ClosedAt is not { } end || alert.Rule!.Kind == AlertKind.Online || WasPast(alert)) return null;
         var at = LocalTimes.Say(end, zone);
         if (alert.Rule.Kind == AlertKind.Silence && alert.Unsure) return T($"Un détecteur au moins répond de nouveau depuis le {at} : Kiwibi surveille.");
         if (alert.Rule.Kind == AlertKind.Silence && alert.LastAt > alert.Since) return T($"Un signe le {LocalTimes.Say(alert.LastAt, zone)}.");
@@ -89,6 +89,7 @@ internal static class AlertTexts
             return rule.Comparison == Comparison.Above
                 ? T($"{name} : monte vite, de {number(alert.Before ?? 0)} à {number(alert.Value ?? 0)} en moins de {Span(rule.Minutes)}, le {since}.")
                 : T($"{name} : descend vite, de {number(alert.Before ?? 0)} à {number(alert.Value ?? 0)} en moins de {Span(rule.Minutes)}, le {since}.");
+        if (WasPast(alert)) return DescribePast(alert, name, number, since, LocalTimes.Say(alert.ClosedAt!.Value, zone));
         return rule.Comparison == Comparison.Above
             ? T($"{name} : {number(alert.Value ?? 0)}, au-dessus du seuil de {number(rule.Threshold ?? 0)}, depuis le {since}.")
             : T($"{name} : {number(alert.Value ?? 0)}, au-dessous du seuil de {number(rule.Threshold ?? 0)}, depuis le {since}.");
@@ -105,6 +106,20 @@ internal static class AlertTexts
             1 => Join(" ", said, T("Un détecteur ne répond plus : les autres continuent.")),
             var n => Join(" ", said, T($"{n} détecteurs ne répondent plus : les autres continuent.")),
         };
+    }
+
+    /// <summary>Un dépassement découvert une fois fini : une pointe d'un instant, ou des mesures arrivées après une coupure.</summary>
+    private static bool WasPast(Alert alert) => alert is { Rule.Kind: AlertKind.Measure, ClosedAt: { } end, OpenedAt: { } opened } && end <= opened;
+
+    private static Text DescribePast(Alert alert, string name, Func<double, Quantity> number, LocalTime since, LocalTime end)
+    {
+        var (above, peak, limit) = (alert.Rule!.Comparison == Comparison.Above, number(alert.Value ?? 0), number(alert.Rule.Threshold ?? 0));
+        if (alert.ClosedAt == alert.OpenedAt)
+            return above ? T($"{name} : montée un instant à {peak} le {since}, au-dessus du seuil de {limit}.")
+                : T($"{name} : descendue un instant à {peak} le {since}, au-dessous du seuil de {limit}.");
+        var said = above ? T($"{name} : au-dessus du seuil de {limit} du {since} au {end}, jusqu'à {peak}. Ces mesures viennent d'arriver, après une coupure.")
+            : T($"{name} : au-dessous du seuil de {limit} du {since} au {end}, jusqu'à {peak}. Ces mesures viennent d'arriver, après une coupure.");
+        return alert.Count > 1 ? Join(" ", said, T($"C'est arrivé {alert.Count} fois ; voici la plus longue.")) : said;
     }
 
     private static Signal? Find(Alert alert, Catalog catalog) => catalog.For(alert.Device!.Contract)

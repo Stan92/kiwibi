@@ -25,7 +25,8 @@ public sealed record ScenarioGate(ScenarioGateKind Kind, bool Met, ScenarioCondi
 /// L'état des appareils à un moment donné. C'est lui qui dit si un scénario peut partir, pour de vrai comme pour un
 /// essai : les deux ne peuvent pas se contredire.
 /// </summary>
-internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> devices, ILookup<string, LatestValue> latest, Dictionary<Guid, HouseMode> modes)
+internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> devices, ILookup<string, LatestValue> latest, Dictionary<Guid, HouseMode> modes,
+    Dictionary<string, LateReading> late)
 {
     /// <summary>Une mesure plus ancienne ne dit plus rien de maintenant.</summary>
     private static readonly TimeSpan MeasureLife = TimeSpan.FromHours(1);
@@ -39,12 +40,13 @@ internal sealed class Situation(DateTimeOffset now, Dictionary<string, Device> d
             .Concat(conditions.Where(c => c.Kind == AlertKind.Measure).Select(c => c.DeviceId!)).Distinct().ToArray();
         var sites = scenarios.Where(s => s.Modes.Length > 0).Select(s => s.Site.Id).Distinct().ToArray();
         var modes = sites.Length == 0 ? [] : await db.PlaceModes.AsNoTracking().Where(m => m.Enabled && sites.Contains(m.PlaceId)).ToDictionaryAsync(m => m.PlaceId, m => m.Mode, stop);
-        return new(now, devices, (await db.LatestValues.AsNoTracking().Where(l => measured.Contains(l.DeviceId)).ToListAsync(stop)).ToLookup(l => l.DeviceId), modes);
+        return new(now, devices, (await db.LatestValues.AsNoTracking().Where(l => measured.Contains(l.DeviceId)).ToListAsync(stop)).ToLookup(l => l.DeviceId), modes,
+            await db.LateReadings.AsNoTracking().Where(l => measured.Contains(l.DeviceId)).ToDictionaryAsync(l => l.DeviceId, stop));
     }
 
-    /// <summary>Hors ligne ou muette, la dernière valeur d'une carte ne prouve plus rien.</summary>
+    /// <summary>Hors ligne ou muette, la dernière valeur d'une carte ne prouve plus rien. De retour, elle envoie d'abord ce qu'elle avait gardé.</summary>
     public List<LatestValue> Fresh(Device device, string signal) =>
-        !device.Online ? [] : [.. latest[device.Id].Where(l => Thresholds.Covers(signal, l.Metric) && now - l.At < MeasureLife)];
+        !device.Online ? [] : [.. latest[device.Id].Where(l => Thresholds.Covers(signal, l.Metric) && now - l.At < MeasureLife && !late.GetValueOrDefault(device.Id).IsPast(l.At))];
 
     /// <summary>L'état d'un élément, ou d'au moins un de sa sorte. Null s'il est hors ligne, injoignable ou à peine redémarré.</summary>
     public static bool? IsIn(Device device, string signal, string? element, string state)

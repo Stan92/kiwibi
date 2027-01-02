@@ -43,6 +43,9 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
   { code: 'silence', name: mark('Aucun signe'), example: mark('Rien ne bouge chez un proche'), icon: 'bi-person-heart' },
 ];
 
+/** En minutes : le temps qu'un problème doit durer, sauf autre choix. */
+const usualWait = 10;
+
 /** Ajouter ou modifier une règle. Elle vaut pour un lieu, une de ses pièces, ou l'appareil donné dans « device ». */
 @Component({
   imports: [ReactiveFormsModule, DialogFrame, ModeChips, RecentChange, RecentValues, SilenceFields, TranslatePipe],
@@ -157,9 +160,19 @@ const kinds: { code: AlertKind; name: string; example: string; icon: string }[] 
             @if (measured(); as device) {
               <kiwibi-recent-values [device]="device" [metric]="measure()" />
             }
-            <label class="form-label" for="rule-minutes">{{ 'Pendant plus de (minutes)' | translate }}</label>
-            <input id="rule-minutes" type="number" min="0" max="1440" class="form-control" formControlName="minutes" aria-describedby="rule-minutes-help" />
-            <div class="form-text" id="rule-minutes-help">{{ '0 : dès le premier dépassement.' | translate }}</div>
+            <div class="form-label" id="rule-when-title">{{ 'Quand prévenir ?' | translate }}</div>
+            <div class="btn-group w-100" role="group" aria-labelledby="rule-when-title" aria-describedby="rule-when-help">
+              <button type="button" class="btn btn-plain" [class.active]="lasting()" [attr.aria-pressed]="lasting()" (click)="wait(true)">{{ 'Seulement si ça dure' | translate }}</button>
+              <button type="button" class="btn btn-plain" [class.active]="!lasting()" [attr.aria-pressed]="!lasting()" (click)="wait(false)">{{ 'Même un instant' | translate }}</button>
+            </div>
+            <div class="form-text" id="rule-when-help">
+              @if (lasting()) { {{ 'Une porte de frigo ouverte un instant ne dérange personne.' | translate }} }
+              @else { {{ 'Dès que ça dépasse, même si la mesure est déjà revenue à la normale.' | translate }} }
+            </div>
+            @if (lasting()) {
+              <label class="form-label mt-3" for="rule-minutes">{{ 'Pendant plus de (minutes)' | translate }}</label>
+              <input id="rule-minutes" type="number" min="1" max="1440" class="form-control" formControlName="minutes" />
+            }
           }
           @case ('change') {
             <label class="form-label" for="rule-measure">{{ 'Mesure' | translate }}</label>
@@ -337,7 +350,7 @@ export class RuleDialog extends DialogBase implements OnInit {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: '', placeId: '', deviceId: '', kind: 'offline' as AlertKind, measure: '', event: '',
-    comparison: 'above' as Comparison, threshold: null as number | null, minutes: 10, signal: '', state: '', element: '', urgent: false,
+    comparison: 'above' as Comparison, threshold: null as number | null, minutes: usualWait, signal: '', state: '', element: '', urgent: false,
   });
   private readonly typed = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), { initialValue: this.form.getRawValue() });
   protected readonly kind = toSignal(this.form.controls.kind.valueChanges, { initialValue: 'offline' as AlertKind });
@@ -388,6 +401,13 @@ export class RuleDialog extends DialogBase implements OnInit {
       ? this.rule.silence ?? null : null;
   });
   protected readonly unit = computed(() => this.words().signal(this.measure())?.unit ?? null);
+
+  /** Un champ vidé pour taper un autre nombre ne veut pas dire « même un instant ». */
+  protected readonly lasting = computed(() => this.typed().minutes !== 0);
+
+  protected wait(lasting: boolean): void {
+    if (lasting !== this.lasting()) this.form.controls.minutes.setValue(lasting ? usualWait : 0);
+  }
 
   private signals(kind: 'measure' | 'event'): Signal[] {
     const reported = this.catalog.reported(this.reports(), kind, this.target(), this.placeId(), this.roomId());
@@ -454,7 +474,7 @@ export class RuleDialog extends DialogBase implements OnInit {
       event: (rule?.kind === 'event' ? rule.signal : null) ?? '',
       comparison: rule?.comparison ?? 'above',
       threshold: rule?.threshold ?? null,
-      minutes: rule?.minutes ?? 10,
+      minutes: rule?.minutes ?? usualWait,
       signal: (rule?.kind === 'state' ? rule.signal : null) ?? '',
       state: rule?.state ?? '',
       element: rule?.element ?? '',
@@ -466,10 +486,10 @@ export class RuleDialog extends DialogBase implements OnInit {
       this.asked.set('room');
       this.room.set(rule.roomId);
     }
-    // Une panne ou un état se juge après un délai ; un dépassement, par défaut, dès qu'il arrive.
+    // Une panne, un état ou un dépassement se juge après un délai : une pointe d'un instant est rarement un problème.
     // Un appareil d'un autre lieu n'est plus dans la liste.
     this.form.controls.placeId.valueChanges.subscribe(() => this.form.controls.deviceId.setValue(''));
-    this.form.controls.kind.valueChanges.subscribe((kind) => this.form.controls.minutes.setValue(kind === 'offline' || kind === 'state' ? 10 : kind === 'change' ? 60 : kind === 'silence' ? firstSilenceMinutes : kind === 'battery' ? batteryNotice : 0));
+    this.form.controls.kind.valueChanges.subscribe((kind) => this.form.controls.minutes.setValue(kind === 'offline' || kind === 'state' || kind === 'measure' ? usualWait : kind === 'change' ? 60 : kind === 'silence' ? firstSilenceMinutes : kind === 'battery' ? batteryNotice : 0));
   }
 
   /** La règle, telle que la fenêtre la décrit en ce moment. */

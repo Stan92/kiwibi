@@ -171,6 +171,7 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.ElementChanges);
         await Erase(db.Measurements);
         await Erase(db.LatestValues);
+        await Erase(db.LateReadings);
         await Erase(db.UsualRanges);
         await Erase(db.UnusualValues);
         await Erase(db.HelpMessages);
