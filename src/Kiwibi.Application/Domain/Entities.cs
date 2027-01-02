@@ -246,11 +246,21 @@ public sealed class Measurement : IAccountOwned
     public required string MessageId { get; set; }
     public required string Metric { get; set; }
     public double Value { get; set; }
+    /// <summary>La plus basse et la plus haute de la minute, quand d'autres mesures y sont arrivées. Vides : il n'y a que <see cref="Value"/>.</summary>
+    public double? Low { get; set; }
+    public double? High { get; set; }
     public DateTimeOffset At { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
 
     /// <summary>La date annoncée par la carte, gardée seulement quand elle était impossible.</summary>
     public DateTimeOffset? RejectedAt { get; set; }
+
+    /// <summary>Une autre mesure de la même minute.</summary>
+    public void Widen(double value)
+    {
+        if (value < (Low ?? Value)) Low = value;
+        if (value > (High ?? Value)) High = value;
+    }
 }
 
 /// <summary>La dernière valeur de chaque grandeur, pour l'afficher sans relire l'historique.</summary>

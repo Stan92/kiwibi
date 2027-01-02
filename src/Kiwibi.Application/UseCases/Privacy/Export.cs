@@ -183,7 +183,7 @@ public sealed class ExportDataHandler(
         lieux.json             les lieux
         appareils.json         les appareils, avec leurs derniers réglages connus
         machines-modbus.json   la description des machines lues par un boîtier
-        mesures.csv            toutes les mesures : appareil, mesure, date, valeur
+        mesures.csv            toutes les mesures : appareil, mesure, date, valeur, puis la plus basse et la plus haute de la minute
         evenements.json        passages en ligne et hors ligne, événements signalés, fin des commandes
         portes-et-detecteurs.json  portes ouvertes ou fermées, détecteurs d'une passerelle, sur un mois
         commandes.json         les commandes envoyées, et par qui
@@ -204,12 +204,12 @@ public sealed class ExportDataHandler(
     {
         await using var entry = await zip.CreateEntry("mesures.csv", CompressionLevel.Fastest).OpenAsync(stop);
         await using var csv = new StreamWriter(entry);
-        await csv.WriteLineAsync("device;metric;at;value");
+        await csv.WriteLineAsync("device;metric;at;value;lowest;highest");
         // Dans l'ordre de l'index : la base lit sans trier, même s'il y en a des millions.
         var rows = db.Measurements.OrderBy(m => m.DeviceId).ThenBy(m => m.Metric).ThenBy(m => m.At)
-            .Select(m => new { m.DeviceId, m.Metric, m.At, m.Value }).AsAsyncEnumerable();
+            .Select(m => new { m.DeviceId, m.Metric, m.At, m.Value, m.Low, m.High }).AsAsyncEnumerable();
         await foreach (var m in rows.WithCancellation(stop))
-            await csv.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{m.DeviceId};{m.Metric};{m.At.UtcDateTime:O};{m.Value:R}"));
+            await csv.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{m.DeviceId};{m.Metric};{m.At.UtcDateTime:O};{m.Value:R};{m.Low ?? m.Value:R};{m.High ?? m.Value:R}"));
     }
 
     /// <summary>Une image à la fois : elles ne tiennent pas toutes en mémoire.</summary>

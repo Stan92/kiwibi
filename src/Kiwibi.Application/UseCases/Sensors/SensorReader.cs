@@ -85,7 +85,9 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         await ForgetAsync(db, sensor, messages, stop);
         var waiting = !sensor.Commanded ? [] : await db.Commands
             .Where(c => c.DeviceId == id && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
-        var (measured, moved) = Apply(db, device, rule, messages, sensor.QualifiedCount);
+        // Relus après un changement de règle, ils refont leurs lignes : les anciennes n'ont peut-être pas la même unité.
+        var rows = messages.Count == 0 || messages[0].Number <= sensor.QualifiedCount ? new MinuteRows() : await MinuteRows.LoadAsync(db, [id], messages[0].At, stop);
+        var (measured, moved) = Apply(db, device, rule, messages, rows, sensor.QualifiedCount);
         var done = waiting.Count > 0 && await ConfirmAsync(db, catalogs, device, rule, messages, waiting, stop);
         // Même au-delà de sa place d'une journée, il a parlé.
         var back = Heard(db, device, sensor);
@@ -131,10 +133,9 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
     }
 
     /// <param name="before">Jusqu'à ce numéro, ils sont relus pour la courbe seulement.</param>
-    internal static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, long before = -1)
+    internal static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, MinuteRows rows, long before = -1)
     {
         var (measured, moved) = (false, false);
-        var minutes = new Dictionary<string, long>();
         foreach (var message in messages)
         {
             var read = SensorReading.Read(rule, message.Topic, message.Payload);
@@ -142,15 +143,7 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             {
                 measured = true;
                 var latest = device.Latest.FirstOrDefault(l => l.Metric == metric);
-                var minute = message.At.ToUnixTimeSeconds() / 60;
-                // Une par minute au plus dans l'historique : certains capteurs en envoient une par seconde.
-                if (!minutes.TryGetValue(metric, out var last) && latest is not null && latest.At <= message.At) last = latest.At.ToUnixTimeSeconds() / 60;
-                if (last != minute || message.Number <= before && !minutes.ContainsKey(metric))
-                    db.Measurements.Add(new Measurement
-                    {
-                        DeviceId = device.Id, MessageId = message.Id.ToString("N"), Metric = metric, Value = value, At = message.At, ReceivedAt = message.At,
-                    });
-                minutes[metric] = minute;
+                rows.Add(db, device.Id, metric, value, message);
                 if (latest is null) device.Latest.Add(new LatestValue { DeviceId = device.Id, Metric = metric, Value = value, At = message.At });
                 else if (message.At >= latest.At) (latest.Value, latest.At) = (value, message.At);
             }

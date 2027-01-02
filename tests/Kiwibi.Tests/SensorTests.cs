@@ -294,7 +294,7 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         var access = await CreateAsync(user, place, "A");
         var start = DateTimeOffset.UtcNow.AddMinutes(-10);
         for (var i = 0; i < 4; i++) await KeepAsync(access.Id, start.AddMinutes(i), Encoding.UTF8.GetBytes($$"""{"temp":{{200 + i}},"hum":50}"""));
-        // Une seconde valeur dans la même minute n'est pas gardée dans l'historique, mais c'est elle la dernière.
+        // Une seconde valeur dans la même minute n'ajoute pas de ligne à l'historique : elle élargit la sienne, et c'est elle la dernière.
         await KeepAsync(access.Id, start.AddMinutes(3).AddSeconds(0.1), """{"temp":210}"""u8.ToArray());
         var wrong = Temperature with { Topic = "x", Unit = "°F" };
         await QualifyAsync(user, access.Id, wrong);
@@ -305,8 +305,16 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         await QualifyAsync(user, access.Id, wrong with { Unit = "°C", Factor = 0.1 });
         await ReadMessagesAsync();
         Assert.Equal(21, (await DeviceAsync(user, access.Id)).Latest.Single().Value);
-        var kept = await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().Where(m => m.DeviceId == access.Id).OrderBy(m => m.At).Select(m => m.Value).ToListAsync());
-        Assert.Equal([20, 20.1, 20.2, 20.3], kept);
+        var kept = await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().Where(m => m.DeviceId == access.Id).OrderBy(m => m.At).Select(m => new { m.Value, m.Low, m.High }).ToListAsync());
+        Assert.Equal([20, 20.1, 20.2, 20.3], kept.Select(m => m.Value));
+        Assert.Equal((null, 21), (kept[3].Low, kept[3].High));
+        // D'autres messages de la même minute, lus plus tard : la courbe montre la pointe, même passée.
+        await KeepAsync(access.Id, start.AddMinutes(3).AddSeconds(0.2), """{"temp":950}"""u8.ToArray());
+        await KeepAsync(access.Id, start.AddMinutes(3).AddSeconds(0.3), """{"temp":190}"""u8.ToArray());
+        await ReadMessagesAsync();
+        var curve = (await user.GetFromJsonAsync<List<MeasurePoint>>($"/api/devices/{access.Id}/measurements?metric=temperature&hours=1", Json))!;
+        Assert.Equal((4, 19, 95), (curve.Count, curve[^1].Min, curve[^1].Max));
+        Assert.Equal(19, (await DeviceAsync(user, access.Id)).Latest.Single().Value);
 
         var values = (await user.GetFromJsonAsync<SensorValuesView>($"/api/sensors/{access.Id}/values", Json))!;
         Assert.Equal(("hum", true, false), (values.Values.Single(v => v.New).Rule.Path, values.Qualified, values.Values.Any(v => v.Missing)));

@@ -35,20 +35,20 @@ public sealed class SummarizeMeasureHandler(KiwibiDbContext db, CurrentAccount a
         // habituel de la carte si elle est plus lente.
         var row = await db.Database.SqlQuery<Row>($"""
             WITH points AS (
-                SELECT "At", "Value", lead("At") OVER (ORDER BY "At") AS "Next" FROM "Measurements"
+                SELECT "At", "Value", coalesce("Low", "Value") AS "Low", coalesce("High", "Value") AS "High", lead("At") OVER (ORDER BY "At") AS "Next" FROM "Measurements"
                 WHERE "AccountId" = {account.Id} AND "DeviceId" = {query.DeviceId} AND "Metric" = {query.Metric}
                   AND "At" >= {query.From} AND "At" < {end}
             ), pace AS (
                 SELECT greatest(interval '10 minutes', 3 * percentile_cont(0.5) WITHIN GROUP (ORDER BY "Next" - "At")) AS "Silence" FROM points
             ), held AS (
-                SELECT "At", "Value",
+                SELECT "At", "Value", "Low", "High",
                        extract(epoch FROM least(coalesce("Next", {end}) - "At", "Silence"))::float8 / 60 AS "Minutes",
                        CASE WHEN "Next" - "At" > "Silence" THEN extract(epoch FROM "Next" - "At")::float8 / 60 END AS "Gap"
                 FROM points CROSS JOIN pace
             )
-            SELECT count(*)::int AS "Count", min("Value") AS "Min", max("Value") AS "Max",
-                   (SELECT "At" FROM held ORDER BY "Value", "At" LIMIT 1) AS "MinAt",
-                   (SELECT "At" FROM held ORDER BY "Value" DESC, "At" LIMIT 1) AS "MaxAt",
+            SELECT count(*)::int AS "Count", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max",
+                   (SELECT "At" FROM held ORDER BY "Low", "At" LIMIT 1) AS "MinAt",
+                   (SELECT "At" FROM held ORDER BY "High" DESC, "At" LIMIT 1) AS "MaxAt",
                    coalesce(sum("Value" * "Minutes") / nullif(sum("Minutes"), 0), avg("Value")) AS "Average",
                    min("At") AS "FirstAt", max("At") AS "LastAt",
                    coalesce(sum("Minutes"), 0) AS "Covered",

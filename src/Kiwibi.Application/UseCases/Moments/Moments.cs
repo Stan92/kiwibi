@@ -97,7 +97,7 @@ public sealed class GetMomentsHandler(KiwibiDbContext db, CurrentAccount current
         if (devices.Length == 0) return [];
         // Le filtre automatique ne s'applique pas à du SQL écrit à la main : seuls les appareils visibles sont nommés.
         var rows = await db.Database.SqlQuery<Row>($"""
-            SELECT "DeviceId", "Metric", date_bin({Step}, "At", {from}) AS "At", avg("Value") AS "Average", min("Value") AS "Min", max("Value") AS "Max"
+            SELECT "DeviceId", "Metric", date_bin({Step}, "At", {from}) AS "At", avg("Value") AS "Average", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max"
             FROM "Measurements"
             WHERE "AccountId" = {current.Id} AND "DeviceId" = ANY({devices}) AND "At" >= {from} AND "At" < {to}
             GROUP BY 1, 2, 3
