@@ -988,6 +988,7 @@
   "Silence avant d'être signalé": "Silence before it is reported",
   "La même valeur arrive déjà ailleurs": "The same value already arrives elsewhere",
   "Parle du message, pas de ce qu'il mesure": "About the message, not what it measures",
+  "Valeur impossible : sans doute aucune sonde branchée": "Impossible value: probably no probe connected",
   "Augmente à chaque message : sans doute un compteur": "Grows with every message: probably a counter",
   "Température": "Temperature",
   "Humidité": "Humidity",

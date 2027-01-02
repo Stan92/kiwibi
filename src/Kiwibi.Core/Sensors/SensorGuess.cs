@@ -19,7 +19,7 @@ public sealed record SensorGuess(ValueRule Rule, GuessTrust Trust, Text? Why = n
 
 /// <summary>
 /// Devine ce que veut dire chaque valeur d'après son nom, celui de ce qui l'entoure, et ce qu'elle vaut. Les mots viennent des
-/// formats publiés par Shelly, Tasmota et Zigbee2MQTT. Rien n'est enregistré sans qu'une personne confirme.
+/// formats publiés par Shelly, Tasmota, Zigbee2MQTT et Dragino. Rien n'est enregistré sans qu'une personne confirme.
 /// </summary>
 public static partial class SensorGuesses
 {
@@ -27,7 +27,7 @@ public static partial class SensorGuesses
         ("temperature", "temperature temp tc tf tempc tempf temperaturec temperaturef celsius fahrenheit"),
         ("humidity", "humidity humidite hum rh relativehumidity"),
         ("battery", "battery batterie batterylevel batterypercent batterypercentage batt bat soc"),
-        ("battery_voltage", "batteryvoltage batvoltage vbat batv battv"),
+        ("battery_voltage", "batteryvoltage batvoltage vbat batv battv batmv battmv batterymv"),
         ("power", "power apower activepower puissance watt watts"),
         ("energy", "energy energie aenergy kwh consumption consommation"),
         ("voltage", "voltage volt volts tension"),
@@ -45,7 +45,7 @@ public static partial class SensorGuesses
 
     /// <summary>Ce qui parle du message ou du capteur, pas de ce qu'il mesure.</summary>
     private static readonly HashSet<string> Technical =
-        [.. ("id ts time timestamp timestart rssi linkquality lqi snr uptime seq counter count version ver mac ip ssid src dst method minutets channel bssid " +
+        [.. ("id ts time timestamp systimestamp timestart rssi linkquality lqi snr uptime seq counter count version ver mac ip ssid src dst method minutets channel bssid " +
              "totalstarttime dewpoint tempunit uptimesec heap sleep loadavg factor apparentpower reactivepower yesterday today freq frequency updateavailable online").Split(' ')];
 
     private static readonly (string On, string Off)[] Pairs =
@@ -110,6 +110,8 @@ public static partial class SensorGuesses
         if (key is "tf" or "tempf" or "temperaturef" or "fahrenheit" && all.Any(o => o != seen && o.Topic == seen.Topic && Parent(o.Path) == Parent(seen.Path)
                 && Keys(o) is [.., "tc" or "tempc" or "temperaturec" or "celsius"]))
             return Ignored(seen, T("La même valeur arrive déjà ailleurs"));
+        // Le plus grand nombre de 16 bits : ce qu'envoie un capteur dont la sonde extérieure n'est pas branchée.
+        if (measure == "temperature" && seen.Numbers.All(n => n is 327.67 or 3276.7 or 32767)) return Ignored(seen, T("Valeur impossible : sans doute aucune sonde branchée"));
         var unit = measure switch
         {
             "temperature" or "chip_temperature" when key.EndsWith("tf") || key is "tempf" or "temperaturef" or "fahrenheit" || Says(seen, all, "tempunit", "F") => "°F",
@@ -156,7 +158,22 @@ public static partial class SensorGuesses
     private static List<string> Keys(SeenValue seen) =>
         [.. seen.Topic.Split('/').TakeLast(2).Concat(seen.Path.Length == 0 ? [] : seen.Path.Split('.')).Select(Key).Where(k => k.Length > 0)];
 
-    private static string Key(string part) => new([.. SearchText.Fold(Channel().Replace(part, "")).Where(char.IsAsciiLetterOrDigit)]);
+    private static string Key(string part) => Probe(part)?.Word ?? Fold(part);
+
+    private static string Fold(string part) => new([.. SearchText.Fold(Channel().Replace(part, "")).Where(char.IsAsciiLetterOrDigit)]);
+
+    /// <summary>« TempC_SHT » et « soil_temperature » : une température ou une humidité, et la sonde qui l'a prise. Rien pour « temperature_offset ».</summary>
+    private static (string Word, string Name)? Probe(string part)
+    {
+        var words = part.Split('_', '-', ' ');
+        if (words.Length != 2) return null;
+        foreach (var (word, name) in new[] { (words[0], words[1]), (words[1], words[0]) })
+            if (Measures.GetValueOrDefault(Fold(word)) is "temperature" or "humidity" && Probes().IsMatch(name)) return (Fold(word), name);
+        return null;
+    }
+
+    [GeneratedRegex(@"^(sht\d*|ds(18b20)?|ext(ernal)?|int(ernal)?|probe|air|soil|water|ambient|indoor|outdoor|room)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Probes();
 
     [GeneratedRegex(@"[:\[]\d+\]?$")]
     private static partial Regex Channel();
@@ -164,10 +181,10 @@ public static partial class SensorGuesses
     /// <summary>« temperature:0.tC », où qu'elle soit dans le message.</summary>
     private static string TwoLast(SeenValue seen) => string.Join('.', seen.Topic.Split('/').TakeLast(1).Concat(seen.Path.Split('.', StringSplitOptions.RemoveEmptyEntries)).TakeLast(2));
 
-    /// <summary>« DS18B20 » pour « DS18B20.Temperature ».</summary>
+    /// <summary>« DS18B20 » pour « DS18B20.Temperature », « DS » pour « TempC_DS ».</summary>
     private static string? Around(SeenValue seen)
     {
         var parts = seen.Topic.Split('/').TakeLast(1).Concat(seen.Path.Split('.', StringSplitOptions.RemoveEmptyEntries)).ToList();
-        return parts.Count > 1 ? parts[^2] : null;
+        return Probe(parts[^1])?.Name ?? (parts.Count > 1 ? parts[^2] : null);
     }
 }
