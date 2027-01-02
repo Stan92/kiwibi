@@ -4,7 +4,7 @@ name: kiwibi-modbus-demo
 
 services:
   machines:
-    image: ${KIWIBI_IMAGE:-ghcr.io/stan92/kiwibi:latest}
+    image: ${KIWIBI_IMAGE:-kiwibi}:${KIWIBI_VERSION:-latest}
     restart: unless-stopped
     entrypoint: ["dotnet", "demo/Kiwibi.Demo.dll", "--machines"]
     healthcheck: { disable: true }
