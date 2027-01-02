@@ -4,7 +4,7 @@ name: kiwibi-gateway
 
 services:
   gateway:
-    image: ${GATEWAY_IMAGE:?à définir dans .env}
+    image: ${GATEWAY_IMAGE:-ghcr.io/stan92/kiwibi-gateway:latest}
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Paris}

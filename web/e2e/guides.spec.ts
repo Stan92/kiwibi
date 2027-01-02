@@ -184,3 +184,40 @@ test('un guide à un seul chemin ne pose pas de question', async ({ page }, info
   await page.goto('/help/sensor');
   await shot('capteur-depart');
 });
+
+test('la caméra et le petit ordinateur ont leur guide, du matériel à la première photo', async ({ page }, info) => {
+  const shot = shots(page, info.project.name);
+  const user = await signUp(page);
+  await user.addPlace('Maison');
+  const next = page.getByRole('link', { name: "C'est fait, suivant" });
+  const through = async (names: string[], from: string) => {
+    for (const [index, name] of names.entries()) {
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+      await expect(page.getByText(`Étape ${index + 1} sur ${names.length}`)).toBeVisible();
+      await shot(`${from}-${index + 1}`);
+      if (index + 1 < names.length) await next.click();
+    }
+  };
+
+  await page.goto('/help');
+  await page.getByRole('link', { name: 'Petit ordinateur (Raspberry Pi)' }).click();
+  await shot('pi-depart');
+  await page.getByRole('link', { name: 'Commencer' }).click();
+  await through(['Préparer le petit ordinateur', 'Lui parler, et installer Docker', 'Le garder en bonne santé'], 'pi');
+
+  // Prêt, il mène au choix de ce que l'on relie.
+  await page.getByRole('link', { name: 'Choisir ce que vous voulez relier' }).click();
+  await expect(page).toHaveURL(/\/help$/);
+  await page.getByRole('link', { name: 'Caméra IP', exact: false }).first().click();
+  await page.getByText('Je ne sais pas').click();
+  await expect(page.getByText("J'ai un Raspberry Pi, mais je ne connais pas Docker")).toBeVisible();
+  await shot('camera-depart');
+  await page.getByRole('button', { name: /^Non/ }).click();
+  await expect(page.getByText('Un petit ordinateur', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Oui, avec Docker/ }).click();
+  await expect(page.getByText('Un petit ordinateur', { exact: true })).toBeHidden();
+  await page.getByRole('link', { name: 'Commencer' }).click();
+  await through(['Préparer la caméra', 'Créer la caméra dans Kiwibi', 'Installer la passerelle', 'Prendre une première photo'], 'camera');
+  await page.getByRole('button', { name: 'Terminé' }).click();
+  await expect(page).toHaveURL(/\/devices/);
+});

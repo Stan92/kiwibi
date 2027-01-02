@@ -12,6 +12,8 @@ flowchart LR
 
 **The video stays in your home**: only photos go to Kiwibi, unless you turn on live view. The gateway opens no port to the Internet.
 
+> **The easiest way**: in Kiwibi, open **Help**, then **IP camera**. The guide takes you step by step, with each command to copy. This page gives all the details.
+
 ## What you need
 
 - A camera that offers **ONVIF** and **RTSP**, two languages many cameras share. The gateway was tested with a **Reolink E1 Pro**. Another brand may need one more setting (see below).
@@ -52,7 +54,6 @@ Fill in the values, keeping the quotes:
 
 | Setting | What to enter |
 |---|---|
-| `GATEWAY_IMAGE` | `ghcr.io/stan92/kiwibi-gateway:latest` |
 | `CAMERA_ADDRESS` | the camera's address |
 | `CAMERA_USER` | its account, often `admin` |
 | `CAMERA_PASSWORD` | its password |

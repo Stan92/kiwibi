@@ -12,6 +12,8 @@ flowchart LR
 
 **La vidéo reste chez vous** : seules des photos partent vers Kiwibi, sauf si vous allumez le direct. La passerelle n'ouvre aucun port sur Internet.
 
+> **Le plus simple** : dans Kiwibi, ouvrez **Aide**, puis **Caméra IP**. Le guide vous mène pas à pas, avec chaque commande à copier. Cette page donne tous les détails.
+
 ## Ce qu'il faut
 
 - Une caméra qui propose **ONVIF** et **RTSP**, deux langages communs à beaucoup de caméras. La passerelle a été essayée avec une **Reolink E1 Pro**. Une autre marque demandera peut-être un réglage de plus (voir plus bas).
@@ -52,7 +54,6 @@ Remplissez les valeurs, en gardant les apostrophes :
 
 | Réglage | Ce qu'il faut mettre |
 |---|---|
-| `GATEWAY_IMAGE` | `ghcr.io/stan92/kiwibi-gateway:latest` |
 | `CAMERA_ADDRESS` | l'adresse de la caméra |
 | `CAMERA_USER` | son compte, souvent `admin` |
 | `CAMERA_PASSWORD` | son mot de passe |

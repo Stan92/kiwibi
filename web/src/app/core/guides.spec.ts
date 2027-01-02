@@ -1,8 +1,8 @@
 import { guideCards, guides, readProgress, saveProgress } from './guides';
 
 describe('guides', () => {
-  it('a un guide derrière chaque carte sans page du wiki', () => {
-    expect(guideCards.filter((card) => !card.page).map((card) => card.code)).toEqual(guides.map((guide) => guide.code));
+  it('a un guide derrière chaque carte', () => {
+    expect(guideCards.map((card) => card.code)).toEqual(guides.map((guide) => guide.code));
   });
 
   it("n'a pas deux fois la même étape dans un chemin, et chaque étape dit quoi faire en cas d'ennui", () => {

@@ -2,8 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { guidePage } from '../../core/assistant';
-import { Compatible, Spoken, guideOf, needs } from '../../core/compatible';
+import { Compatible, Spoken, needs } from '../../core/compatible';
 import { errorMessage } from '../../core/errors';
 import { latest } from '../../core/latest';
 import { language } from '../../core/locale';
@@ -62,11 +61,7 @@ import { CompatibleAnswer } from './compatible-answer';
                 @if (ready()) {
                   <button type="button" class="btn btn-primary" (click)="add(it)">{{ "L'ajouter" | translate }}</button>
                 }
-                @if (outside(); as page) {
-                  <a class="btn btn-primary" [href]="page" target="_blank" rel="noopener">{{ 'Ouvrir le guide' | translate }}<i class="bi bi-box-arrow-up-right ms-2" aria-hidden="true"></i><span class="visually-hidden">{{ '(nouvel onglet)' | translate }}</span></a>
-                } @else {
-                  <a class="btn" [class]="ready() ? 'btn-plain' : 'btn-primary'" [routerLink]="['/help', it.entry]">{{ 'Ouvrir le guide' | translate }}</a>
-                }
+                <a class="btn" [class]="ready() ? 'btn-plain' : 'btn-primary'" [routerLink]="['/help', it.entry]">{{ 'Ouvrir le guide' | translate }}</a>
               </div>
             </div>
           </section>
@@ -110,10 +105,6 @@ export class CompatiblePage {
   protected readonly ready = computed(() => !!this.device() && this.actions.ready(this.device()!));
   protected readonly required = computed(() => needs[this.device()?.entry ?? 'none']);
   protected readonly appliance = computed(() => this.device()?.instead.some((one) => one.entry === 'plug') && this.device()?.id.endsWith('|*'));
-  protected readonly outside = computed(() => {
-    const page = guideOf(this.device()?.entry ?? 'none')?.page;
-    return page ? guidePage(page[language() === 'en' ? 1 : 0]) : null;
-  });
 
   protected async add(device: Compatible): Promise<void> {
     await this.actions.start(device.entry as Spoken, device);

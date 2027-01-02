@@ -1,9 +1,8 @@
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Assistant, guidePage } from '../../core/assistant';
-import { GuideCard, guideCards } from '../../core/guides';
+import { guideCards } from '../../core/guides';
 import { language } from '../../core/locale';
 import { Session } from '../../core/session';
 import { Spoken } from '../../core/compatible';
@@ -16,7 +15,7 @@ import { CompatibleList } from '../compatible/compatible-list';
 
 /** « Aide » : ce que l'on veut installer, puis son guide. */
 @Component({
-  imports: [Band, CompatibleList, NgTemplateOutlet, RouterLink, SearchBox, TranslatePipe],
+  imports: [Band, CompatibleList, RouterLink, SearchBox, TranslatePipe],
   template: `
     <kiwibi-band [heading]="'Aide' | translate" />
     <div class="kb-content kb-guide">
@@ -34,23 +33,13 @@ import { CompatibleList } from '../compatible/compatible-list';
       }
       <div class="kb-ways">
         @for (card of found(); track card.code) {
-          @if (outside(card); as page) {
-            <a [href]="page" target="_blank" rel="noopener">
-              <ng-container [ngTemplateOutlet]="inside" [ngTemplateOutletContext]="{ $implicit: card }" />
-              <i class="bi bi-box-arrow-up-right ms-auto" aria-hidden="true"></i><span class="visually-hidden">{{ '(nouvel onglet)' | translate }}</span>
-            </a>
-          } @else {
-            <a [routerLink]="['/help', card.code]">
-              <ng-container [ngTemplateOutlet]="inside" [ngTemplateOutletContext]="{ $implicit: card }" />
-              <i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i>
-            </a>
-          }
+          <a [routerLink]="['/help', card.code]">
+            <span class="kb-kind large" [class]="card.color"><i class="bi" [class]="card.icon" aria-hidden="true"></i></span>
+            <span class="kb-shrink"><strong>{{ card.name | translate }}</strong><small>{{ card.detail | translate }}</small></span>
+            <i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i>
+          </a>
         }
       </div>
-      <ng-template #inside let-card>
-        <span class="kb-kind large" [class]="card.color"><i class="bi" [class]="card.icon" aria-hidden="true"></i></span>
-        <span class="kb-shrink"><strong>{{ card.name | translate }}</strong><small>{{ card.detail | translate }}</small></span>
-      </ng-template>
       <section class="card mb-0" aria-labelledby="else">
         <div class="card-body">
           <h3 id="else" class="h5">{{ 'Autre chose ?' | translate }}</h3>
@@ -80,10 +69,6 @@ export class GuidesPage {
   protected readonly found = computed(() => guideCards.filter((card) =>
     !this.query().trim() || matches({ name: t(card.name), detail: `${t(card.detail)} ${t(card.words)}` }, this.query())));
   protected readonly manual = computed(() => guidePage(language() === 'en' ? 'User-guide' : 'Guide-fonctionnel'));
-
-  protected outside(card: GuideCard): string | null {
-    return card.page ? guidePage(card.page[language() === 'en' ? 1 : 0]) : null;
-  }
 
   /** Un capteur ajouté d'ici attend la suite dans « À qualifier ». */
   protected async discover(way: Spoken): Promise<void> {

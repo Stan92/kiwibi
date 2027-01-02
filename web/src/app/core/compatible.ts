@@ -1,4 +1,3 @@
-import { guideCards } from './guides';
 import { mark } from './translation';
 
 /** Est-ce que ça marche avec Kiwibi ? « computer » : oui, avec un petit ordinateur entre les deux. */
@@ -42,6 +41,3 @@ export const needs: Partial<Record<Entry, string[]>> = {
   machine: [computer, mark('Un adaptateur USB vers RS485, ou un câble réseau si la machine a une prise réseau')],
   camera: [computer],
 };
-
-/** Le guide qui l'installe : il porte le nom de l'entrée. */
-export const guideOf = (entry: Entry) => guideCards.find((card) => card.code === entry);
