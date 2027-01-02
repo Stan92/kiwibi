@@ -4,7 +4,7 @@ import { readChoice, saveChoice } from './storage';
 /** Un passage d'une étape : une phrase, des gestes dans l'ordre, ou une commande à copier et ce que l'on doit voir ensuite. */
 export type Passage = { say: string } | { list: string[] } | { copy: string; label: string; see?: string };
 
-export type SchemeCode = 'zigbee' | 'computer' | 'remote' | 'antenna' | 'paste' | 'assistant' | 'pair' | 'choose' | 'wifi' | 'hotspot' | 'plug' | 'values' | 'code' | 'wall' | 'tablet';
+export type SchemeCode = 'zigbee' | 'computer' | 'remote' | 'antenna' | 'paste' | 'assistant' | 'pair' | 'choose' | 'wifi' | 'hotspot' | 'plug' | 'values' | 'code' | 'wall' | 'tablet' | 'camera' | 'hub';
 
 /** Ce qu'un guide fait d'un capteur ou d'une prise du commerce, dans l'ordre : son accès, ses valeurs à recopier, leur sens, le commander. */
 export type SensorWork = 'sensor' | 'values' | 'sort' | 'allow';
@@ -50,13 +50,11 @@ export interface GuideCard {
   detail: string;
   /** D'autres mots qui y mènent. Une marque ne se traduit pas. */
   words: string;
-  /** Sa page dans le guide de Kiwibi, en français puis en anglais, tant qu'il n'a pas de guide pas à pas. */
-  page?: [string, string];
 }
 
 /** Où sont les fichiers que le guide fait télécharger. */
-const files = 'https://raw.githubusercontent.com/Stan92/kiwibi/main/deploy/zigbee';
-const machineFiles = 'https://raw.githubusercontent.com/Stan92/kiwibi/main/deploy/modbus';
+const deploy = 'https://raw.githubusercontent.com/Stan92/kiwibi/main/deploy';
+const files = `${deploy}/zigbee`;
 
 const choose: GuideStep = {
   code: 'choose', name: mark('Choisir vos appareils'), scheme: 'choose', does: 'choose',
@@ -68,7 +66,8 @@ const choose: GuideStep = {
   ],
 };
 
-const none: GuideStep[] = [
+/** Un petit ordinateur prêt à servir : le début commun des guides qui en demandent un. */
+const computer: GuideStep[] = [
   {
     code: 'computer', name: mark('Préparer le petit ordinateur'), scheme: 'computer',
     text: [
@@ -108,6 +107,10 @@ const none: GuideStep[] = [
       { seen: mark('« permission denied » avec Docker'), answer: mark('Tapez « exit », puis entrez de nouveau : le droit ne compte qu\'à la connexion suivante.') },
     ],
   },
+];
+
+const none: GuideStep[] = [
+  ...computer,
   {
     code: 'antenna', name: mark("Brancher l'antenne"), scheme: 'antenna',
     text: [
@@ -216,6 +219,11 @@ const assistant: GuideStep[] = [
 
 const thing = { name: mark('Une ampoule, une prise ou un capteur Zigbee'), detail: mark('La mention « Zigbee » est sur la boîte') };
 
+/** Le code de connexion se colle dans le terminal : il n'entre ni dans une commande, ni dans son historique. */
+const giveCode: Passage = {
+  copy: 'read -r CODE && echo "KIWIBI_CODE=\'$CODE\'" >> .env', label: mark('Lui donner le code'), see: mark('Rien ne s\'affiche : collez le code de connexion, puis appuyez sur Entrée.'),
+};
+
 /** Après l'ordinateur et Docker, ou sans eux pour qui les a déjà. */
 const box: GuideStep[] = [
   {
@@ -240,15 +248,15 @@ const box: GuideStep[] = [
     code: 'code', name: mark('Créer le boîtier dans Kiwibi'), scheme: 'code', does: 'card',
     text: [{ say: mark('Pour Kiwibi, le boîtier est une carte. Touchez « Ajouter ma carte », donnez-lui un nom, comme « Boîtier de la cave », puis copiez son code de connexion : il sert à l\'étape suivante.') }],
     careful: mark("Ce code contient une clé, montrée une seule fois. Ne l'envoyez à personne."),
-    troubles: [{ seen: mark("J'ai fermé la fenêtre sans copier le code"), answer: mark('Sur la page du boîtier, « Autres actions », « Nouvelle clé » en donne un autre.') }],
+    troubles: [{ seen: mark("J'ai fermé la fenêtre sans copier le code"), answer: mark('Sur la page du boîtier, « Autres actions », « Changer la clé » en donne un autre.') }],
   },
   {
     code: 'install', name: mark('Installer le programme de Kiwibi'),
     text: [
       { copy: 'mkdir -p ~/modbus && cd ~/modbus', label: mark('Créer son dossier, et y entrer') },
-      { copy: `curl -fsSL ${machineFiles}/compose.yaml -o compose.yaml`, label: mark('Prendre sa recette') },
+      { copy: `curl -fsSL ${deploy}/modbus/compose.yaml -o compose.yaml`, label: mark('Prendre sa recette') },
       { copy: 'echo "MODBUS_ADAPTER=\'$(ls /dev/serial/by-id/*)\'" > .env && cat .env', label: mark('Lui dire où est votre adaptateur'), see: mark('« MODBUS_ADAPTER= », suivi du nom de votre adaptateur.') },
-      { copy: 'read -r CODE && echo "KIWIBI_CODE=\'$CODE\'" >> .env', label: mark('Lui donner le code'), see: mark('Rien ne s\'affiche : collez le code de connexion, puis appuyez sur Entrée.') },
+      giveCode,
       { copy: 'docker compose up -d', label: mark('Le démarrer'), see: mark('« Started ». Dans Kiwibi, le boîtier passe en ligne.') },
     ],
     troubles: [
@@ -270,6 +278,13 @@ const box: GuideStep[] = [
   },
 ];
 
+const pi = { name: mark('Un petit ordinateur'), detail: mark('Un Raspberry Pi 4 ou 5, avec sa carte mémoire et son alimentation') };
+const ready = mark('Avez-vous déjà un petit ordinateur toujours allumé ?');
+const readyUnsure = [
+  { seen: mark("J'ai un Raspberry Pi, mais je ne connais pas Docker"), answer: mark("Répondez « Non », et passez la première étape : la deuxième l'installe.") },
+  { seen: mark("J'ai un ordinateur sous Windows, ou un Mac"), answer: mark("Il sert à tout préparer, mais ce guide installe le programme sur un petit ordinateur à part. Répondez « Non ».") },
+];
+
 const machineNeeds = [
   { name: mark('Un adaptateur USB vers RS485'), detail: mark('Inutile si la machine est sur votre réseau') },
   { name: mark('La machine et, si possible, sa notice'), detail: mark('« Modbus » ou « RS485 » y est écrit') },
@@ -277,9 +292,119 @@ const machineNeeds = [
 const machineWays: GuideWay[] = [
   {
     code: 'none', icon: 'bi-x-circle', name: mark('Non'), detail: mark('On part de zéro'),
-    needs: [{ name: mark('Un petit ordinateur'), detail: mark('Un Raspberry Pi 4 ou 5, avec sa carte mémoire et son alimentation') }, ...machineNeeds], steps: [...none.slice(0, 2), ...box],
+    needs: [pi, ...machineNeeds], steps: [...computer, ...box],
   },
   { code: 'alone', icon: 'bi-check-circle', name: mark('Oui, avec Docker'), detail: mark('Un Raspberry Pi 64 bits, ou un ordinateur sous Linux'), needs: machineNeeds, steps: box },
+];
+
+/** Après l'ordinateur et Docker, ou sans eux pour qui les a déjà. */
+const camera: GuideStep[] = [
+  {
+    code: 'camera', name: mark('Préparer la caméra'), scheme: 'hotspot',
+    text: [
+      {
+        list: [
+          mark("Installez d'abord la caméra avec l'application de sa marque, et mettez-la sur votre Wi-Fi."),
+          mark('Donnez-lui un mot de passe long, sans apostrophe, qui ne sert à rien d\'autre.'),
+          mark('Activez « RTSP » et « ONVIF ». Chez Reolink : la roue dentée, « Plus de fonctions », « Réglages réseau avancés », « Réglages du serveur ».'),
+          mark("Dans la page de votre box, réservez l'adresse de la caméra (rubrique « DHCP »), et notez-la. Elle ressemble à 192.168.1.50."),
+        ],
+      },
+    ],
+    careful: mark('Prévenez les personnes filmées, et ne filmez ni la rue ni les voisins : des règles existent, selon le pays.'),
+    troubles: [
+      { seen: mark('Je ne trouve ni « RTSP » ni « ONVIF »'), answer: mark("Cherchez ces deux mots dans sa notice. Si elle ne les connaît pas, elle ne parle qu'à l'application de sa marque, et ne peut pas se relier à Kiwibi.") },
+      { seen: mark('Je ne trouve pas son adresse'), answer: mark("Elle est dans son application, avec les informations sur le réseau, ou dans la liste des appareils de votre box.") },
+      { seen: mark("Ma box ne sait pas réserver une adresse"), answer: mark("Continuez quand même. Si la caméra passe un jour hors ligne, son adresse a sans doute changé : refaites l'étape de l'installation.") },
+    ],
+  },
+  {
+    code: 'code', name: mark('Créer la caméra dans Kiwibi'), scheme: 'code', does: 'card',
+    text: [{ say: mark("Pour Kiwibi, la caméra est une carte. Touchez « Ajouter ma carte », donnez-lui un nom, comme « Caméra de l'entrée », puis copiez son code de connexion : il sert à l'étape suivante.") }],
+    careful: mark("Ce code contient une clé, montrée une seule fois. Ne l'envoyez à personne."),
+    troubles: [{ seen: mark("J'ai fermé la fenêtre sans copier le code"), answer: mark("Sur la page de la caméra, « Autres actions », « Changer la clé » en donne un autre.") }],
+  },
+  {
+    code: 'install', name: mark('Installer la passerelle'), scheme: 'remote',
+    text: [
+      { say: mark('La passerelle est le programme qui regarde la caméra et envoie ses photos. Copiez ces commandes une par une.') },
+      { copy: 'ssh kiwibi@maison.local', label: mark('Entrer dans le petit ordinateur') },
+      { copy: 'mkdir -p ~/passerelle && cd ~/passerelle && touch .env && chmod 600 .env', label: mark('Créer son dossier, et y entrer') },
+      { copy: `curl -fsSL ${deploy}/gateway/compose.yaml -o compose.yaml`, label: mark('Prendre sa recette') },
+      { copy: 'read -r ADDRESS && echo "CAMERA_ADDRESS=\'$ADDRESS\'" > .env', label: mark("Lui dire où est la caméra"), see: mark("Rien ne s'affiche : tapez l'adresse de la caméra, puis appuyez sur Entrée.") },
+      { copy: 'read -rs PASS && echo "CAMERA_PASSWORD=\'$PASS\'" >> .env', label: mark('Lui donner le mot de passe de la caméra'), see: mark("Rien ne s'affiche, même quand vous tapez : c'est normal. Finissez par Entrée.") },
+      giveCode,
+      { copy: 'cut -d= -f1 .env', label: mark('Vérifier'), see: mark('Trois lignes : CAMERA_ADDRESS, CAMERA_PASSWORD et KIWIBI_CODE.') },
+      { copy: 'docker compose up -d', label: mark('Le démarrer'), see: mark('« Started ». Dans Kiwibi, la caméra passe en ligne en moins de deux minutes.') },
+    ],
+    careful: mark('Ce guide relie une seule caméra : le refaire avec une autre remplacerait la première.'),
+    troubles: [
+      { seen: mark('La caméra reste hors ligne'), answer: mark('Tapez « docker compose logs --tail 30 » : la raison est dans les dernières lignes.') },
+      { seen: mark('« Liaison avec Kiwibi impossible »'), answer: mark("Le code de connexion est incomplet, ou a été remplacé. Refaites les commandes à partir de l'adresse de la caméra.") },
+      { seen: mark('« Événements de la caméra indisponibles »'), answer: mark("Vérifiez l'adresse, le mot de passe, et que « ONVIF » est bien activé dans la caméra.") },
+      { seen: mark('« Vidéo de la caméra illisible »'), answer: mark("Vérifiez que « RTSP » est activé. Pour une autre marque que Reolink, la page « Relier une caméra IP » du guide complet dit quoi changer.") },
+      { seen: mark("Le compte de la caméra n'est pas « admin »"), answer: mark("Tapez « echo \"CAMERA_USER='son nom'\" >> .env », puis « docker compose up -d ».") },
+      { seen: mark('« Your kernel does not support memory limit capabilities »'), answer: mark("C'est sans gravité : tout marche sans cette limite.") },
+    ],
+  },
+  {
+    code: 'try', name: mark('Prendre une première photo'), opens: { link: '/devices', name: mark('Ouvrir « Appareils »') },
+    text: [
+      {
+        list: [
+          mark('Ouvrez la fiche de la caméra, et touchez « Prendre une photo ». Elle arrive dans « Photos ».'),
+          mark("Passez ensuite devant la caméra : une photo part à chaque personne qu'elle reconnaît."),
+          mark("Pour être prévenu sur votre téléphone, ajoutez une alerte sur « Personne détectée »."),
+          mark("Si la fiche a un onglet « Direct », un administrateur peut l'allumer pour voir la caméra à distance."),
+        ],
+      },
+    ],
+    careful: mark('La vidéo reste chez vous : seules les photos partent vers Kiwibi, et le direct quand quelqu\'un le regarde.'),
+    troubles: [
+      { seen: mark('Aucune photo quand je passe'), answer: mark("Dans « Commandes », mettez « Photos envoyées » sur « Tout mouvement » : votre caméra ne sait peut-être pas reconnaître une personne.") },
+      { seen: mark("L'image est à l'envers, comme dans un miroir"), answer: mark("Cela se règle dans l'application de la caméra, avec son affichage.") },
+      { seen: mark('Trop de photos'), answer: mark("Allongez « Temps minimal entre deux photos », dans « Commandes ».") },
+    ],
+  },
+];
+
+const cameraNeeds = [
+  { name: mark('Une caméra qui propose « ONVIF » et « RTSP »'), detail: mark("C'est écrit dans sa notice. Essayé avec la Reolink E1 Pro") },
+  { name: mark("L'accès à la page de votre box"), detail: mark("Pour que la caméra garde toujours la même adresse") },
+];
+const cameraWays: GuideWay[] = [
+  { code: 'none', icon: 'bi-x-circle', name: mark('Non'), detail: mark('On part de zéro'), needs: [pi, ...cameraNeeds], steps: [...computer, ...camera] },
+  { code: 'alone', icon: 'bi-check-circle', name: mark('Oui, avec Docker'), detail: mark('Un Raspberry Pi 64 bits, ou un ordinateur sous Linux'), needs: cameraNeeds, steps: camera },
+];
+
+const piWays: GuideWay[] = [
+  {
+    code: 'all',
+    needs: [
+      { name: mark('Un Raspberry Pi 4 ou 5'), detail: mark('Essayé avec un Raspberry Pi 4') },
+      { name: mark('Son alimentation officielle'), detail: mark("Un chargeur de téléphone est souvent trop faible") },
+      { name: mark('Une carte microSD, et de quoi la lire'), detail: mark("32 Go suffisent. Tout ce qu'elle contient sera effacé") },
+      { name: mark('Un câble réseau, ou votre Wi-Fi'), detail: mark('Le câble est plus sûr pour un appareil toujours allumé') },
+      { name: mark('Votre ordinateur, pour tout préparer'), detail: mark('Windows, Mac ou Linux') },
+    ],
+    steps: [
+      ...computer,
+      {
+        code: 'care', name: mark('Le garder en bonne santé'), opens: { link: '/help', name: mark('Choisir ce que vous voulez relier') },
+        text: [
+          { say: mark("Dans la page de votre box, réservez son adresse (rubrique « DHCP ») : vous le retrouverez toujours au même endroit.") },
+          { copy: 'sudo apt update && sudo apt full-upgrade -y', label: mark('Mettre son système à jour'), see: mark("Beaucoup de lignes, puis de nouveau l'invite. À refaire de temps en temps.") },
+          { copy: 'sudo reboot', label: mark('Le redémarrer'), see: mark("La liaison se coupe : il redémarre. Attendez deux minutes avant d'y entrer de nouveau.") },
+          { say: mark("Il est prêt, et un seul suffit pour tout. Dans le guide Zigbee, commencez à l'étape 3. Pour une caméra ou une machine, répondez « Oui, avec Docker ».") },
+        ],
+        careful: mark("Avant de le débrancher, tapez « sudo poweroff » et attendez une minute : couper le courant d'un coup peut abîmer la carte mémoire."),
+        troubles: [
+          { seen: mark("J'ai oublié son mot de passe"), answer: mark("Il ne se retrouve pas. Refaites la carte mémoire à l'étape 1, puis ce que vous y aviez installé.") },
+          { seen: mark('Il ne répond plus'), answer: mark('Débranchez-le dix secondes, rebranchez-le, et attendez cinq minutes. Les programmes installés par nos guides repartent seuls.') },
+        ],
+      },
+    ],
+  },
 ];
 
 /** Un guide pas à pas. */
@@ -599,12 +724,22 @@ export const guides: Guide[] = [
   {
     code: 'machine', name: mark('Machine Modbus'), scheme: 'computer', film: 23, ways: machineWays,
     intro: mark("Chambre froide, pompe, compteur, onduleur : beaucoup de machines parlent Modbus. Un petit ordinateur branché à côté lit leurs valeurs et les envoie à Kiwibi. Si vous le permettez, il peut aussi changer leurs réglages."),
-    question: mark('Avez-vous déjà un petit ordinateur toujours allumé ?'),
+    question: ready, unsure: readyUnsure,
+  },
+  {
+    code: 'camera', name: mark('Caméra IP'), scheme: 'camera', ways: cameraWays,
+    intro: mark("Quelqu'un passe devant la caméra, et sa photo arrive dans Kiwibi. La caméra ne sait pas parler à Kiwibi toute seule : un petit ordinateur, chez vous, la regarde et envoie les photos."),
+    question: ready, unsure: readyUnsure,
   },
   {
     code: 'wall', name: mark('Tablette au mur'), scheme: 'wall', film: 23, ways: wallWays,
     end: '/walls',
     intro: mark("La tablette montre un tableau de bord que vous composez. Elle a son propre accès : depuis elle, rien d'autre de votre compte ne s'ouvre."),
+  },
+  {
+    code: 'computer', name: mark('Petit ordinateur (Raspberry Pi)'), scheme: 'hub', ways: piWays,
+    end: '/help',
+    intro: mark("Certains appareils ne savent pas parler à Kiwibi tout seuls : les ampoules Zigbee, les caméras, les machines Modbus. Un petit ordinateur, toujours allumé chez vous, fait le lien. Il se prépare une seule fois, sans écran ni clavier."),
   },
 ];
 
@@ -632,11 +767,15 @@ export const guideCards: GuideCard[] = [
   },
   {
     code: 'camera', icon: 'bi-camera-video', color: 'switch', name: mark('Caméra IP'), detail: mark('Photos à chaque passage, direct à la demande'),
-    words: mark('Vidéo, surveillance, Reolink, ONVIF'), page: ['Camera-IP', 'IP-camera'],
+    words: mark('Vidéo, surveillance, Reolink, ONVIF'),
   },
   {
     code: 'wall', icon: 'bi-tablet-landscape', color: 'temperature', name: mark('Tablette au mur'), detail: mark("Un écran toujours allumé dans l'entrée"),
     words: mark('iPad, Android, écran mural'),
+  },
+  {
+    code: 'computer', icon: 'bi-pc-display-horizontal', color: 'other', name: mark('Petit ordinateur (Raspberry Pi)'), detail: mark("À préparer une fois, pour le Zigbee, une caméra ou une machine"),
+    words: mark('Docker, Linux, passerelle, boîtier, carte mémoire'),
   },
 ];
 

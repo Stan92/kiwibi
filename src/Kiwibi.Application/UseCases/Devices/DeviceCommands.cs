@@ -208,8 +208,8 @@ public sealed record RenewDeviceKey(string Id, bool NewCard = false)
 {
     internal static readonly Error InBox = new(ErrorKind.Conflict, T("C'est une machine : sa clé est dans son boîtier. « Changer de boîtier » la confie à un autre."));
 
-    /// <summary>Kiwibi la remet lui-même au boîtier.</summary>
-    public bool ForMachine { get; init; }
+    /// <summary>Celle que Kiwibi a déjà remise lui-même au boîtier d'une machine. Null : une nouvelle.</summary>
+    public string? Given { get; init; }
 }
 
 public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections, SettingTrail trail,
@@ -218,9 +218,9 @@ public sealed class RenewDeviceKeyHandler(KiwibiDbContext db, IDeviceAccess acce
     public async Task<Result<DeviceKeyView>> HandleAsync(RenewDeviceKey command, CancellationToken stop)
     {
         if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == command.Id, stop) is not { Bought: false } device) return Error.NotFound;
-        if (!command.ForMachine && await db.Machines.AnyAsync(m => m.DeviceId == command.Id, stop)) return RenewDeviceKey.InBox;
+        if (command.Given is null && await db.Machines.AnyAsync(m => m.DeviceId == command.Id, stop)) return RenewDeviceKey.InBox;
         var linked = device.ProtectedSecret is not null;
-        var key = DeviceKey.New();
+        var key = command.Given ?? DeviceKey.New();
         var secret = secrets.Protect(key);
         // Si Mosquitto ne répond pas, l'ancienne clé reste valable en entier.
         await using var transaction = await db.Database.BeginTransactionAsync(stop);

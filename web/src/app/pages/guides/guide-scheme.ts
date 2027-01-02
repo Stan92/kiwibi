@@ -34,6 +34,26 @@ import { mark } from '../../core/translation';
           <rect class="ours" x="20" y="340" width="80" height="48" rx="10" /><text x="60" y="369">Kiwibi</text>
         </svg>
       }
+      @case ('camera') {
+        <svg viewBox="0 0 320 250" role="img" [attr.aria-label]="'La caméra montre sa vidéo au petit ordinateur, qui envoie seulement des photos à Kiwibi' | translate">
+          <rect class="part" x="8" y="8" width="304" height="122" rx="12" /><text class="soft" x="160" y="122">{{ 'chez vous' | translate }}</text>
+          <rect class="box" x="26" y="34" width="68" height="44" rx="8" /><circle class="line" cx="60" cy="56" r="12" /><circle class="blue" cx="60" cy="56" r="4" /><text x="60" y="100">{{ 'Caméra' | translate }}</text>
+          <path class="air" d="M102 56h94" /><text class="soft" x="149" y="40">{{ 'vidéo' | translate }}</text>
+          <rect class="box" x="206" y="30" width="88" height="52" rx="8" /><circle class="blue" cx="222" cy="46" r="4" /><text x="250" y="100">{{ 'Petit ordinateur' | translate }}</text>
+          <path class="line" d="M250 130v54M242 176l8 9 8-9" /><text class="soft" x="160" y="162">{{ 'photos, chiffrées' | translate }}</text>
+          <rect class="ours" x="206" y="190" width="88" height="46" rx="10" /><text x="250" y="218">Kiwibi</text>
+        </svg>
+      }
+      @case ('hub') {
+        <svg viewBox="0 0 320 190" role="img" [attr.aria-label]="'Le petit ordinateur relie à Kiwibi vos appareils Zigbee, une caméra et des machines' | translate">
+          <rect class="box" x="8" y="10" width="92" height="40" rx="8" /><text x="54" y="35">Zigbee</text>
+          <rect class="box" x="8" y="68" width="92" height="40" rx="8" /><text x="54" y="93">{{ 'Caméra' | translate }}</text>
+          <rect class="box" x="8" y="126" width="92" height="40" rx="8" /><text x="54" y="151">Modbus</text>
+          <path class="line" d="M100 30c26 0 18 50 40 54M100 88h40M100 146c26 0 18-50 40-54" />
+          <rect class="box" x="140" y="60" width="76" height="56" rx="8" /><circle class="blue" cx="156" cy="76" r="4" /><text x="178" y="138">{{ 'Petit ordinateur' | translate }}</text><text class="soft" x="178" y="156">{{ 'toujours allumé' | translate }}</text>
+          <path class="line" d="M216 88h30" /><rect class="ours" x="246" y="62" width="68" height="52" rx="10" /><text x="280" y="93">Kiwibi</text>
+        </svg>
+      }
       @case ('computer') {
         <svg viewBox="0 0 320 170" role="img" [attr.aria-label]="'La carte mémoire se prépare sur votre ordinateur, puis va dans le petit ordinateur' | translate">
           <rect class="box" x="16" y="34" width="96" height="62" rx="6" /><path class="line" d="M6 108h116" /><rect class="part" x="44" y="50" width="40" height="30" rx="4" />

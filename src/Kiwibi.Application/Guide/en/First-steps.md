@@ -15,7 +15,7 @@ A place is your home, your office, a greenhouse, a cabin… Devices are kept in 
 
 ## 2. Add a device
 
-For a bulb, a plug, a sensor, a machine or a wall tablet, open **Help** in the menu instead: a guide for each kind of equipment, with a short video, takes you from plugging it in to the first reading.
+For a bulb, a plug, a sensor, a camera, a machine or a wall tablet, open **Help** in the menu instead: a guide for each kind of equipment, often with a short video, takes you from plugging it in to the first reading.
 
 In Kiwibi, a device is the slot waiting for a board: a thermometer, a lamp, a camera…
 

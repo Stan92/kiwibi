@@ -69,7 +69,7 @@ Kiwibi arranges the widgets without leaving gaps, so one of them may be a little
 | The weather | for a place set on the map |
 | A measurement | in large type, or as a 24-hour chart |
 | The latest photo | from a camera |
-| The map | your places; tapping it opens Places and map |
+| The map | your places. You can move and zoom it: with two fingers on a phone, with the mouse on a computer (the wheel works after a click in the map). Tapping a place, or **Open full size**, leads to Places and map |
 | Today | what has happened since this morning |
 
 48 widgets at most.

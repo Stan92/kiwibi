@@ -158,6 +158,60 @@ public class MachineTests(CloudFixture cloud)
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Un_boitier_qui_ne_prend_pas_la_machine_la_laisse_au_sien(bool silent)
+    {
+        var user = await cloud.NewUserAsync();
+        var place = await ReadAsync<PlaceView>(user.PostAsJsonAsync("/api/places", new PlaceRequest("Atelier", null)));
+        async Task<DeviceKeyView> CardAsync(string name) => await ReadAsync<DeviceKeyView>(user.PostAsJsonAsync("/api/devices", new DeviceRequest(name, place.Id, null)));
+        var (first, second) = (await CardAsync("Boîtier"), await CardAsync("Boîtier têtu"));
+        var folder = Path.Combine(Path.GetTempPath(), $"kiwibi-{Guid.NewGuid():N}");
+        await using var machine = new ModbusMachine();
+        var host = $"127.0.0.1:{machine.Port}";
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var stop = new CancellationTokenSource();
+        var stubborn = new DeviceLink(ConnectionCode.Parse(second.Connection!)!, MachineService.Contract, "1.3.0", NullLogger.Instance)
+        {
+            Skills = [MachineTalk.Read],
+            Present = true,
+            State = () => new Dictionary<string, string> { [MachineTalk.Lines] = MachineTalk.Write([new NetworkWire(host).Line]) },
+            Answer = async question =>
+            {
+                asked.Enqueue(question.Type);
+                if (silent && question.Type == MachineTalk.Keep) await Task.Delay(Timeout.Infinite, stop.Token);
+                return new(question.Type != MachineTalk.Keep, null);
+            },
+        };
+        var running = stubborn.RunAsync(stop.Token);
+        var box = new Box(first.Connection!, Path.Combine(folder, "machines.json"), new MachineLineReader(new NetworkWire(host))).Start();
+        try
+        {
+            await CloudFixture.UntilAsync(async () => (await ReadAsync<List<MachineBoxView>>(user.GetAsync("/api/machines/boxes"))).Count(b => b.Online && b.Lines.Count == 1) == 2, "les boîtiers");
+            var sheet = new MachineSheet(host, 1, 9600, "N", 1, 5, new(null, [Measure("input:1:int16", "temperature", "°C", 0.1)]));
+            var id = (await ReadAsync<MachineCreatedView>(user.PostAsJsonAsync("/api/machines", new MachineRequest(first.DeviceId, "Chambre froide", place.Id, sheet)))).Id;
+            async Task<double?> ValueAsync() => (await ReadAsync<DeviceView>(user.GetAsync($"/api/devices/{id}"))).Latest.FirstOrDefault(l => l.Metric == "temperature")?.Value;
+            await CloudFixture.UntilAsync(async () => await ValueAsync() == 21.3, "les mesures de la machine");
+
+            Assert.Equal(HttpStatusCode.Conflict, (await user.PostAsJsonAsync($"/api/machines/{id}/move", new MachineMoveRequest(second.DeviceId, host))).StatusCode);
+
+            // Rien n'a bougé : le premier la lit toujours, et l'autre est prié de l'oublier.
+            Assert.Equal("Boîtier", (await ReadAsync<MachineView>(user.GetAsync($"/api/machines/{id}"))).BoxName);
+            machine.Cells[(4, 1)] = 199;
+            await CloudFixture.UntilAsync(async () => await ValueAsync() == 19.9, "la machine toujours lue par son boîtier");
+            Assert.Equal([MachineTalk.Keep, MachineTalk.Forget], asked);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await running;
+            await stubborn.DisposeAsync();
+            await box.DisposeAsync();
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task Une_machine_ne_se_commande_qu_avec_les_trois_accords()
     {

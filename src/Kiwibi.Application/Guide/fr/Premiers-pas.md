@@ -15,7 +15,7 @@ Un lieu, c'est votre maison, votre bureau, une serre, un chalet… Les appareils
 
 ## 2. Ajouter un appareil
 
-Pour une ampoule, une prise, un capteur, une machine ou une tablette au mur, ouvrez plutôt **Aide** dans le menu : un guide par matériel, avec une courte vidéo, vous mène du branchement à la première mesure.
+Pour une ampoule, une prise, un capteur, une caméra, une machine ou une tablette au mur, ouvrez plutôt **Aide** dans le menu : un guide par matériel, souvent avec une courte vidéo, vous mène du branchement à la première mesure.
 
 Un appareil, dans Kiwibi, c'est la place qui attend une carte : un thermomètre, une lampe, une caméra…
 

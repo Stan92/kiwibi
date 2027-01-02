@@ -147,8 +147,9 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
             var at = message.Topic.IndexOf(Bridge, StringComparison.Ordinal);
             if (at > 0)
             {
-                if (at <= 200) Root = message.Topic[..at];
                 var about = message.Topic[(at + Bridge.Length)..];
+                // Son adresse dit que sa liste est arrivée : sa simple présence ne suffit pas, l'écran proposerait une liste vide.
+                if (at <= 200 && (Root is not null || about == "devices")) Root = message.Topic[..at];
                 if (about == "devices") List(message);
                 else if (about == "state" && Word(message.Payload) is { } state) Bridged(state == "online", message.At);
                 return;
