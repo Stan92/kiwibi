@@ -66,6 +66,8 @@ function blocksFor({ messages, output_config: config, system }) {
   if (first && question.includes('Préviens'))
     return [{ tool: 'propose_alert_rule', input: { kind: 'measure', place: first.place, signal: 'temperature', comparison: 'above', threshold: -50 } }];
   if (read.noted !== undefined) return [{ text: ['Je ne sais pas encore ', 'répondre à cela.'] }];
+  // Un outil a refusé : sa raison se lit alors dans l'échec du parcours.
+  if (read.error) return [{ text: [`Refusé : ${read.error}`] }];
   if (read.shown === true) return [{ text: ['Voici la fiche ', 'à vérifier.'] }];
   if (first) return [{ tool: 'summarize_measure', input: { device: first.id, measure: 'temperature', period: 'last_24_hours' } }];
   return [{ text: read.max === undefined ? ['Aucun appareil ', 'ne mesure la température.'] : [`Le maximum est de `, `${String(read.max).replace('.', ',')} °C.`] }];
