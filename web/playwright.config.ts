@@ -60,6 +60,8 @@ export const adminSettings = {
   'Kiwibi:PublicUrl': `http://localhost:${adminPort}`,
   // Où un collaborateur entre avec l'accès d'assistance d'un client.
   'Kiwibi:Admin:AppUrl': kiwibiUrl,
+  // Le registre public n'est jamais interrogé pendant les parcours.
+  'Kiwibi:Admin:ZigbeeLibraryUrl': '',
   'Smtp:Serveur': '',
   'Kiwibi:Monitoring:LokiUrl': '',
   'Kiwibi:Monitoring:PrometheusUrl': '',

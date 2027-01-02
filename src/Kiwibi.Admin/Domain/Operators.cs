@@ -88,6 +88,12 @@ public static class ActionKinds
     public const string CatalogAdded = "catalog-added";
     public const string CatalogChanged = "catalog-changed";
     public const string CatalogRemoved = "catalog-removed";
+    /// <summary>La liste des appareils compatibles : cherchée, trouvée, mise en service, écartée, ou retour à une autre.</summary>
+    public const string CompatibleChecked = "compatible-checked";
+    public const string CompatibleFound = "compatible-found";
+    public const string CompatibleServed = "compatible-served";
+    public const string CompatibleIgnored = "compatible-ignored";
+    public const string CompatibleRestored = "compatible-restored";
     public const string AnnouncementAdded = "announcement-added";
     public const string AnnouncementChanged = "announcement-changed";
     public const string AnnouncementEnded = "announcement-ended";

@@ -764,6 +764,86 @@ test("un collaborateur invite un client, qui crée son compte avec le lien même
   await client.close();
 });
 
+test('une nouvelle liste d’appareils compatibles se relit, se met en service et se défait', async ({ page }, info) => {
+  const shot = (name: string) => process.env['SHOTS'] ? page.screenshot({ path: `${process.env['SHOTS']}/${name}-${info.project.name}.png`, fullPage: true }) : null;
+  const email = await enter(page, 'Camille Liste');
+  await goTo(page, 'Catalogue');
+  await expect(page.getByRole('tab', { name: /^Mesures/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Appareils compatibles' })).toHaveCount(0);
+  promote(email);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Appareils compatibles' }).click();
+  // Le vrai serveur, sans source réglée : la liste livrée avec Kiwibi.
+  await expect(page.getByRole('heading', { name: 'La liste est à jour' })).toBeVisible();
+  const current = page.getByRole('region', { name: 'Liste en service' });
+  await expect(current).toContainText('Livrée avec Kiwibi');
+  await expect(current).toContainText("Aucune source n'est réglée sur ce serveur");
+
+  // La suite, donnée par un faux serveur.
+  const id = '01a2d6d8-0000-7000-8000-000000000001';
+  const builtIn = { id: null, version: '26.149.0', count: 6069, servedAt: null, servedBy: null };
+  const served = { id, version: '26.160.0', count: 6198, servedAt: '2027-01-02T10:00:00Z', servedBy: 'alex@example.com' };
+  let lists: object = {
+    inService: builtIn, machines: 1729, tried: 2, before: [], canCheck: true, busy: false, nextCheckAt: '2027-02-01T00:00:00+01:00',
+    ready: { id, version: '26.160.0', foundAt: '2027-01-02T09:00:00Z', changes: { added: 131, more: 1, worse: 2, gone: 1 } },
+    lastCheck: { at: '2027-01-02T09:00:00Z', outcome: 'fine', message: null },
+  };
+  const row = { kind: 'Capteur', about: 'Thermomètre', works: true, lost: [], gained: [] };
+  const rows: Record<string, object[]> = {
+    worse: [{ ...row, name: 'Exemple A-12', sort: 'worse', works: false, about: 'Demande un code que Kiwibi ne connaît pas' }, { ...row, name: 'Exemple T-4', sort: 'worse', lost: ['Humidité'] }],
+    added: [{ ...row, name: 'Marque L-900', sort: 'added', gained: ['Allumer et éteindre', 'Luminosité'] }],
+    gone: [{ ...row, name: 'Modèle 77-C', sort: 'gone' }], more: [{ ...row, name: 'Marque P-7', sort: 'more', gained: ['Puissance'] }],
+  };
+  const asked: unknown[] = [];
+  await page.route('**/api/compatible', (route) => route.fulfill({ json: lists }));
+  await page.route('**/api/compatible/changes?*', (route) => {
+    const found = rows[new URL(route.request().url()).searchParams.get('sort')!];
+    return route.fulfill({ json: { items: found, total: found.length, number: 1, size: 10 } });
+  });
+  await page.route('**/api/compatible/serve', (route) => {
+    const chosen = (route.request().postDataJSON() as { id: string | null }).id;
+    asked.push(chosen);
+    lists = { ...lists, ready: null, inService: chosen ? served : builtIn, before: [chosen ? builtIn : served] };
+    return route.fulfill({ status: 204 });
+  });
+
+  // Le tableau de bord le signale, et y mène.
+  await page.goto('/dashboard');
+  await page.getByRole('link', { name: 'Voir ce qui change' }).click();
+  await expect(page.getByRole('heading', { name: 'Une nouvelle liste est prête' })).toBeVisible();
+  const changes = page.getByRole('region', { name: 'Ce qui change' });
+  await expect(changes.getByRole('button', { name: 'Réponse moins bonne (2)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Exemple A-12' })).toContainText('Ne marche plus');
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Exemple T-4' })).toContainText('Ne donne plus : humidité');
+  // L'onglet ouvert se lit en entier, même sur téléphone.
+  await expect(page.getByRole('tab', { name: 'Appareils compatibles' })).toBeInViewport({ ratio: 0.99 });
+  await shot('compatible-prete');
+  await changes.getByRole('button', { name: 'Nouveaux (131)' }).click();
+  await expect(changes.getByRole('listitem').filter({ hasText: 'Marque L-900' })).toContainText('allumer et éteindre, luminosité');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  await changes.getByRole('button', { name: 'Mettre en service' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('2 appareils auront une réponse moins bonne.');
+  await shot('compatible-demande');
+  await dialog.getByRole('button', { name: 'Mettre en service' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'La liste est à jour' })).toBeVisible();
+  await expect(current).toContainText('le 2 janvier 2027, par alex@example.com');
+  await shot('compatible-apres');
+  await page.getByRole('button', { name: 'Revenir à : Liste livrée avec Kiwibi' }).click();
+  await dialog.getByRole('button', { name: 'Revenir à cette liste' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(current).toContainText('Livrée avec Kiwibi');
+  expect(asked).toEqual([id, null]);
+
+  // Une liste douteuse est refusée, et la page le dit.
+  lists = { ...lists, lastCheck: { at: '2027-01-02T09:00:00Z', outcome: 'shrunk', message: 'La nouvelle liste a perdu 4865 des 6069 appareils connus : elle a sans doute changé de forme.' } };
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'La nouvelle liste a été refusée' })).toBeVisible();
+  await expect(page.getByText("Rien n'a changé pour les clients.")).toBeVisible();
+});
+
 test("« État du service » dit si le serveur va bien, et le menu ne le montre qu'aux super administrateurs", async ({ page }, info) => {
   const email = await enter(page, 'Dominique Service');
   await expect(page.getByRole('link', { name: 'État du service' })).toHaveCount(0);

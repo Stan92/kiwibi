@@ -86,6 +86,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Signal> Signals => Set<Signal>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<CatalogName> CatalogNames => Set<CatalogName>();
+    /// <summary>Écrites par l'administration.</summary>
+    public DbSet<CompatibleRelease> CompatibleReleases => Set<CompatibleRelease>();
     public DbSet<Kiwibi.Core.Announcements.Announcement> Announcements => Set<Kiwibi.Core.Announcements.Announcement>();
 
     // Elles appartiennent à un utilisateur, pas à un compte : aucun filtre automatique ici.
@@ -1046,6 +1048,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
         CatalogModel.Map(builder);
         AnnouncementModel.Map(builder);
         UnansweredModel.Map(builder);
+        CompatibleModel.Map(builder);
 
         foreach (var type in builder.Model.GetEntityTypes().Where(t => typeof(ITrashable).IsAssignableFrom(t.ClrType)).ToList())
             builder.Entity(type.ClrType).Property(nameof(ITrashable.DeletedBy)).HasMaxLength(100);

@@ -426,6 +426,7 @@ public static class ServiceRegistration
         services.AddHostedService(provider => provider.GetRequiredService<Readings.ReadingMailSender>());
         services.AddSingleton<Announcements.AnnouncementBoard>();
         services.AddHostedService<Announcements.AnnouncementListener>();
+        services.AddHostedService<Compatibility.CompatibleListener>();
         services.AddHealthChecks().AddCheck<Readiness>("ready");
         services.AddHostedService(provider => provider.GetRequiredService<CommandSender>());
         return services;
