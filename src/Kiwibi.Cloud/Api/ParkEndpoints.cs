@@ -5,6 +5,7 @@ using Kiwibi.Application.Dashboard;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Moments;
+using Kiwibi.Application.Readings;
 using Kiwibi.Application.Places;
 using Kiwibi.Application.Scenes;
 using Kiwibi.Application.Schedules;
@@ -131,6 +132,15 @@ public static class ParkEndpoints
             IQueryHandler<GetMeasurements, List<MeasurePoint>?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new GetMeasurements(id, metric, hours), stop) is { } points
                 ? Results.Ok(points) : Results.Problem(T("Durée inconnue.").ToString(), statusCode: 400)).ForAssistance(AssistanceUse.Read);
+
+        api.MapGet("/devices/{id}/gaps", async (string id, string metric, int hours, IQueryHandler<GetGaps, GapsView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetGaps(id, metric, hours), stop) is { } gaps ? Results.Ok(gaps) : Results.NotFound()).ForAssistance(AssistanceUse.Read);
+
+        api.MapPost("/measurements/export", async (ExportMeasures r, ICommandHandler<ExportMeasures, MeasureFile> handler, CancellationToken stop) =>
+        {
+            var result = await handler.HandleAsync(r, stop);
+            return result.Value is { } file ? Results.Stream(output => file.WriteAsync(output, stop), file.ContentType, file.Name) : result.ToHttp();
+        });
 
         api.MapGet("/devices/{id}/usual", (string id, string metric, IQueryHandler<GetUsualRanges, List<UsualRangeView>> handler, CancellationToken stop) =>
             handler.HandleAsync(new GetUsualRanges(id, metric), stop)).ForAssistance(AssistanceUse.Read);

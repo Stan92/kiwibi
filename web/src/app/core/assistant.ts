@@ -173,6 +173,7 @@ const readings: Record<string, string> = {
   propose_message: mark('Préparation du message…'),
   note_unanswered: mark('Note de la question…'),
   export_excel: mark('Préparation du fichier Excel…'),
+  export_measures: mark('Préparation du fichier Excel…'),
   send_me_email: mark('Envoi de l\'e-mail…'),
 };
 export const readingName = (tool: string | null) => t((tool && readings[tool]) || mark('Réflexion…'));

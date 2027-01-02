@@ -43,6 +43,9 @@ import { EventList } from '../../shared/event-list';
 import { LiveView } from './live-view';
 import { MachineMoveDialog } from '../machines/machine-move';
 import { MeasureChart } from '../../shared/measure-chart';
+import { Gaps, gapsText } from '../../core/gaps';
+import { ExportDialog } from './export-dialog';
+import { KeptDialog } from './kept-dialog';
 import { Face } from '../../shared/face';
 import { MenuAction, MoreMenu } from '../../shared/more-menu';
 import { Pager } from '../../shared/pager';
@@ -235,6 +238,24 @@ export class DevicePage {
   protected readonly measuresFailed = computed(() => !!this.measures.error());
   private measuredAt = Date.now();
 
+  // Ce qui manque : un repère de plus, sans lequel la courbe se lit quand même.
+  private readonly gapsResource = httpResource<Gaps>(() =>
+    this.metric() ? { url: `/api/devices/${encodeURIComponent(this.id())}/gaps`, params: { metric: this.metric()!, hours: this.hours() } } : undefined);
+  protected readonly gaps = latest(this.gapsResource, () => `${this.id()}|${this.metric()}|${this.hours()}`);
+  protected readonly gapsText = gapsText;
+
+  protected showKept(): void {
+    void this.dialogs.open(KeptDialog, { device: this.id(), metric: this.metric()!, keeps: !this.device()!.bought, start: Math.max(24, this.hours()) });
+  }
+
+  protected async exportMeasures(): Promise<void> {
+    const dialog = await this.dialogs.open(ExportDialog, {
+      device: { id: this.id(), name: this.device()!.name }, measures: this.tiles().map((tile) => ({ code: tile.metric, name: tile.name })),
+    });
+    if (!dialog.done) return;
+    this.toasts.success(dialog.tooBig ? t('Trop de lignes pour Excel : le fichier est en CSV, dans vos téléchargements.') : t('Le fichier est dans vos téléchargements.'));
+  }
+
   protected show(metric: string): void {
     this.chosenMetric.set(metric);
   }
@@ -396,7 +417,7 @@ export class DevicePage {
   /** Un capteur du commerce qui a son propre accès. « homes » d'abord : un appareil Zigbee n'en a pas. */
   private readonly sensorResource = httpResource<Sensor>(() =>
     this.device()?.bought && this.homes.all() && !this.zigbee() && this.session.canManage() && this.session.member() ? `/api/sensors/${encodeURIComponent(this.id())}` : undefined);
-  private readonly sensor = latest(this.sensorResource, this.id);
+  protected readonly sensor = latest(this.sensorResource, this.id);
   protected readonly suspended = computed(() => !!(this.isHome() ? this.zigbee()!.home : this.sensor())?.suspended);
   private readonly valuesResource = httpResource<SensorValues>(() => (this.sensor() ? `/api/sensors/${encodeURIComponent(this.id())}/values` : undefined));
   /** Ce que le capteur s'est mis à envoyer et que Kiwibi croit reconnaître. Le reste ne vaut pas de déranger quelqu'un. */
@@ -670,6 +691,7 @@ export class DevicePage {
     if (this.measuresFailed() || Date.now() - this.measuredAt >= wait) {
       this.measuredAt = Date.now();
       this.measures.reload();
+      this.gapsResource.reload();
       if (this.metric() === 'battery') this.outlookResource.reload();
     }
   }

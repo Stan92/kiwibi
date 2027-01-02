@@ -72,6 +72,10 @@ public static class ServiceRegistration
         services.AddSingleton(configuration.GetSection("Kiwibi:Intake").Get<Sensors.IntakeSettings>() ?? new Sensors.IntakeSettings());
         services.AddHostedService<Sensors.SensorMessageListener>();
         services.AddScoped<Devices.OfflineDiagnoser>();
+        services.AddScoped<Readings.GapFinder>();
+        services.AddScoped<Readings.MeasureExporter>();
+        services.AddSingleton<Readings.ExportGate>();
+        services.AddScoped<Ai.MeasureFileTool>();
         services.AddScoped<Help.HelpContexts>();
         services.AddScoped<Help.HelpAnswers>();
         services.AddSingleton<Problems>();
@@ -431,6 +435,7 @@ public static class ServiceRegistration
                      ("public.ScheduleRuns", "Kiwibi:ScheduleRunRetentionMonths"),
                      ("public.ModeChanges", "Kiwibi:ModeChangeRetentionMonths"),
                      ("public.ElementChanges", "Kiwibi:ElementChangeRetentionMonths"),
+                     ("public.ReadingHours", "Kiwibi:ReadingHourRetentionMonths"),
                      ("public.OperatorActions", "Kiwibi:OperatorActionRetentionMonths"),
                      ("public.OperatorAiCalls", "Kiwibi:OperatorAiCallRetentionMonths"),
                      ("public.OperatorAiMessages", "Kiwibi:OperatorAiMessageRetentionMonths"),
@@ -442,10 +447,10 @@ public static class ServiceRegistration
         {
             // Le journal des exploitants est gardé deux ans, sauf réglage contraire.
             // Les questions sans réponse, les appels et les messages de l'assistant de l'administration, les traces des
-            // accès d'assistance, l'historique des réglages : un an. Les fois des programmations : trois mois. Les connexions refusées, les portes ouvertes et fermées : un mois.
+            // accès d'assistance, l'historique des réglages, les mesures en retard ou écartées : un an. Les fois des programmations : trois mois. Les connexions refusées, les portes ouvertes et fermées : un mois.
             var months = configuration.GetValue<int?>(setting) ?? table switch
             {
-                "public.OperatorActions" => 24, "public.UnansweredQuestions" or "public.OperatorAiCalls" or "public.OperatorAiMessages" or "public.SupportGrantEvents" or "public.SettingChanges" or "public.ModeChanges" => 12,
+                "public.OperatorActions" => 24, "public.UnansweredQuestions" or "public.OperatorAiCalls" or "public.OperatorAiMessages" or "public.SupportGrantEvents" or "public.SettingChanges" or "public.ModeChanges" or "public.ReadingHours" => 12,
                 "public.ConnectionRefusals" or "public.ElementChanges" => 1, "public.ScheduleRuns" => 3, _ => (int?)null,
             };
             var retention = months is > 0 ? $"{months} months" : null;

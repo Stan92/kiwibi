@@ -2091,6 +2091,30 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("Questions");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.ReadingHour", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("Hour")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Late")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DeviceId", "Hour");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("ReadingHours");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.RefreshToken", b =>
                 {
                     b.Property<string>("Hash")
@@ -2592,6 +2616,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("ChattyToldAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Commanded")
                         .HasColumnType("boolean");
 
@@ -2652,6 +2679,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Suspended")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ThinnedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -4330,6 +4360,21 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasOne("Kiwibi.Application.Domain.Scenario", null)
                         .WithMany()
                         .HasForeignKey("ScenarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.ReadingHour", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kiwibi.Application.Domain.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

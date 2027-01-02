@@ -22,17 +22,18 @@ public sealed record IntakeSettings
 /// <param name="Examples">Des exemples collés encore gardés.</param>
 /// <param name="Unused">Aucun message depuis sa création, il y a plus de 30 jours : son accès traîne.</param>
 /// <param name="Full">Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain.</param>
+/// <param name="Thinned">En service, il envoie trop aujourd'hui : un message par minute est gardé.</param>
 /// <param name="Commanded">Une prise que l'on a permis de commander. Null : pas un modèle que Kiwibi sait commander.</param>
 public sealed record SensorView(
     string Id, string Name, Guid PlaceId, string UserName, bool Suspended, DateTimeOffset CreatedAt,
-    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null)
+    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null, bool Thinned = false)
 {
     internal static Expression<Func<Sensor, SensorView>> Of(KiwibiDbContext db, DateTimeOffset now)
     {
         var (old, today) = (now - Sensor.Unused, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero));
         return s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
             db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
-            s.LastMessageAt == null && s.CreatedAt < old, s.SkippedAt >= today, null);
+            s.LastMessageAt == null && s.CreatedAt < old, s.QualifiedAt == null && s.SkippedAt >= today, null, s.ThinnedAt >= today);
     }
 }
 

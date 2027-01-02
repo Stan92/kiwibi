@@ -78,6 +78,16 @@
           <p class="small text-secondary mb-0"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ 'Relié par' | translate }} <a [routerLink]="['/devices', from.home.id]">{{ from.home.name }}</a></p>
         }
       }
+      @if (sensor()?.thinned) {
+        <div class="kb-well d-flex align-items-center gap-3" role="status">
+          <i class="bi bi-chat-dots" aria-hidden="true"></i>
+          <span class="flex-grow-1">
+            <strong>{{ 'Il envoie trop de messages.' | translate }}</strong>
+            {{ "Jusqu'à demain, Kiwibi en garde un par minute : la courbe continue, mais un pic très court peut manquer." | translate }}
+            {{ 'Dans les réglages du capteur, choisissez un envoi toutes les 10 secondes ou plus.' | translate }}
+          </span>
+        </div>
+      }
       @if ((freshValues().length || lostValues().length) && session.canManage() && session.member()) {
         <div class="kb-well d-flex align-items-center gap-3" role="status">
           <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
@@ -209,6 +219,10 @@
             </div>
             <div class="card-body pt-0">
               @if (metric(); as chosen) {
+                <!-- Un collaborateur en assistance regarde ; il n'emporte rien. -->
+                @if (session.member()) {
+                  <button type="button" class="btn btn-plain btn-sm mb-3" (click)="exportMeasures()"><i class="bi bi-download me-2" aria-hidden="true"></i>{{ 'Exporter' | translate }}</button>
+                }
                 <div class="kb-metrics" role="group" [attr.aria-label]="'Grandeur' | translate">
                   @for (tile of tiles(); track tile.metric) {
                     <button
@@ -243,8 +257,17 @@
                 }
                 <kiwibi-chart
                   [metric]="chosen" [device]="d.id" [name]="metricLabel()" [points]="series().points" [loading]="series().loading"
-                  [from]="series().from" [to]="series().to" [usual]="usual()" [ahead]="ahead()"
+                  [from]="series().from" [to]="series().to" [usual]="usual()" [ahead]="ahead()" [gaps]="gaps()?.gaps ?? []" [keeps]="!d.bought"
                 />
+                @if (gaps(); as found) {
+                  @if (gapsText(found); as phrase) {
+                    <div class="kb-kept-line">
+                      <i class="bi" [class]="found.arriving ? 'bi-arrow-repeat' : found.count ? 'bi-exclamation-circle missing' : 'bi-check-circle complete'" aria-hidden="true"></i>
+                      <span>{{ phrase }}</span>
+                      <button type="button" class="btn btn-plain btn-sm" (click)="showKept()">{{ 'Voir' | translate }}<span class="visually-hidden"> {{ 'Mesures gardées' | translate }}</span></button>
+                    </div>
+                  }
+                }
               } @else {
                 <p class="text-secondary mb-0">{{ "Aucune mesure reçue pour l'instant." | translate }}</p>
               }

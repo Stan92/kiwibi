@@ -279,6 +279,21 @@ public sealed class LateReading : IAccountOwned
     public DateTimeOffset LastAt { get; set; }
 }
 
+/// <summary>
+/// Ce qui sort de l'ordinaire dans les mesures d'un appareil, heure par heure : arrivées en retard, messages écartés. Sans
+/// ligne, rien à dire. Table découpée par mois, effacée par pg_partman après <c>Kiwibi:ReadingHourRetentionMonths</c> (12).
+/// </summary>
+public sealed class ReadingHour : IAccountOwned
+{
+    public required string DeviceId { get; set; }
+    /// <summary>L'heure des mesures, pas celle de leur arrivée.</summary>
+    public DateTimeOffset Hour { get; set; }
+    public Guid AccountId { get; set; }
+    public int Late { get; set; }
+    /// <summary>Compté par la fonction « intake.keep_message ».</summary>
+    public int Skipped { get; set; }
+}
+
 /// <summary>La dernière valeur de chaque grandeur, pour l'afficher sans relire l'historique.</summary>
 public sealed class LatestValue : IAccountOwned
 {

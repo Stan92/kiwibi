@@ -200,7 +200,43 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         Assert.Equal(129, (await MessagesAsync(user, access.Id)).Total);
     }
 
+    [Fact]
+    public async Task Trop_bavard_un_capteur_en_service_garde_un_message_par_minute()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await CreateAsync(user, place, "Compteur");
+        var now = DateTimeOffset.UtcNow;
+        var start = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddMinutes(1);
+        Assert.True(await KeepAsync(access.Id, start, "4"u8.ToArray()));
+        await QualifyAsync(user, access.Id, new ValueRule("x", "", ValueUse.Measure, "temperature", "Température", "°C"));
+        await cloud.QueryAsync(db => db.Sensors.IgnoreQueryFilters().Where(s => s.Id == access.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.KeptCount, 20_000)));
+
+        // Trois minutes, un message toutes les dix secondes : le premier de chaque minute reste.
+        for (var i = 0; i < 18; i++) Assert.True(await KeepAsync(access.Id, start.AddMinutes(1).AddSeconds(10 * i), System.Text.Encoding.UTF8.GetBytes($"{5 + i}")));
+        // Une autre adresse a sa propre place, mais pas une infinité d'adresses.
+        for (var i = 0; i < 30; i++) Assert.True(await KeepAsync(access.Id, start.AddMinutes(2), "1"u8.ToArray(), $"autre/{i}"));
+        Assert.Equal(1 + 3 + 19, (await MessagesAsync(user, access.Id)).Total);
+        Assert.Equal(15 + 11, await cloud.QueryAsync(db => db.ReadingHours.IgnoreQueryFilters().Where(h => h.DeviceId == access.Id).SumAsync(h => h.Skipped)));
+
+        await ReadMessagesAsync();
+        Assert.Equal([5, 11, 17], await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters()
+            .Where(m => m.DeviceId == access.Id && m.At >= start.AddMinutes(1)).OrderBy(m => m.At).Select(m => m.Value).ToListAsync()));
+
+        // Prévenu une fois dans la journée, pas à chaque lecture.
+        await KeepAsync(access.Id, start.AddMinutes(5), "9"u8.ToArray());
+        await ReadMessagesAsync();
+        var notice = Assert.Single(await cloud.QueryAsync(db => db.Notices.Where(n => n.Page == "devices/" + access.Id).ToListAsync()));
+        Assert.Equal("Compteur envoie trop de messages", notice.Title);
+        Assert.True((await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!.Thinned);
+
+        // Le lendemain, tout est gardé de nouveau.
+        for (var i = 0; i < 3; i++) await KeepAsync(access.Id, start.AddDays(1).AddSeconds(i), "4"u8.ToArray());
+        Assert.Equal(1 + 3 + 19 + 1 + 3, (await MessagesAsync(user, access.Id)).Total);
+    }
+
     [Theory]
+    [InlineData("SELECT * FROM intake.\"ThinnedTopics\"")]
+    [InlineData("SELECT * FROM public.\"ReadingHours\"")]
     [InlineData("SELECT * FROM public.\"Sensors\"")]
     [InlineData("SELECT * FROM public.\"SensorMessages\"")]
     [InlineData("SELECT * FROM public.\"AspNetUsers\"")]
@@ -497,12 +533,13 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, (await user.PutAsJsonAsync($"/api/sensors/{access.Id}/commands", new SensorCommandsRequest(true))).StatusCode);
     }
 
-    private async Task<bool> KeepAsync(string sensor, DateTimeOffset at, byte[] payload)
+    private async Task<bool> KeepAsync(string sensor, DateTimeOffset at, byte[] payload, string topic = "x")
     {
-        await using var keep = _database.CreateCommand("SELECT intake.keep_message($1, $2, '', 'x', $3)");
+        await using var keep = _database.CreateCommand("SELECT intake.keep_message($1, $2, '', $4, $3)");
         keep.Parameters.AddWithValue(sensor);
         keep.Parameters.AddWithValue(at);
         keep.Parameters.AddWithValue(payload);
+        keep.Parameters.AddWithValue(topic);
         return (bool)(await keep.ExecuteScalarAsync())!;
     }
 

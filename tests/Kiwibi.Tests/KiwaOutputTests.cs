@@ -95,6 +95,42 @@ public partial class AssistantTests
     }
 
     [Fact]
+    public async Task Kiwa_prepare_le_fichier_des_mesures_sans_ce_qui_est_confidentiel()
+    {
+        var (boss, key, _) = await OpenAsync();
+        var (_, id) = await DeviceAsync(boss, "Serre", "Sonde");
+        await cloud.AsAccountOfAsync(id, async db =>
+        {
+            foreach (var metric in new[] { "temperature", "humidity" })
+            {
+                for (var i = 1; i <= 3; i++)
+                    db.Measurements.Add(new Measurement { DeviceId = id, MessageId = Guid.NewGuid().ToString("N"), Metric = metric, Value = 20 + i, At = DateTimeOffset.UtcNow.AddMinutes(-10 * i), ReceivedAt = DateTimeOffset.UtcNow });
+                if (!await db.LatestValues.AnyAsync(l => l.DeviceId == id && l.Metric == metric))
+                    db.LatestValues.Add(new LatestValue { DeviceId = id, Metric = metric, Value = 21, At = DateTimeOffset.UtcNow });
+            }
+            (await db.Devices.SingleAsync(d => d.Id == id)).Closed = ["humidity"];
+            await db.SaveChangesAsync();
+        });
+        cloud.Brain.Reads(key, ("export_measures", $$"""{"devices":["{{id}}"],"period":"last_24_hours"}"""),
+            ("export_measures", $$"""{"devices":["{{id}}"],"period":"last_24_hours","measures":["humidity"]}"""),
+            ("export_measures", """{"devices":["inconnu"],"period":"last_24_hours"}"""));
+        cloud.Brain.Says(key, "Le fichier est prêt.");
+
+        var lines = await AskAsync(boss, "Un Excel des mesures de la sonde.");
+
+        var results = ResultsOf(key);
+        Assert.Contains("Ce qui manque", results[0]);
+        Assert.Contains("Rien à exporter", results[1]);
+        Assert.Contains("n'existe pas", results[2]);
+        var file = Assert.Single(lines[^1].Outputs!);
+        Assert.StartsWith("Kiwibi - Sonde - ", file.Name);
+        using var book = new XLWorkbook(await (await boss.GetAsync($"/api/ai/files/{file.Id}")).Content.ReadAsStreamAsync());
+        var written = book.Worksheet(1).CellsUsed().Select(c => c.GetString()).ToList();
+        Assert.Contains("Température", written);
+        Assert.DoesNotContain("Humidité", written);
+    }
+
+    [Fact]
     public async Task Kiwa_n_ecrit_qu_a_l_adresse_de_la_personne_meme_si_on_lui_en_donne_une_autre()
     {
         var email = $"{Guid.NewGuid():N}@example.com";

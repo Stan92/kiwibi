@@ -238,6 +238,7 @@ public partial class AlertTests(CloudFixture cloud)
         Assert.Contains("jusqu'à 11,3", AlertTo(email)!.Content.Paragraphs[1]);
         Assert.Contains("C'est arrivé 2 fois", AlertTo(email)!.Content.Paragraphs[1]);
         Assert.False(await cloud.QueryAsync(db => db.LateReadings.IgnoreQueryFilters().AnyAsync(l => l.DeviceId == id)));
+        await CloudFixture.UntilAsync(async () => await cloud.QueryAsync(db => db.ReadingHours.IgnoreQueryFilters().Where(h => h.DeviceId == id).SumAsync(h => h.Late)) == night.Length, "le compte des mesures en retard");
     }
 
     [Fact]

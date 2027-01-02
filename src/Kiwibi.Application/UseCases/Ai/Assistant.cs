@@ -33,7 +33,7 @@ public sealed record AssistantAnswer(Func<Func<AssistantEvent, Task>, Task> RunA
 public sealed class AskAssistantHandler(
     KiwibiDbContext db, CurrentAccount current, AiRouter router, AiCalls calls, Sandbox.SandboxQuota quota, AssistantLoop loop, ReadingTools tools, RuleTools rules, RuleChangeTools changes, CommandTools commands, ScenarioTools scenarios,
     ProposalDrafts drafts, ProposalCards cards, ConversationThreads threads, MemberPseudonyms people, ICommandHandler<AcceptProposal, ProposalView> accept,
-    OutputTools deliveries, AiOutputs outputs, AiFileSafe files, MessageTools messages, ContactSettings contact,
+    OutputTools deliveries, MeasureFileTool measures, AiOutputs outputs, AiFileSafe files, MessageTools messages, ContactSettings contact,
     TimeProvider clock, ILogger<AskAssistantHandler> logger)
     : ICommandHandler<AskAssistant, AssistantAnswer>
 {
@@ -159,7 +159,7 @@ public sealed class AskAssistantHandler(
         // Un simple utilisateur ne crée pas de règle et ne commande rien : rien ne lui est proposé.
         var proposes = current.Role != MemberRole.User;
         List<AIFunction> readings = [.. tools.All(), .. changes.Reading()];
-        List<AIFunction> available = [.. readings, .. deliveries.All(readings, tools, tools.Zone, RecipientAsync), .. messages.All(), .. proposes ? [.. rules.All(), .. changes.All(), .. commands.All(), .. scenarios.All()] : Array.Empty<AIFunction>()];
+        List<AIFunction> available = [.. readings, .. deliveries.All(readings, tools, tools.Zone, RecipientAsync), .. measures.All(tools.Zone), .. messages.All(), .. proposes ? [.. rules.All(), .. changes.All(), .. commands.All(), .. scenarios.All()] : Array.Empty<AIFunction>()];
         var instructions = InstructionsFor(proposes, person.Informal, Language.Known(person.Language) == Language.English, contact.Instructions(messages.Open));
         return await loop.RunAsync(thread, instructions, available, models, people, tell, stop);
     }

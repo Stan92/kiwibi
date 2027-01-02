@@ -101,6 +101,7 @@ public sealed class MessageStore(
         private int _stored, _duplicates, _rejected;
 
         private readonly Dictionary<Device, (DateTimeOffset From, DateTimeOffset To, DateTimeOffset ReceivedAt)> _late = [];
+        private readonly Dictionary<(Device Device, DateTimeOffset Hour), int> _lateHours = [];
 
         public List<(Device Device, string Id, Ack Ack)> Acks { get; } = [];
         public HashSet<(string Device, Guid Place, string Kind)> Changes { get; } = [];
@@ -136,6 +137,7 @@ public sealed class MessageStore(
             await db.SaveChangesAsync(stop);
 
             // Après l'enregistrement seulement : un essai raté ne compte pas.
+            await LateReadings.CountAsync(db, _lateHours.Select(l => (l.Key.Device, l.Key.Hour, l.Value)), stop);
             metrics.Telemetry("stored", _stored);
             metrics.Telemetry("duplicate", _duplicates);
             metrics.Telemetry("rejected", _rejected);
@@ -199,8 +201,12 @@ public sealed class MessageStore(
 
             var at = DeviceClock.Resolve(telemetry.At, message.ReceivedAt);
             if (message.ReceivedAt - at > LateReadings.Late)
+            {
                 _late[device] = _late.TryGetValue(device, out var late)
                     ? (at < late.From ? at : late.From, at > late.To ? at : late.To, message.ReceivedAt) : (at, at, message.ReceivedAt);
+                var hour = new DateTimeOffset(at.UtcDateTime.Date.AddHours(at.UtcDateTime.Hour), TimeSpan.Zero);
+                _lateHours[(device, hour)] = _lateHours.GetValueOrDefault((device, hour)) + 1;
+            }
             foreach (var (metric, value) in telemetry.Values)
             {
                 // Une grandeur inconnue du catalogue est gardée : la refuser la perdrait pour toujours.

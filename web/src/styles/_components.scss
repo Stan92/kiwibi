@@ -582,6 +582,8 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
   .usual { fill: var(--kb-muted); opacity: .2; }
   .line { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .ahead { fill: none; stroke: var(--kb-chart); stroke-width: 2; stroke-dasharray: 5 5; }
+  .hole { opacity: .55; }
+  .stripe { stroke: var(--kb-muted); stroke-width: 1.5; }
   .dot { fill: var(--kb-chart); }
   .ring { stroke: var(--kb-inset); stroke-width: 2; }
 }
@@ -625,6 +627,51 @@ h1, h2, h3, h4 { letter-spacing: -.02em; text-wrap: balance; }
 
   strong { font-size: 1rem; }
   &.before { transform: translateX(-100%); }
+  // Une cause est une phrase : elle tient à côté du trou, même sur un téléphone.
+  &.wide { width: max-content; max-width: 11rem; white-space: normal; }
+}
+
+// Ce qui manque, sous la courbe : une phrase, et de quoi en savoir plus.
+.kb-kept-line {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .5rem;
+
+  > span { flex: 1; }
+  .missing { color: var(--kb-warn); }
+  .complete { color: var(--kb-online); }
+}
+.kb-kept {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: .5rem;
+  margin: 0;
+
+  > div { display: flex; flex-direction: column-reverse; padding: .625rem .75rem; background: var(--kb-inset); border: 1px solid var(--kb-border); border-radius: 8px; }
+  dt { font-size: .8125rem; font-weight: 400; color: var(--kb-muted); }
+  dd { margin: 0; font-size: 1.125rem; font-weight: 600; }
+}
+.kb-export-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--kb-border);
+  border-radius: 8px;
+
+  li + li { border-top: 1px solid var(--kb-border); }
+  li > * { display: flex; align-items: center; gap: .75rem; padding: .625rem .875rem; }
+  li > * > span { flex: 1; display: grid; overflow-wrap: anywhere; }
+  label { cursor: pointer; }
+  .form-check-input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
+}
+.kb-gaps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; gap: .75rem; padding: .625rem 0; border-top: 1px solid var(--kb-border); }
+  .bi { color: var(--kb-muted); font-size: 1.125rem; line-height: 1.35; }
 }
 
 .kb-events {

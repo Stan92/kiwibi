@@ -25,6 +25,16 @@ internal static class LateReadings
             """, stop);
     }
 
+    /// <summary>Compte ces mesures, à l'heure où elles ont été faites.</summary>
+    public static async Task CountAsync(KiwibiDbContext db, IEnumerable<(Device Device, DateTimeOffset Hour, int Count)> late, CancellationToken stop)
+    {
+        foreach (var (device, hour, count) in late.OrderBy(l => l.Device.Id, StringComparer.Ordinal).ThenBy(l => l.Hour))
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO "ReadingHours" ("DeviceId", "Hour", "AccountId", "Late", "Skipped") VALUES ({device.Id}, {hour}, {device.AccountId}, {count}, 0)
+                ON CONFLICT ("DeviceId", "Hour") DO UPDATE SET "Late" = "ReadingHours"."Late" + excluded."Late"
+                """, stop);
+    }
+
     /// <summary>
     /// Une carte vide ce qu'elle avait gardé : sa « dernière valeur » raconte hier. Une carte dont l'horloge retarde
     /// toujours d'autant ne rattrape rien, et reste surveillée comme les autres.

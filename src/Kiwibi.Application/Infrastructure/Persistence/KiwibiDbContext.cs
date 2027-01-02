@@ -47,6 +47,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<Measurement> Measurements => Set<Measurement>();
     public DbSet<LatestValue> LatestValues => Set<LatestValue>();
     public DbSet<LateReading> LateReadings => Set<LateReading>();
+    public DbSet<ReadingHour> ReadingHours => Set<ReadingHour>();
     public DbSet<UsualRange> UsualRanges => Set<UsualRange>();
     public DbSet<UnusualValue> UnusualValues => Set<UnusualValue>();
     public DbSet<DeviceCommand> Commands => Set<DeviceCommand>();
@@ -592,6 +593,15 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
                 && Set<Device>().Any(d => d.Id == l.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
             e.HasKey(l => l.DeviceId);
             e.HasOne<Device>().WithOne().HasForeignKey<LateReading>(l => l.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ReadingHour>(e =>
+        {
+            e.HasOne<Account>().WithMany().HasForeignKey(h => h.AccountId);
+            e.HasQueryFilter(h => h.AccountId == AccountId
+                && Set<Device>().Any(d => d.Id == h.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+            e.HasKey(h => new { h.DeviceId, h.Hour });
+            e.HasOne<Device>().WithMany().HasForeignKey(h => h.DeviceId);
         });
 
         builder.Entity<UsualRange>(e =>
