@@ -1,5 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
-import { Component, computed, effect, inject, input, model } from '@angular/core';
+import { Component, computed, effect, inject, input, model, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { defineLocale, frLocale } from 'ngx-bootstrap/chronos';
 import { language } from '../core/locale';
@@ -52,8 +52,14 @@ export class DateField {
   /** Calculée une fois par changement : une nouvelle date à chaque rafraîchissement relancerait le calendrier sans fin. */
   protected readonly date = computed(() => (this.value() ? new Date(`${this.value()}T00:00`) : undefined));
 
-  /** Il annonce aussi la valeur qu'on vient de lui donner : seul un changement compte. */
+  private readonly picker = viewChild.required(BsDatepickerDirective);
+
+  /**
+   * Il annonce aussi la valeur qu'on vient de lui donner : seul un changement compte.
+   * Un texte qui n'est pas une date vide le champ, au lieu d'y laisser « Invalid date ».
+   */
   protected pick(date: Date | null | undefined): void {
+    if (date && Number.isNaN(date.getTime())) this.picker().bsValue = undefined;
     const day = dayOf(date);
     if (day !== this.value()) this.value.set(day);
   }

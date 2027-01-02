@@ -84,7 +84,8 @@ import { DialogFrame } from '../../shared/dialog-frame';
       </fieldset>
 
       <label class="form-label" for="hook-token">{{ 'Jeton (facultatif)' | translate }}</label>
-      <input id="hook-token" class="form-control kb-code" type="password" autocomplete="off" maxlength="500" [(ngModel)]="token"
+      <!-- « new-password » : avec « off », Chrome y mettrait le mot de passe de Kiwibi, qui partirait vers l'outil. -->
+      <input id="hook-token" class="form-control kb-code" type="password" autocomplete="new-password" maxlength="500" [(ngModel)]="token"
         [placeholder]="hook?.hasToken ? ('Inchangé' | translate) : ''" aria-describedby="hook-token-help" />
       <div class="form-text" id="hook-token-help">
         {{ "Envoyé dans l'en-tête « Authorization: Bearer », pour les outils qui le vérifient (n8n : « Header Auth »)." | translate }}

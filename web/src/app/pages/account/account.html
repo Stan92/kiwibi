@@ -43,8 +43,7 @@
   <section class="card" aria-labelledby="password-title">
     <div class="card-header kb-head"><h2 class="h3 mb-0" id="password-title">{{ 'Mot de passe' | translate }}</h2></div>
     <form class="card-body pt-0" [formGroup]="password" (ngSubmit)="savePassword()">
-      <!-- Pour les gestionnaires de mots de passe : de quel compte il s'agit. -->
-      <input type="text" hidden autocomplete="username" [value]="session.profile()?.email ?? ''" />
+      <kiwibi-account-name [email]="session.profile()?.email" />
       <label class="form-label" for="current-password">{{ 'Mot de passe actuel' | translate }}</label>
       <input id="current-password" type="password" class="form-control mb-3" formControlName="current" autocomplete="current-password" />
       <kiwibi-new-password [form]="next" [label]="'Nouveau mot de passe' | translate" field="new-password" />

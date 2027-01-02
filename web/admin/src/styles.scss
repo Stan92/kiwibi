@@ -67,5 +67,9 @@
   > .missed { background: repeating-linear-gradient(45deg, var(--kb-alert) 0 4px, transparent 4px 8px); border: 1px solid var(--kb-alert); }
   > .today { background: none; border: 1px dashed var(--kb-muted); }
 }
+.kb-compatible-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem 1.25rem;
+  dt { font-size: .8125rem; font-weight: 400; color: var(--kb-muted); }
+  dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+}
 .kb-service-try { justify-self: start; }
 .kb-service-do { padding: .625rem .75rem; border: 1px solid var(--kb-border); border-radius: 5px; background: var(--kb-inset); }

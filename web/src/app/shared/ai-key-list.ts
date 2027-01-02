@@ -60,7 +60,7 @@ const providers = [
         <div class="d-flex flex-wrap gap-2">
           <!-- Jamais préremplie : la clé enregistrée ne revient pas du serveur. -->
           <input
-            #field [id]="'ai-key-' + row.code" type="password" class="form-control kb-ai-key-field" autocomplete="off"
+            #field [id]="'ai-key-' + row.code" type="password" class="form-control kb-ai-key-field" autocomplete="new-password"
             spellcheck="false" [attr.aria-describedby]="'ai-key-help-' + row.code"
           />
           <button type="button" class="btn btn-primary" (click)="save(row.code, row.name, field)">@if (row.key) { {{ 'Remplacer' | translate }} } @else { {{ 'Enregistrer' | translate }} }</button>

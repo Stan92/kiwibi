@@ -1285,5 +1285,11 @@
   "Une ligne par jour : la moyenne, la plus basse et la plus haute.": "One row per day: the average, the lowest and the highest.",
   "« detail » vaut « hour », « day » ou « minute ».": "“detail” is “hour”, “day” or “minute”.",
   "« format » vaut « json » ou « csv ».": "“format” is “json” or “csv”.",
-  "« decimal » vaut « point » ou « comma ».": "“decimal” is “point” or “comma”."
+  "« decimal » vaut « point » ou « comma ».": "“decimal” is “point” or “comma”.",
+  "La source de la liste n'a pas répondu comme prévu. Kiwibi réessaiera demain.": "The list's source didn't answer as expected. Kiwibi will try again tomorrow.",
+  "Kiwibi n'a pas su lire la nouvelle liste. Si cela se répète le mois prochain, il faut adapter le programme.": "Kiwibi couldn't read the new list. If this happens again next month, the program needs to be adapted.",
+  "La nouvelle liste a perdu {0} des {1} appareils connus : elle a sans doute changé de forme.": "The new list is missing {0} of the {1} known devices: its format has probably changed.",
+  "Cette liste est déjà en service.": "This list is already in use.",
+  "Cette liste ne convient plus : cherchez-en une nouvelle.": "This list no longer fits: look for a new one.",
+  "Aucune source n'est réglée sur ce serveur.": "No source is set on this server."
 }
