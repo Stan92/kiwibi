@@ -19,6 +19,8 @@ export const themeActions = (theme: Theme): SearchEntry[] => {
 /** Une page de menu, avec les mêmes conditions que le menu. */
 export interface SearchPage {
   link: string;
+  /** L'onglet à ouvrir. */
+  query?: Record<string, string>;
   name: string;
   icon: string;
   /** D'autres mots qui y mènent. */
@@ -30,5 +32,5 @@ export const pageEntries = (pages: readonly SearchPage[]): SearchEntry[] => {
   const group = t('Pages');
   return pages
     .filter((p) => !p.shown || p.shown())
-    .map((p) => ({ key: `page:${p.link}`, group, icon: p.icon, name: p.name, detail: p.words, link: p.link }));
+    .map((p) => ({ key: `page:${p.link}${p.query ? JSON.stringify(p.query) : ''}`, group, icon: p.icon, name: p.name, detail: p.words, link: p.link, query: p.query }));
 };

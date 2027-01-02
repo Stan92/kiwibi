@@ -13,6 +13,7 @@ import { liveRequest } from '../core/live';
 import { OperatorSession } from '../core/session';
 import { ServiceState } from './service';
 import { ActionList } from './action-list';
+import { CompatibleLists } from './catalog/compatible-tab';
 
 /** L'accueil : les chiffres des comptes clients, la surveillance et les dernières actions, les chiffres suivant en direct ce qu'annonce Kiwibi. */
 @Component({
@@ -34,6 +35,13 @@ import { ActionList } from './action-list';
           <i class="bi bi-hdd-rack" aria-hidden="true"></i>
           <span class="flex-grow-1">{{ 'Le serveur de Kiwibi demande votre attention.' | translate }}</span>
           <a class="btn btn-plain" routerLink="/service">{{ 'État du service' | translate }}</a>
+        </div>
+      }
+      @if (compatible.hasValue() && compatible.value().ready) {
+        <div class="kb-alert kb-trial" role="status">
+          <i class="bi bi-bag-check" aria-hidden="true"></i>
+          <span class="flex-grow-1">{{ "Une nouvelle liste d'appareils compatibles est prête à relire." | translate }}</span>
+          <a class="btn btn-plain" routerLink="/catalog" [queryParams]="{ tab: 'compatible' }">{{ 'Voir ce qui change' | translate }}</a>
         </div>
       }
       @if (figures()) {
@@ -97,6 +105,7 @@ import { ActionList } from './action-list';
 export class Dashboard {
   protected readonly session = inject(OperatorSession);
   protected readonly service = httpResource<ServiceState>(() => (this.session.isSuper() ? '/api/service' : undefined));
+  protected readonly compatible = httpResource<CompatibleLists>(() => (this.session.isSuper() ? '/api/compatible' : undefined));
   protected readonly options = httpResource<Options>(() => '/api/options');
   protected readonly journal = httpResource<Page<ActionView>>(() => '/api/journal');
   protected readonly figures = latest(httpResource<Figures>(liveRequest(() => '/api/figures')));

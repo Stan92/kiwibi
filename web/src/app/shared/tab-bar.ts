@@ -1,4 +1,4 @@
-import { Component, afterRenderEffect, input, output } from '@angular/core';
+import { Component, afterRenderEffect, computed, input, output } from '@angular/core';
 
 export interface Tab {
   code: string;
@@ -35,7 +35,11 @@ export class TabBar {
   readonly label = input.required<string>();
   readonly choose = output<string>();
 
+  /** Ce qui change la largeur des onglets. Un nombre qui bouge, lui, ne doit pas ramener une barre qu'on fait défiler. */
+  private readonly layout = computed(() => this.tabs().map((tab) => `${tab.name}${tab.count ? '#' : ''}`).join());
+
   private readonly showActive = afterRenderEffect(() => {
+    this.layout();
     const button = document.getElementById(`tab-${this.active()}`);
     const bar = button?.parentElement;
     if (!button || !bar) return;

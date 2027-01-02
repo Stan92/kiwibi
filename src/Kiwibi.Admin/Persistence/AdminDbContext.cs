@@ -75,6 +75,9 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : I
     // La page d'état publique.
     public DbSet<StatusDay> StatusDays => Set<StatusDay>();
     public DbSet<StatusSettings> StatusSettings => Set<StatusSettings>();
+    // Les listes d'appareils compatibles : la table est à Kiwibi, la dernière recherche à l'administration.
+    public DbSet<Kiwibi.Application.Domain.CompatibleRelease> CompatibleReleases => Set<Kiwibi.Application.Domain.CompatibleRelease>();
+    public DbSet<CompatibleCheck> CompatibleChecks => Set<CompatibleCheck>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -298,6 +301,8 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : I
         Kiwibi.Application.Infrastructure.Persistence.CatalogModel.Map(builder, admin: true);
         Kiwibi.Application.Infrastructure.Persistence.AnnouncementModel.Map(builder, admin: true);
         Kiwibi.Application.Infrastructure.Persistence.UnansweredModel.Map(builder, admin: true);
+        Kiwibi.Application.Infrastructure.Persistence.CompatibleModel.Map(builder, admin: true);
+        builder.Entity<CompatibleCheck>(e => { e.ToTable("CompatibleChecks"); e.Property(c => c.Id).ValueGeneratedNever(); e.Property(c => c.Outcome).HasConversion<string>().HasMaxLength(20); e.Property(c => c.Version).HasMaxLength(40); e.Property(c => c.IgnoredVersion).HasMaxLength(40); e.Property(c => c.Detail).HasMaxLength(300); });
     }
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

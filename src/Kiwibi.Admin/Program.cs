@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kiwibi.Admin.Api;
+using Kiwibi.Admin.Compatibility;
 using Kiwibi.Admin.Domain;
 using Kiwibi.Admin.Live;
 using Kiwibi.Admin.Persistence;
@@ -26,6 +27,9 @@ public class Program
         // « lien adresse [nom] » : le lien d'accès d'un exploitant, écrit dans la console (plan, section 4).
         if (args is ["lien", var email, .. var rest]) return await CreateLinkAsync(email, rest.FirstOrDefault());
 
+        // Lancé par l'administration elle-même : lit la bibliothèque d'appareils Zigbee, puis rend sa mémoire en s'arrêtant.
+        if (args is [ZigbeeReader.Command, var modules, var target]) return ZigbeeReader.Run(modules, target);
+
         var app = Build(args);
         await using (var scope = app.Services.CreateAsyncScope())
         {
@@ -50,6 +54,7 @@ public class Program
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.NoteReminders>());
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.ServiceWatcher>());
         builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.PublicStatusBoard>());
+        builder.Services.AddHostedService(p => p.GetRequiredService<UseCases.CompatibleWatcher>());
         builder.Services.AddKiwibiProtection(builder.Configuration);
         builder.Services.AddKiwibiCompression();
         builder.Services.ConfigureHttpJsonOptions(options =>
@@ -78,6 +83,7 @@ public class Program
         api.MapFleet();
         api.MapGroup("/service").AddEndpointFilter<SuperAdministratorFilter>().MapService();
         api.MapWelcome();
+        api.MapGroup("/compatible").AddEndpointFilter<SuperAdministratorFilter>().MapCompatible();
         api.MapSandboxLimits();
         api.MapGroup("/status-rules").AddEndpointFilter<SuperAdministratorFilter>().MapStatusRules();
         var ai = api.MapGroup("/ai");
@@ -150,6 +156,14 @@ public class Program
         services.AddSingleton<UseCases.IServiceProbes, UseCases.ServiceProbes>();
         services.AddSingleton<UseCases.ServiceWatcher>();
         services.AddSingleton<UseCases.PublicStatusBoard>();
+        // La liste des appareils compatibles, cherchée une fois par mois. Sans adresse, rien n'est cherché.
+        services.AddHttpClient<IZigbeeLibrary, ZigbeeLibrary>(http =>
+        {
+            if (configuration["Kiwibi:Admin:ZigbeeLibraryUrl"] is { Length: > 0 } registry) http.BaseAddress = new Uri(registry.TrimEnd('/') + "/");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Kiwibi");
+            http.Timeout = TimeSpan.FromMinutes(2);
+        }).RemoveAllLoggers();
+        services.AddSingleton<UseCases.CompatibleWatcher>();
         services.AddSingleton<Kiwibi.Application.Infrastructure.Mailing.MailBook>();
         // Un seul serveur d'administration : le fil des conversations reste dans sa mémoire.
         services.AddDistributedMemoryCache();

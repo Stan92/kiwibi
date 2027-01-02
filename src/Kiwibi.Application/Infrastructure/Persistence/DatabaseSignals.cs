@@ -26,6 +26,8 @@ public static class DatabaseSignals
     public const string Catalog = "kiwibi_catalog";
     /// <summary>L'administration prévient Kiwibi que les seuils de l'état du parc ont changé.</summary>
     public const string Fleet = "kiwibi_fleet";
+    /// <summary>L'administration prévient Kiwibi que la liste des appareils compatibles a changé.</summary>
+    public const string Compatible = "kiwibi_compatible";
     /// <summary>Kiwibi prévient le bac à sable qu'un de ses espaces a été effacé depuis Kiwibi (identifiant du compte).</summary>
     public const string Sandbox = "kiwibi_sandbox";
 

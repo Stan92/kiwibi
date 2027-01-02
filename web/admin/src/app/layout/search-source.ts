@@ -21,6 +21,7 @@ export class AdminSearch implements SearchSource {
       { link: '/map', name: t('Carte'), icon: 'bi-map' },
       { link: '/fleet', name: t('État du parc'), icon: 'bi-heart-pulse' },
       { link: '/catalog', name: t('Catalogue'), icon: 'bi-book', words: t('Mesures, événements, ordres') },
+      { link: '/catalog', query: { tab: 'compatible' }, name: t('Appareils compatibles'), icon: 'bi-bag-check', words: t('Marques et modèles, Zigbee'), shown: boss },
       { link: '/announcements', name: t('Annonces'), icon: 'bi-megaphone' },
       { link: '/help', name: t("Demandes d'aide"), icon: 'bi-chat-dots', words: t('Support') },
       { link: '/questions', name: t('Questions sans réponse'), icon: 'bi-patch-question', words: t('Kiwa') },

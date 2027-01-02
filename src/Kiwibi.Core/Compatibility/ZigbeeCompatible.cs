@@ -12,6 +12,8 @@ public static class ZigbeeCompatible
     /// <summary>Les appareils qu'une personne a vraiment fait marcher : « marque|modèle ». Tenu à la main, jamais par l'outil.</summary>
     private static readonly HashSet<string> Tried = [];
 
+    public static int TriedCount => Tried.Count;
+
     private static readonly Dictionary<string, Text> Orders = new()
     {
         ["lamp"] = T("Allumer et éteindre"), ["switch"] = T("Allumer et éteindre"), ["brightness"] = T("Luminosité"),

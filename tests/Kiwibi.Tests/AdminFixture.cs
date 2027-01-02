@@ -61,6 +61,7 @@ public sealed class AdminFixture : WebApplicationFactory<Kiwibi.Admin.Program>, 
             services.AddSingleton<Kiwibi.Application.Ai.IAiClients>(Brain);
             // « État du service » ne se vérifie pas seul : les essais l'appellent, à l'heure qu'ils veulent.
             services.AddSingleton<IServiceProbes>(Machine);
+            services.AddSingleton<Kiwibi.Admin.Compatibility.IZigbeeLibrary>(Zigbee);
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, ServiceWatcher> && d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)));
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, PublicStatusBoard> && d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)));
         });
@@ -71,6 +72,24 @@ public sealed class AdminFixture : WebApplicationFactory<Kiwibi.Admin.Program>, 
     public Brain Brain { get; } = new();
 
     public FakeServer Machine { get; } = new();
+
+    /// <summary>À la place du registre npm.</summary>
+    public FakeZigbeeLibrary Zigbee { get; } = new();
+
+    public sealed class FakeZigbeeLibrary : Kiwibi.Admin.Compatibility.IZigbeeLibrary
+    {
+        public string Version { get; set; } = "";
+        public string[] Lines { get; set; } = [];
+        public Exception? Failure { get; set; }
+        public int Read { get; private set; }
+        public bool Enabled => true;
+        public Task<string> LatestAsync(CancellationToken stop) => Failure is { } e ? Task.FromException<string>(e) : Task.FromResult(Version);
+        public Task<string[]> ReadAsync(string version, CancellationToken stop)
+        {
+            Read++;
+            return Task.FromResult(Lines);
+        }
+    }
 
     /// <summary>Un serveur imaginaire, que les essais mettent en panne.</summary>
     public sealed class FakeServer : IServiceProbes

@@ -1,4 +1,3 @@
-using System.Text;
 using Kiwibi.Application.Machines;
 using Kiwibi.Core.Compatibility;
 using Kiwibi.Core.Search;
@@ -7,7 +6,8 @@ namespace Kiwibi.Application.Compatibility;
 
 /// <summary>
 /// Le catalogue « Est-ce que ça marche avec Kiwibi ? », gardé dans le programme : notre petite liste, les appareils Zigbee
-/// (fichier tiré de zigbee-herdsman-converters, licence MIT) et les machines Modbus que ce serveur sait ouvrir.
+/// (liste tirée de zigbee-herdsman-converters, licence MIT, tenue à jour par l'administration) et les machines Modbus que
+/// ce serveur sait ouvrir.
 /// </summary>
 public sealed class CompatibleList(IReadOnlyList<ModelFound> machines)
 {
@@ -15,11 +15,22 @@ public sealed class CompatibleList(IReadOnlyList<ModelFound> machines)
     /// <param name="All">Tout ce qui permet de le trouver, en français et en anglais.</param>
     private sealed record Line(CompatibleDevice Device, string Name, string Model, string All);
 
-    private readonly Lazy<List<Line>> lines = new(() => [.. OwnCompatible.All.Concat(Zigbee()).Concat(Modbus(machines)).Select(Index)]);
+    /// <summary>Remplacée d'un coup : une recherche en cours finit avec la liste où elle a commencé.</summary>
+    private volatile Lazy<List<Line>> _lines = new(() => Build(CompatibleFile.BuiltIn(), machines));
 
-    public int Count => lines.Value.Count;
+    public int Count => _lines.Value.Count;
 
-    public IEnumerable<CompatibleDevice> All => lines.Value.Select(l => l.Device);
+    public IEnumerable<CompatibleDevice> All => _lines.Value.Select(l => l.Device);
+
+    /// <summary>Prend cette liste d'appareils Zigbee ; null : celle livrée avec Kiwibi. Illisible, elle est refusée.</summary>
+    public void Use(string[]? zigbee)
+    {
+        var built = Build(zigbee ?? CompatibleFile.BuiltIn(), machines);
+        _lines = new(built);
+    }
+
+    private static List<Line> Build(string[] zigbee, IReadOnlyList<ModelFound> machines) =>
+        [.. OwnCompatible.All.Concat(zigbee.Select(ZigbeeCompatible.Read)).Concat(Modbus(machines)).Select(Index)];
 
     public CompatibleDevice? Find(string? id) => All.FirstOrDefault(d => d.Id == id);
 
@@ -29,7 +40,7 @@ public sealed class CompatibleList(IReadOnlyList<ModelFound> machines)
         var words = SearchText.Fold(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words.Length == 0 ? [] :
         [
-            .. lines.Value.Where(l => words.All(l.All.Contains))
+            .. _lines.Value.Where(l => words.All(l.All.Contains))
                 .OrderBy(l => words.Contains(l.Model) ? 0 : words.All(l.Name.Contains) ? 1 : 2).Select(l => l.Device),
         ];
     }
@@ -39,12 +50,6 @@ public sealed class CompatibleList(IReadOnlyList<ModelFound> machines)
         var said = new[] { d.Kind.Name, d.Kind.Words }.OfType<Text>().SelectMany(t => new[] { t.In(Language.French), t.In(Language.English) });
         var name = SearchText.Fold($"{d.Brand} {d.Model}");
         return new(d, name, SearchText.Fold(d.Model), SearchText.Fold($"{name} {d.About} {d.Entry} {string.Join(' ', said)}"));
-    }
-
-    private static IEnumerable<CompatibleDevice> Zigbee()
-    {
-        using var reader = new StreamReader(typeof(CompatibleList).Assembly.GetManifestResourceStream("Kiwibi.Application.Infrastructure.Compatibility.zigbee.tsv")!, Encoding.UTF8);
-        return [.. reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => ZigbeeCompatible.Read(l.TrimEnd('\r')))];
     }
 
     private static IEnumerable<CompatibleDevice> Modbus(IReadOnlyList<ModelFound> machines)
