@@ -53,6 +53,7 @@ public sealed partial class ReadingTools(
     AiCalls aiCalls,
     FleetReader fleet, BatteryReader batteries, Kiwibi.Application.Faults.FaultReader faults,
     IQueryHandler<ListWalls, List<WallScreenView>?> walls,
+    IQueryHandler<DataAccess.ListDataKeys, List<DataAccess.DataKeyView>?> dataKeys,
     IQueryHandler<Kiwibi.Application.History.ListSettingChanges, Page<Kiwibi.Application.History.SettingChangeView>?> settingChanges,
     OfflineDiagnoser offlineDiagnoser,
     IQueryHandler<Kiwibi.Application.Places.ListRooms, List<Kiwibi.Application.Places.RoomView>> placeRooms,
@@ -104,7 +105,7 @@ public sealed partial class ReadingTools(
         Tool(ListScenarioRunsAsync, "list_scenario_runs"), Tool(ListSchedulesAsync, "list_schedules"), Tool(ListPhotosAsync, "list_photos"),
         Tool(ListSessionsAsync, "list_sessions"), Tool(GetAiUsageAsync, "get_ai_usage"), Tool(GetNotificationChoicesAsync, "get_notification_choices"), Tool(CountEventsAsync, "count_events"),
         Tool(CountAlertsAsync, "count_alerts"), Tool(CountSignInsAsync, "count_sign_ins"), Tool(CountCommandsAsync, "count_commands"),
-        Tool(ListFleetHealthAsync, "list_fleet_health"), Tool(ListWallScreensAsync, "list_wall_screens"), Tool(ListScenesAsync, "list_scenes"), Tool(ListHouseModesAsync, "list_house_modes"), Tool(ListSettingChangesAsync, "list_setting_changes"), Tool(NoteUnansweredAsync, "note_unanswered"),
+        Tool(ListFleetHealthAsync, "list_fleet_health"), Tool(ListWallScreensAsync, "list_wall_screens"), Tool(ListDataAccessesAsync, "list_data_accesses"), Tool(ListScenesAsync, "list_scenes"), Tool(ListHouseModesAsync, "list_house_modes"), Tool(ListSettingChangesAsync, "list_setting_changes"), Tool(NoteUnansweredAsync, "note_unanswered"),
         GuideTool(),
         // À blanc, il répondrait « rien » : ce serait faux.
         .. unusualSettings.Shown ? [Tool(ListUnusualAsync, "list_unusual")] : Array.Empty<AIFunction>(),

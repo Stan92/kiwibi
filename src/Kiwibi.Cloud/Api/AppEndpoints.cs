@@ -44,7 +44,7 @@ public static class AppEndpoints
         ["list_scenario_runs"] = "Départs d'un scénario", ["list_schedules"] = "Lister les commandes programmées",
         ["list_photos"] = "Lister les photos", ["list_sessions"] = "Mes navigateurs connectés", ["get_ai_usage"] = "Consommation de l'IA", ["get_notification_choices"] = "Mes e-mails et notifications",
         ["list_faults"] = "Journal des pannes", ["count_faults"] = "Compter les pannes", ["count_events"] = "Compter les événements", ["count_alerts"] = "Compter les alertes", ["count_sign_ins"] = "Compter les connexions",
-        ["count_commands"] = "Compter les commandes", ["list_setting_changes"] = "Historique des réglages", ["list_scenes"] = "Lister les ambiances", ["list_house_modes"] = "Mode de la maison",
+        ["count_commands"] = "Compter les commandes", ["list_setting_changes"] = "Historique des réglages", ["list_scenes"] = "Lister les ambiances", ["list_data_accesses"] = "Accès en lecture", ["list_house_modes"] = "Mode de la maison",
     };
 
     /// <summary>

@@ -24,7 +24,7 @@ export class KiwibiSearch implements SearchSource {
       { link: '/places', name: t('Lieux'), icon: 'bi-geo-alt' },
       { link: '/alerts', name: t('Alertes'), icon: 'bi-bell', words: t('Règles') },
       { link: '/automations', name: t('Automatismes'), icon: 'bi-diagram-2', words: t('Scénarios, programmations') },
-      { link: '/integrations', name: t('Intégrations'), icon: 'bi-plug', words: t('Webhooks'), shown: this.manager },
+      { link: '/integrations', name: t('Intégrations'), icon: 'bi-plug', words: t('Webhooks, accès en lecture, Excel, Power BI'), shown: this.manager },
       { link: '/walls', name: t('Écrans muraux'), icon: 'bi-tablet-landscape', words: t('Tablette au mur, widgets'), shown: this.manager },
       { link: '/trash', name: t('Corbeille'), icon: 'bi-trash', shown: () => this.trash.open() },
       { link: '/users', name: t('Utilisateurs'), icon: 'bi-people', words: t('Membres, invitations'), shown: this.manager },

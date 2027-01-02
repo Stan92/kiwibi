@@ -151,6 +151,33 @@ public partial class AssistantTests
     }
 
     [Fact]
+    public async Task Les_acces_en_lecture_se_lisent_sans_leur_cle_et_par_un_administrateur_seulement()
+    {
+        var (boss, key, _) = await OpenAsync();
+        var hall = await PlaceAsync(boss, "Entrée");
+        var sent = await boss.PostAsJsonAsync("/api/data-keys", new Kiwibi.Application.DataAccess.CreateDataKey("Excel de la compta", [hall], "Europe/Paris", null, CloudFixture.Password));
+        var secret = (await sent.Content.ReadFromJsonAsync<Kiwibi.Application.DataAccess.DataKeySecretView>())!.Key;
+        cloud.Brain.Reads(key, ("list_data_accesses", "{}"));
+        cloud.Brain.Says(key, "Un accès, jamais utilisé.");
+
+        var lines = await AskAsync(boss, "Qui lit mes mesures depuis Excel ?");
+
+        var result = ResultsOf(key)[0];
+        Assert.Contains("\"total\":1", result);
+        Assert.Contains("\"name\":\"Excel de la compta\",\"places\":[\"Entrée\"]", result);
+        Assert.DoesNotContain("lastRead", result);
+        Assert.DoesNotContain(secret[^4..], result);
+        Assert.Contains(lines[^1].Sources!, s => s.Kind == AiSourceKind.Integrations);
+
+        var member = await MemberAsync(boss, MemberRole.User, hall);
+        cloud.Brain.Reads(key, ("list_data_accesses", "{}"));
+        cloud.Brain.Says(key, "Réservé.");
+        await AskAsync(member, "Et les accès ?");
+        Assert.Contains("réservés aux administrateurs", ResultsOf(key)[0]);
+        Assert.DoesNotContain("compta", ResultsOf(key)[0]);
+    }
+
+    [Fact]
     public async Task L_historique_des_reglages_se_lit_par_un_administrateur_seulement()
     {
         var (boss, key, _) = await OpenAsync();

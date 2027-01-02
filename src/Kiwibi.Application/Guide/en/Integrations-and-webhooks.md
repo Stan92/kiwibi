@@ -1,6 +1,64 @@
 # Integrations
 
-Kiwibi can notify your other tools (n8n, Make, Zapier, Home Assistant, your own program…) through **webhooks**, and answer questions from an AI app such as Claude through **MCP**.
+Kiwibi can open your readings to a spreadsheet or a program (**read access**), notify your other tools (n8n, Make, Zapier, Home Assistant, your own program…) through **webhooks**, and answer questions from an AI app such as Claude through **MCP**.
+
+## Getting your readings from Excel, Power BI or a program
+
+A **read access** gives your tool its own key. It gets your readings, your faults and the list of your devices, and **can't change anything**. Your workbook updates from your tool, with no new export to make.
+
+> Read accesses are set up in **Integrations** (menu, under **Manage**), by the **super administrator** and **administrators** (for their places). At most 10 accesses per account.
+
+### Creating an access
+
+1. In **Integrations**, on the **Read access** card, choose **Create an access**.
+2. Give it a **name** ("Accounting spreadsheet").
+3. **Places to include**: none ticked = the whole account, future places included (super administrator only).
+4. **Last day (optional)**: if empty, it works until you remove it.
+5. Type your password, then **Create**.
+
+Kiwibi then shows the **key** and the steps to follow. Keep the key like a password: **it won't be shown again**. If you lose it, remove the access and create another one.
+
+### In Excel
+
+1. On the **Data** tab, click **From Web**, and paste the address given by Kiwibi.
+2. Choose **Basic** on the left, not "Anonymous".
+3. User name: `kiwibi`. Password: the key.
+4. **Connect**, then **Load**.
+
+To update the figures: **Refresh**. Excel keeps the key on your computer, not in the file: someone else who opens the workbook sees the figures already read, but can't refresh them without the key.
+
+### Choosing what is read
+
+The window gives one address for **readings**, one for **faults** and one for **devices**. You can add to it:
+
+| Add | Effect |
+|---|---|
+| `days=30` | The last days, today included (366 at most) |
+| `from=2026-12-01&to=2026-12-31` | A period, instead of `days` |
+| `detail=hour`, `day` or `minute` | One row per hour, per day, or every reading kept (31 days at most) |
+| `measure=temperature` | A single kind of reading |
+| `device=…` | A single device, by its identifier (`deviceId`) |
+| `format=csv` or `json` | A table, or JSON (the default) |
+| `decimal=comma` | "21,5" instead of "21.5", for an Excel that uses decimal commas |
+
+Column names are in English and don't change, whatever your language.
+
+### From a program
+
+The key goes in the header, never in the address:
+
+```
+curl -H "Authorization: Bearer YOUR_KEY" "https://app.kiwibi.com/api/data/v1/measures?days=7"
+```
+
+At most 30 requests per minute, and one million rows per request.
+
+### What is never given
+
+- Anything marked **confidential**, photos, positions and people's names.
+- Places the person who created the access no longer sees. If they no longer manage the account, the access stops.
+
+The list shows who created each access and when it was last used. **Remove** (**⋮** button) cuts it off right away.
 
 ## Webhooks
 

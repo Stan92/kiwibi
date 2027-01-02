@@ -77,6 +77,9 @@ public sealed class ExportDataHandler(
                 .Select(p => new { p.Weekly, p.Day, p.Time, p.TimeZone, p.NextAt }).SingleOrDefaultAsync(stop),
             Measures = await db.ReadingMails.Where(m => m.UserId == user.Id)
                 .Select(m => new { m.Rhythm, m.Format, m.Devices, m.TimeZone, m.NextAt }).ToListAsync(stop),
+            // Ceux qu'elle a créés, sans leur clé, que Kiwibi n'a pas.
+            ReadAccesses = await db.DataKeys.Where(k => k.CreatedBy == user.Id).OrderBy(k => k.CreatedAt)
+                .Select(k => new { k.Name, k.PlaceIds, k.TimeZone, k.CreatedAt, k.LastReadAt, k.EndsAt }).ToListAsync(stop),
             Browsers = await db.Sessions.Where(s => s.UserId == user.Id).OrderBy(s => s.CreatedAt)
                 .Select(s => new { s.Browser, s.App, s.CreatedAt, s.LastUsedAt, s.RevokedAt }).ToListAsync(stop),
             SignIns = await db.SignIns.Where(s => s.UserId == user.Id).OrderBy(s => s.At)
@@ -184,7 +187,7 @@ public sealed class ExportDataHandler(
     private static string ReadMe(string account, string name) => $"""
         Export Kiwibi du compte « {account} », demandé par {name}.
 
-        profil.json            vous : nom, adresse, rôle, réglages des alertes, navigateurs et applications connectés, journal de vos connexions
+        profil.json            vous : nom, adresse, rôle, réglages des alertes, accès en lecture créés, navigateurs et applications connectés, journal de vos connexions
         photo-de-profil.jpg    votre photo, si vous en avez choisi une
         assistant.json         vos conversations avec l'assistant
         demandes-d-aide.json   vos demandes au support, avec les réponses

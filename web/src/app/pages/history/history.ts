@@ -11,7 +11,7 @@ import { Pager } from '../../shared/pager';
 import { HistoryFilter, everything } from '../devices/history-filter';
 import { SettingChangeTable } from './setting-change-table';
 
-type Subject = 'account' | 'place' | 'device' | 'member' | 'rule' | 'scenario' | 'schedule' | 'webhook' | 'wall' | 'aiKey' | 'assistance' | 'room' | 'scene' | 'pass' | 'sensor';
+type Subject = 'account' | 'place' | 'device' | 'member' | 'rule' | 'scenario' | 'schedule' | 'webhook' | 'wall' | 'aiKey' | 'assistance' | 'room' | 'scene' | 'pass' | 'sensor' | 'dataKey';
 type Origin = 'person' | 'assistant' | 'assistance' | 'kiwibi';
 
 /** Une ligne de l'historique, déjà écrite par le serveur dans la langue de la page. */
@@ -35,6 +35,7 @@ const subjectNames: Record<Subject, string> = {
   place: mark('Lieux'), room: mark('Pièces'), device: mark('Appareils'), member: mark('Membres'), rule: mark("Règles d'alerte"),
   scenario: mark('Scénarios'), schedule: mark('Programmations'), scene: mark('Ambiances'), webhook: mark('Webhooks'), wall: mark('Écrans muraux'),
   account: mark('Compte'), aiKey: mark("Clés d'IA"), assistance: mark("Accès d'assistance"), pass: mark('Accès de passage'), sensor: mark('Capteurs à qualifier'),
+  dataKey: mark('Accès en lecture'),
 };
 
 /** Qui a changé un réglage du compte, et quand : utile dès qu'un compte est partagé. */

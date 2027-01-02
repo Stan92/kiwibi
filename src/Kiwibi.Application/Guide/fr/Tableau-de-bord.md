@@ -138,7 +138,7 @@ Il dit quel matériel ne fonctionne pas, depuis quand et pourquoi, et garde 12 m
 
 Une coupure de courant qui arrête dix appareils ne donne qu'**une ligne** : **Voir les appareils** la déplie. « 4e fois en 7 jours » signale un appareil qui retombe souvent.
 
-Les filtres choisissent un lieu, un appareil, une sorte de panne et une période. **Exporter** en fait un fichier Excel ou CSV.
+Les filtres choisissent un lieu, un appareil, une sorte de panne et une période. **Exporter** en fait un fichier Excel, CSV ou JSON.
 
 Une température trop haute n'est pas une panne, c'est une alerte : le matériel, lui, fonctionne. Un appareil que vous avez dit éteint exprès n'y entre pas non plus.
 

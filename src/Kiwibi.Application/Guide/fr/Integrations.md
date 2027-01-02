@@ -1,6 +1,64 @@
 # Intégrations
 
-Kiwibi peut prévenir vos autres outils (n8n, Make, Zapier, Home Assistant, votre propre programme…) par des **webhooks**, et répondre aux questions d'une application d'IA comme Claude par **MCP**.
+Kiwibi peut ouvrir vos mesures à un tableur ou à un programme (**accès en lecture**), prévenir vos autres outils (n8n, Make, Zapier, Home Assistant, votre propre programme…) par des **webhooks**, et répondre aux questions d'une application d'IA comme Claude par **MCP**.
+
+## Lire vos mesures depuis Excel, Power BI ou un programme
+
+Un **accès en lecture** donne à votre outil une clé à lui. Il lit vos mesures, vos pannes et la liste de vos appareils, et ne peut **rien changer**. Votre classeur se remet à jour depuis votre outil, sans refaire d'export.
+
+> Les accès se règlent dans **Intégrations** (menu, sous **Gérer**), par le **super administrateur** et les **administrateurs** (pour leurs lieux). 10 accès au plus par compte.
+
+### Créer un accès
+
+1. Dans **Intégrations**, carte **Accès en lecture**, choisissez **Créer un accès**.
+2. Donnez-lui un **nom** (« Excel de la comptabilité »).
+3. **Lieux à lire** : aucun coché = tout le compte, lieux à venir compris (super administrateur seulement).
+4. **Dernier jour (facultatif)** : vide, il marche tant que vous ne le retirez pas.
+5. Tapez votre mot de passe, puis **Créer**.
+
+Kiwibi montre alors la **clé** et la marche à suivre. Gardez la clé comme un mot de passe : **elle ne sera plus montrée**. Perdue, retirez l'accès et créez-en un autre.
+
+### Dans Excel
+
+1. Onglet **Données**, cliquez sur **À partir du web**, et collez l'adresse donnée par Kiwibi.
+2. Choisissez **De base** à gauche, et non « Anonyme ».
+3. Nom d'utilisateur : `kiwibi`. Mot de passe : la clé.
+4. **Se connecter**, puis **Charger**.
+
+Pour remettre les chiffres à jour : **Actualiser**. Excel garde la clé sur votre ordinateur, pas dans le fichier : une autre personne qui ouvre le classeur voit les chiffres déjà lus, mais ne peut pas les actualiser sans la clé.
+
+### Choisir ce qui est lu
+
+La fenêtre donne une adresse pour les **mesures**, une pour les **pannes** et une pour les **appareils**. Vous pouvez la compléter :
+
+| Ajout | Effet |
+|---|---|
+| `days=30` | Les derniers jours, aujourd'hui compris (366 au plus) |
+| `from=2026-12-01&to=2026-12-31` | Une période, à la place de `days` |
+| `detail=hour`, `day` ou `minute` | Une ligne par heure, par jour, ou toutes les mesures gardées (31 jours au plus) |
+| `measure=temperature` | Une seule mesure |
+| `device=…` | Un seul appareil, par son identifiant (`deviceId`) |
+| `format=csv` ou `json` | Un tableau, ou du JSON (par défaut) |
+| `decimal=comma` | « 21,5 » au lieu de « 21.5 », pour un Excel en français |
+
+Les noms des colonnes sont en anglais et ne changent pas, quelle que soit votre langue.
+
+### Depuis un programme
+
+La clé se met dans l'en-tête, jamais dans l'adresse :
+
+```
+curl -H "Authorization: Bearer VOTRE_CLÉ" "https://app.kiwibi.com/api/data/v1/measures?days=7"
+```
+
+30 lectures par minute au plus, et un million de lignes par lecture.
+
+### Ce qui n'est jamais donné
+
+- Ce qui est marqué **confidentiel**, les photos, les positions et les noms des personnes.
+- Les lieux que la personne qui a créé l'accès ne voit plus. Si elle ne gère plus le compte, l'accès s'arrête.
+
+La liste montre qui a créé chaque accès et quand il a servi pour la dernière fois. **Retirer** (bouton **⋮**) le coupe tout de suite.
 
 ## Les webhooks
 
