@@ -7,7 +7,7 @@ Every device has its own page: open it from the **Devices** list, the Home page,
 The header stays visible whatever the tab:
 
 - the **status** (online or offline) and when the device was last seen;
-- its **room**, if it has one, and its **place**;
+- its **room**, if it has one, and its **place**: tap it to see where it is on a small map;
 - its **latest readings**, three at most;
 - the **Automate** and **⋮** (more actions) buttons.
 
@@ -29,6 +29,10 @@ The **⋮** menu gathers the rare actions. It is reserved for administrators and
 ### Why offline?
 
 When the device is not online, a **Why offline?** box shows under the header: the most likely cause, and what to do, in order. Details are in Why is my board offline?.
+
+### Camera monitoring
+
+On a camera's page, a box says whether it is watching right now, until when, and why. **Adjust** chooses when it is paused: see Pausing a camera.
 
 ## The tabs
 

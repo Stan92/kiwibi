@@ -115,6 +115,23 @@ If your Kiwibi offers live view, the camera's page has a **Live** tab. It is off
 
 Hosting Kiwibi yourself? Installing the video server is described in [deploy/README.md](https://github.com/Stan92/kiwibi/blob/main/deploy/README.md), under "Direct des caméras" (in French).
 
+## 7. Pause it
+
+To keep the camera from recording anything while you are home, or at certain times, choose **Adjust** in the monitoring box on its page (administrators). This works for any camera, not only an IP camera.
+
+1. **It always watches in mode**: Away, Vacation, Night. The mode takes priority over the hours: when you leave, it goes back to watching. This choice only appears if the place uses house modes.
+2. **The rest of the time**: it watches, it is paused, or it is **paused at certain times**.
+3. For certain times, choose the days, the start and the end. A period can end the next day; you can add up to six.
+4. **When you leave, it resumes**: 2 minutes after by default, time to get out without being photographed.
+
+While paused:
+
+- Kiwibi keeps no motion, no person and none of their photos, and no alert or scenario is triggered;
+- a requested photo and live view still work;
+- the camera itself is not turned off: its photos still reach the server, which discards them without keeping them.
+
+The **Log** notes each pause and each time it resumes.
+
 ## Update it
 
 ```

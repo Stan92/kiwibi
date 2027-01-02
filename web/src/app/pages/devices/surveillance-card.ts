@@ -19,7 +19,8 @@ import { Dialogs } from '../../shared/dialogs';
       <section class="card" [attr.aria-label]="'Surveillance' | translate">
         <div class="card-body kb-watch" [class.paused]="one.pausedSince">
           <i class="bi" [class]="one.pausedSince ? 'bi-pause-circle' : 'bi-eye'" aria-hidden="true"></i>
-          <div class="kb-shrink flex-grow-1" role="status">
+          <div class="kb-shrink" role="status">
+            <span class="d-block small text-secondary">{{ 'Surveillance' | translate }}</span>
             <strong class="d-block">{{ state() }}</strong>
             <span class="small text-secondary">{{ reason() }}</span>
           </div>

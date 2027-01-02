@@ -7,7 +7,7 @@ Chaque appareil a sa fiche : on l'ouvre depuis la liste **Appareils**, l'accueil
 L'en-tête reste visible quel que soit l'onglet :
 
 - l'**état** (en ligne ou hors ligne) et le moment où l'appareil a été vu pour la dernière fois ;
-- sa **pièce** s'il en a une, et son **lieu** ;
+- sa **pièce** s'il en a une, et son **lieu** : touchez-le pour voir où il est sur une petite carte ;
 - ses **dernières mesures**, trois au plus ;
 - les boutons **Automatiser** et **⋮** (autres actions).
 
@@ -29,6 +29,10 @@ Le menu **⋮** réunit les gestes rares. Il est réservé aux administrateurs e
 ### Pourquoi hors ligne ?
 
 Quand l'appareil n'est pas en ligne, un encadré **Pourquoi hors ligne ?** s'affiche sous l'en-tête : la cause la plus probable, et quoi faire, dans l'ordre. Le détail est dans Pourquoi ma carte est hors ligne ?.
+
+### Surveillance d'une caméra
+
+Sur la fiche d'une caméra, un encadré dit si elle surveille en ce moment, jusqu'à quand, et pourquoi. **Régler** choisit quand elle se met en pause : voir Mettre une caméra en pause.
 
 ## Les onglets
 

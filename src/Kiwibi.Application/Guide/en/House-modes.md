@@ -31,6 +31,7 @@ You can also change it from a wall screen, with a few seconds to cancel, or with
 - **An alert**: in its rule, **Only when the house is set to** picks the modes in which it watches. A movement then only notifies you when nobody is home.
 - **A scenario**: it can run when the house changes mode, run only in some modes (**Only if…**, then **The mode**), or change the mode itself.
 - **"No sign"**: this alert is put on hold in "Away" and "Vacation". When you return, it starts counting from zero.
+- **A camera**: it can be paused while you are home and watch when nobody is there.
 
 Pausing automations is separate: a pause stops them all, a mode chooses which ones run.
 
