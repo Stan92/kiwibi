@@ -22,5 +22,18 @@ public sealed class PerMinute(int max, TimeProvider clock)
         return _counts.AddOrUpdate(key, _ => (now, 1), (_, seen) => seen.Minute == now ? (now, seen.Count + 1) : (now, 1)).Count <= max;
     }
 
+    /// <summary>Le temps d'ici la minute suivante.</summary>
     public TimeSpan UntilNext => TimeSpan.FromMinutes(1) - TimeSpan.FromTicks(clock.GetUtcNow().Ticks % TimeSpan.TicksPerMinute);
+}
+
+/// <summary>Ce que compte la porte, pour ses deux entrées ensemble : passer par l'une ne redonne pas de place dans l'autre.</summary>
+public sealed class DoorLimits(DoorSettings settings, TimeProvider clock)
+{
+    private readonly PerMinute _sensors = new(settings.MessagesPerMinute, clock);
+    private readonly PerMinute _many = new(settings.HomeMessagesPerMinute, clock);
+
+    /// <summary>Par nom et par adresse IP.</summary>
+    public PerMinute Refusals { get; } = new(settings.RefusalsPerMinute, clock);
+    public PerMinute Batches { get; } = new(settings.BatchesPerMinute, clock);
+    public PerMinute Rate(SensorAccess access) => access.Home || access.Relay ? _many : _sensors;
 }

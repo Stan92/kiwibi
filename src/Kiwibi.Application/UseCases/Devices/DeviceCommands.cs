@@ -78,7 +78,11 @@ public sealed class UpdateDeviceHandler(KiwibiDbContext db, SettingTrail trail, 
             .SetProperty(d => d.Latitude, latitude).SetProperty(d => d.Longitude, longitude)
             .SetProperty(d => d.ForAssistant, d => command.ForAssistant ?? d.ForAssistant), stop) == 0) return Error.NotFound;
         if (before.Bought)
+        {
             await db.Sensors.Where(s => s.Id == command.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Name, name).SetProperty(x => x.PlaceId, command.PlaceId), stop);
+            // Un serveur LoRaWAN : ceux de ses capteurs qui attendent encore le suivent.
+            await db.Sensors.Where(s => s.SourceId == command.Id && s.QualifiedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.PlaceId, command.PlaceId), stop);
+        }
         await trail.NoteAsync(db, before, ChangeAction.Updated, stop, new Dictionary<string, object?>
         {
             [nameof(Device.Name)] = name, [nameof(Device.Category)] = command.Category, [nameof(Device.PlaceId)] = command.PlaceId,

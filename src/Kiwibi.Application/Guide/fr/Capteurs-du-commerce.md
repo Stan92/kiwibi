@@ -2,11 +2,11 @@
 
 Un capteur acheté en magasin peut envoyer ses mesures à Kiwibi, sans rien programmer. Il devient alors un appareil comme les autres : courbes, alertes, scénarios.
 
-Vous avez plutôt des appareils **Zigbee** ? Voyez Relier Zigbee2MQTT.
+Vous avez plutôt des appareils **Zigbee** ? Voyez Relier Zigbee2MQTT. Des capteurs **LoRaWAN** ? Voyez Relier un serveur LoRaWAN.
 
 ## Ce qu'il faut
 
-Un capteur qui sait envoyer ses données **en MQTT, avec une liaison chiffrée (TLS)**. C'est écrit dans sa notice ou dans son application. Sans ces deux mots, il ne pourra pas se relier.
+Un capteur qui sait envoyer ses données **en MQTT, avec une liaison chiffrée (TLS)**, ou **à une adresse web (HTTPS)**. C'est écrit dans sa notice ou dans son application. Sans l'un des deux, il ne pourra pas se relier.
 
 Il faut être administrateur, et que votre Kiwibi reçoive les capteurs du commerce. Le choix **Un capteur du commerce** n'apparaît que dans ce cas.
 
@@ -18,6 +18,10 @@ Il faut être administrateur, et que votre Kiwibi reçoive les capteurs du comme
 4. Dans cette rubrique, choisissez la liaison chiffrée (TLS), **avec vérification du certificat**.
 
 > Le mot de passe n'est montré qu'une fois. Perdu, il se remplace par **Changer le mot de passe**. Il ne sert qu'à ce capteur : un capteur volé ou vendu ne donne accès à rien d'autre.
+
+**Il envoie plutôt à une adresse web ?** Choisissez **Adresse web (HTTPS)** en haut de la fenêtre. Le nom et le mot de passe sont les mêmes. Recopiez l'adresse, choisissez la méthode **POST** et l'identification **Basic**. Cela sert aussi à un script, à Home Assistant ou à Node-RED. La fenêtre donne une ligne à coller dans un ordinateur, pour essayer.
+
+Ce choix n'apparaît pas ? Votre Kiwibi ne reçoit qu'en MQTT.
 
 Un capteur sur pile peut mettre plusieurs minutes à parler. Appuyez sur son bouton pour le réveiller. Inutile d'attendre devant l'écran : ses messages sont gardés 7 jours.
 
@@ -32,6 +36,8 @@ Chaque marque écrit à sa façon. Kiwibi montre donc ce qu'il a reçu, et vous 
 5. Regardez **Ce que cela donnerait**, puis enregistrez.
 
 Au prochain capteur identique, ces réglages sont proposés tout de suite.
+
+**Il écrit l'heure de sa mesure ?** Dites que cette valeur est **L'heure de la mesure** : ce qu'il envoie en retard se range alors au bon endroit sur la courbe, jusqu'à 30 jours en arrière.
 
 **Le capteur n'est pas encore arrivé ?** Choisissez **Coller un exemple** et collez un message trouvé dans sa notice : il se lit comme s'il venait de lui.
 

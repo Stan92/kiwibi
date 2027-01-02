@@ -295,7 +295,7 @@ public sealed class ReadingHour : IAccountOwned
     public DateTimeOffset Hour { get; set; }
     public Guid AccountId { get; set; }
     public int Late { get; set; }
-    /// <summary>Compté par la fonction « intake.keep_message ».</summary>
+    /// <summary>Compté par la fonction « intake.keep ».</summary>
     public int Skipped { get; set; }
 }
 
@@ -1134,6 +1134,24 @@ public sealed class AiKey : IAccountOwned
     public Guid SetBy { get; set; }
     public DateTimeOffset SetAt { get; set; }
     /// <summary>Le jour où le service l'a refusée : elle ne sert plus, jusqu'à ce qu'une autre la remplace.</summary>
+    public DateTimeOffset? RefusedAt { get; set; }
+}
+
+/// <summary>
+/// L'IA d'un compte, à l'adresse qu'il a donnée. Tant qu'elle est là, elle est la seule à servir : en panne ou refusée,
+/// Kiwibi ne se rabat jamais sur un autre service, à qui le compte n'a pas voulu confier ses données.
+/// </summary>
+public sealed class AccountAi : IAccountOwned
+{
+    public Guid AccountId { get; set; }
+    /// <summary>« https://ia.example.com/v1 », sans barre à la fin.</summary>
+    public required string Url { get; set; }
+    public required string Model { get; set; }
+    /// <summary>La clé, chiffrée. Null : ce serveur n'en demande pas.</summary>
+    public byte[]? Key { get; set; }
+    public Guid SetBy { get; set; }
+    public DateTimeOffset SetAt { get; set; }
+    /// <summary>Le jour où ce serveur a refusé la clé : les fonctions d'IA sont fermées jusqu'à ce qu'elle soit changée.</summary>
     public DateTimeOffset? RefusedAt { get; set; }
 }
 

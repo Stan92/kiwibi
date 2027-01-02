@@ -1,16 +1,20 @@
 import { TranslatePipe } from '@ngx-translate/core';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Assistant } from '../core/assistant';
 import { Recognizer, newRecognizer, speechProblem } from '../core/speech';
 import { locale } from '../core/locale';
 import { mark } from '../core/translation';
 
-/** Dicter dans un champ. Rien n'est envoyé de lui-même : la personne relit, puis valide. Absent si le navigateur ne sait pas écouter. */
+/**
+ * Dicter dans un champ. Rien n'est envoyé de lui-même : la personne relit, puis valide. Absent si le navigateur ne sait pas
+ * écouter, ou si le compte a sa propre IA : certains navigateurs envoient la voix à leur éditeur, ce que ce compte ne veut pas.
+ */
 @Component({
   selector: 'kiwibi-dictate',
   imports: [TranslatePipe],
   host: { class: 'kb-dictate' },
   template: `
-    @if (supported) {
+    @if (supported()) {
       <button
         type="button" class="btn btn-plain" [class.active]="listening()" [attr.aria-pressed]="listening()" [attr.aria-label]="'Dicter' | translate" [title]="'Dicter' | translate"
         [disabled]="disabled()" (click)="toggle()"
@@ -21,10 +25,12 @@ import { mark } from '../core/translation';
 })
 export class Dictate {
   readonly field = input.required<HTMLInputElement | HTMLTextAreaElement>();
+  readonly assistant = input.required<Assistant>();
   readonly disabled = input(false);
 
   protected readonly speak = mark('Parlez, Kiwibi écrit…');
-  protected readonly supported = !!newRecognizer();
+  private readonly able = !!newRecognizer();
+  protected readonly supported = computed(() => this.able && this.assistant().mayDictate());
   protected readonly listening = signal(false);
   protected readonly problem = signal<string | null>(null);
   private current: Recognizer | null = null;

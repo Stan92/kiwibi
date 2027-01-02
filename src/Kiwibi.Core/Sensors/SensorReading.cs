@@ -11,7 +11,8 @@ public sealed record FoundValue(string Path, string Text, double? Number);
 /// <summary>Ce qu'un message a donné, une fois lu d'après la règle.</summary>
 /// <param name="Measures">Par code, dans l'unité de Kiwibi.</param>
 /// <param name="States">Par identifiant d'élément : « open », « on », ou un mot tel quel.</param>
-public sealed record SensorReadings(Dictionary<string, double> Measures, Dictionary<string, string> States)
+/// <param name="At">L'heure de la mesure, si le message la donne.</param>
+public sealed record SensorReadings(Dictionary<string, double> Measures, Dictionary<string, string> States, DateTimeOffset? At = null)
 {
     public bool IsEmpty => Measures.Count == 0 && States.Count == 0;
 }
@@ -87,7 +88,7 @@ public static partial class SensorReading
     public static SensorReadings Read(SensorRule rule, string topic, byte[] payload)
     {
         var read = new SensorReadings([], []);
-        var wanted = rule.Values.Where(v => v.Use != ValueUse.Ignore && v.Topic == topic).ToList();
+        var wanted = rule.Values.Where(v => v.IsRead && v.Topic == topic).ToList();
         // Une prise dit l'état de sa sortie dans plusieurs messages : tous comptent, pas seulement celui qui a été choisi.
         var outputs = rule.Values.Where(v => v.Topic != topic).Select(v => (v.Code, Output: PlugOutputs.Of(v))).Where(v => v.Output is not null).ToList();
         if (wanted.Count == 0 && outputs.Count == 0) return read;
@@ -104,7 +105,8 @@ public static partial class SensorReading
         {
             if (found.TryGetValue(value.Path, out var given)) Take(read, value, given);
         }
-        return read;
+        return rule.Values.FirstOrDefault(v => v.Use == ValueUse.Moment && v.Topic == topic) is { } moment && found.TryGetValue(moment.Path, out var written)
+            ? read with { At = RelayedMessages.ReadTime(written.Text) } : read;
     }
 
     /// <summary>Range cette valeur d'après sa règle, qui a un code ; sans effet si elle ne dit rien.</summary>

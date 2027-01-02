@@ -64,6 +64,38 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.AccountAi", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Key")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("RefusedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SetBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AccountAis");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.AccountLogo", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -2942,13 +2974,27 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<long>("ReadCount")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("Relay")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Rule")
                         .HasColumnType("jsonb");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<int?>("SilentMinutes")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("SkippedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("StatesAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Suspended")
@@ -2974,6 +3020,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserName")
                         .IsUnique();
 
+                    b.HasIndex("SourceId", "Serial")
+                        .IsUnique();
+
                     b.ToTable("Sensors");
                 });
 
@@ -2992,6 +3041,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("MeasuredAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Number")
                         .HasColumnType("bigint");
@@ -4050,6 +4102,15 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.AccountAi", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.AccountLogo", b =>
                 {
                     b.HasOne("Kiwibi.Application.Domain.Account", null)
@@ -4851,6 +4912,11 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PlaceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Kiwibi.Application.Domain.Sensor", null)
+                        .WithMany()
+                        .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.SensorMessage", b =>

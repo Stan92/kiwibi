@@ -29,7 +29,7 @@ public sealed class ListSettingChangesHandler(KiwibiDbContext db, CurrentAccount
     : IQueryHandler<ListSettingChanges, Page<SettingChangeView>?>
 {
     /// <summary>Ce qui regarde tout le compte : le super administrateur seul le voit.</summary>
-    private static readonly ChangeSubject[] AccountWide = [ChangeSubject.Account, ChangeSubject.AiKey, ChangeSubject.Assistance];
+    private static readonly ChangeSubject[] AccountWide = [ChangeSubject.Account, ChangeSubject.AiKey, ChangeSubject.OwnAi, ChangeSubject.Assistance];
 
     public async Task<Page<SettingChangeView>?> HandleAsync(ListSettingChanges query, CancellationToken stop)
     {

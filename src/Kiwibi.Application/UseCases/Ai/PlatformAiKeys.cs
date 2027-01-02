@@ -36,9 +36,11 @@ public sealed class RoutedAiKeys(CurrentAccount current, AccountAiKeys account, 
         _ => await account.UsableAsync(stop),
     };
 
+    public async Task<OwnAiAccess?> OwnAsync(CancellationToken stop) => current.Kind == AccountKind.Sandbox ? null : await account.OwnAsync(stop);
+
     public async Task RefusedAsync(AiProvider provider, DateTimeOffset askedAt, CancellationToken stop)
     {
-        if (current.Kind == AccountKind.Customer || (await account.UsableAsync(stop)).ContainsKey(provider))
+        if (provider == AiProvider.Own || current.Kind == AccountKind.Customer || (await account.UsableAsync(stop)).ContainsKey(provider))
             await account.RefusedAsync(provider, askedAt, stop);
         else await platform.RefusedAsync(provider, askedAt, stop);
     }

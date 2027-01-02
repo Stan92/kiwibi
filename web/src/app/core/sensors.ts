@@ -24,6 +24,12 @@ export interface Sensor {
   thinned: boolean;
   /** Permis de la commander. Null : pas un modèle que Kiwibi sait commander. */
   commanded: boolean | null;
+  /** C'est un serveur LoRaWAN : ses capteurs arrivent seuls. « full » : il en a déjà 500. */
+  relay: boolean;
+  /** Le serveur LoRaWAN qui envoie pour lui : il n'a alors pas d'accès à lui. */
+  source: string | null;
+  /** Son numéro chez ce serveur (DevEUI). */
+  serial: string | null;
 }
 
 interface SensorDesk {
@@ -31,6 +37,8 @@ interface SensorDesk {
   open: boolean;
   host: string;
   port: number;
+  /** Son adresse web. Vide : elle ne reçoit qu'en MQTT. */
+  url: string;
   sensors: Sensor[];
 }
 
@@ -40,9 +48,15 @@ export interface SensorAccess {
   name: string;
   host: string;
   port: number;
+  url: string;
   userName: string;
   password: string;
 }
+
+/** Où envoyer par le web. */
+export const messagesUrl = (access: SensorAccess): string => `${access.url}/v1/messages`;
+/** La valeur de l'en-tête « Authorization », pour un outil qui ne demande pas un nom et un mot de passe. Ils n'ont que des lettres et des chiffres. */
+export const basicHeader = (access: SensorAccess): string => `Basic ${btoa(`${access.userName}:${access.password}`)}`;
 
 export interface SensorMessage {
   id: string;
@@ -62,7 +76,8 @@ export type StateUse = 'opening' | 'presence' | 'running' | 'alarm' | 'text';
 export interface ValueRule {
   topic: string;
   path: string;
-  use: 'ignore' | 'measure' | StateUse;
+  /** « moment » : l'heure de la mesure, écrite par le capteur. */
+  use: 'ignore' | 'measure' | 'moment' | StateUse;
   measure: string | null;
   name: string | null;
   unit: string | null;
@@ -116,6 +131,8 @@ export class Sensors {
   /** Null tant que rien n'est arrivé. */
   readonly all = computed(() => this.desk()?.sensors ?? null);
   readonly open = computed(() => !!this.desk()?.open);
+  /** Elle reçoit aussi par une adresse web, donc d'un serveur LoRaWAN. */
+  readonly web = computed(() => this.open() && !!this.desk()!.url);
   /** La toute première réponse n'est pas encore là : on ne sait pas si cette installation reçoit les capteurs du commerce. */
   readonly asking = computed(() => !this.desk() && this.resource.isLoading());
   readonly reload = reloader(this.resource);

@@ -23,6 +23,8 @@ public static class SensorEndpoints
             await handler.HandleAsync(new ListHomes(), stop) is { } found ? Results.Ok(found) : ((Result<Done>)Error.Forbidden).ToHttp());
         api.MapPost("/homes", async (SensorRequest r, ICommandHandler<CreateHome, SensorAccessView> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new CreateHome(r.Name, r.PlaceId), stop)).ToHttp());
+        api.MapPost("/relays", async (SensorRequest r, ICommandHandler<CreateRelay, SensorAccessView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new CreateRelay(r.Name, r.PlaceId), stop)).ToHttp());
         api.MapPost("/homes/{id}/devices", async (string id, ZigbeeAddRequest r, ICommandHandler<AddZigbeeDevices, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new AddZigbeeDevices(id, r.Devices), stop)).ToHttp());
         api.MapGet("/sensors/{id}", async (string id, IQueryHandler<GetSensor, SensorView?> handler, CancellationToken stop) =>

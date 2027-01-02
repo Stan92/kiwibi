@@ -2,11 +2,11 @@
 
 A sensor bought in a store can send its measurements to Kiwibi, with nothing to program. It then becomes a device like any other: charts, alerts, scenarios.
 
-Do you have **Zigbee** devices instead? See Connecting Zigbee2MQTT.
+Do you have **Zigbee** devices instead? See Connecting Zigbee2MQTT. **LoRaWAN** sensors? See Linking a LoRaWAN server.
 
 ## What you need
 
-A sensor that can send its data **over MQTT, with an encrypted connection (TLS)**. Its manual or its app will say so. Without both, it cannot connect.
+A sensor that can send its data **over MQTT, with an encrypted connection (TLS)**, or **to a web address (HTTPS)**. Its manual or its app will say so. Without one of the two, it cannot connect.
 
 You need to be an administrator, and your Kiwibi must accept off-the-shelf sensors. The **An off-the-shelf sensor** choice only appears in that case.
 
@@ -19,6 +19,10 @@ You need to be an administrator, and your Kiwibi must accept off-the-shelf senso
 
 > The password is shown only once. If you lose it, replace it with **Change password**. It works for this sensor only: a sensor that is stolen or sold gives access to nothing else.
 
+**Does it send to a web address instead?** Choose **Web address (HTTPS)** at the top of the window. The username and password are the same. Copy the address, and choose the **POST** method and **Basic** authentication. This also works for a script, Home Assistant or Node-RED. The window gives you a line to paste into a computer, to try it.
+
+Don't see this choice? Your Kiwibi only accepts MQTT.
+
 A battery-powered sensor can take several minutes to speak. Press its button to wake it up. No need to wait in front of the screen: its messages are kept for 7 days.
 
 ## 2. Say what its messages mean
@@ -30,6 +34,8 @@ Every brand writes in its own way. So Kiwibi shows what it received, and asks yo
 3. For each value, say what it measures. Kiwibi suggests an answer when it can guess, and tells you when it is not sure.
 4. Leave out whatever you don't need.
 5. Look at the preview, then save.
+
+**Does it write the time of its reading?** Say that this value is **The time of the reading**: anything it sends late then finds its right place on the chart, up to 30 days back.
 
 For the next identical sensor, these settings are suggested right away.
 

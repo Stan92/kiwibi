@@ -38,7 +38,8 @@ public static class AiKeyRules
 /// <param name="Informal">L'assistant tutoie cette personne.</param>
 /// <param name="AutoSend">Elle laisse partir sans son accord les commandes que l'assistant prépare.</param>
 /// <param name="AutoSendAllowed">Le super administrateur le permet dans ce compte.</param>
-public sealed record AiStatus(bool Available, bool Informal, bool AutoSend, bool AutoSendAllowed);
+/// <param name="OwnHost">Le serveur de l'IA du compte, s'il en a une : chacun sait à qui vont ses questions.</param>
+public sealed record AiStatus(bool Available, bool Informal, bool AutoSend, bool AutoSendAllowed, string? OwnHost = null);
 
 public sealed record GetAiStatus;
 
@@ -49,10 +50,11 @@ public sealed class GetAiStatusHandler(KiwibiDbContext db, CurrentAccount curren
         var person = await db.Users.Where(u => u.Id == current.UserId).Select(u => new { u.Informal, u.AutoSend }).SingleAsync(stop);
         // Pas d'assistant pendant une assistance (les clés et le plafond sont ceux du client). Dans un espace d'essai,
         // les clés de la plateforme, si l'administration n'y a pas fermé Kiwa.
-        var open = current.Assistance is null && (await keys.UsableAsync(stop)).Count > 0
+        var own = current.Assistance is null ? await keys.OwnAsync(stop) : null;
+        var open = current.Assistance is null && (own?.Usable ?? (await keys.UsableAsync(stop)).Count > 0)
             && (current.Kind != Kiwibi.Core.Accounts.AccountKind.Sandbox || (await db.SandboxLimits.AsNoTracking().SingleAsync(stop)).QuestionsPerSpace > 0);
         return new(open, person.Informal, person.AutoSend,
-            await db.Accounts.AnyAsync(a => a.Id == current.Id && a.AutoSendAllowed, stop));
+            await db.Accounts.AnyAsync(a => a.Id == current.Id && a.AutoSendAllowed, stop), own is null ? null : OwnAi.Host(own.Url));
     }
 }
 

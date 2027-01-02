@@ -82,7 +82,7 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
         var devices = await db.Devices.Include(d => d.Latest).Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, stop);
         var waiting = await db.Commands.Where(c => ids.Contains(c.DeviceId) && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
 
-        var rows = messages.Count == 0 || ids.Length == 0 ? new MinuteRows() : await MinuteRows.LoadAsync(db, ids, messages[0].At, stop);
+        var rows = messages.Count == 0 || ids.Length == 0 ? new MinuteRows() : await MinuteRows.LoadAsync(db, ids, messages.Select(m => m.At), stop);
         var reading = new Reading(db, await catalogs.GetAsync(stop), gateway, home.HomeTopic, things, devices, waiting, rows, logger);
         foreach (var message in messages) reading.Read(message);
 
@@ -307,7 +307,7 @@ internal static class ZigbeeDevices
     {
         // Ses règles ne portent pas d'adresse : son nom peut changer.
         var bare = new SensorMessage { Id = message.Id, Number = message.Number, At = message.At, SensorId = message.SensorId, Topic = "", Payload = message.Payload };
-        var (measured, moved) = SensorReader.Apply(db, device, thing.Rule!, [bare], rows);
+        var (measured, moved, _) = SensorReader.Apply(db, device, thing.Rule!, [bare], rows);
         var said = ZigbeeWords.Named(thing.Said.Switches).ToDictionary(s => s.Id, s => ZigbeeWords.Read(s.Switch, message.Payload));
         List<Element> after = [.. device.Elements.Select(e => said.GetValueOrDefault(e.Id) is { } state ? e with { State = Merge(e.State, state) } : e)];
         if (Elements.Same(device.Elements, after)) return (measured, moved);

@@ -134,6 +134,25 @@ Kiwa passe par un service d'IA : **Claude** (Anthropic) ou **OpenAI**. C'est le 
 
 Kiwibi vérifie la clé auprès du service, la chiffre et ne la montre plus : seuls ses quatre derniers caractères restent affichés. **Remplacer** et **Retirer** la changent ou l'oublient. Retirer une clé dans Kiwibi ne l'annule pas chez le service : supprimez-la aussi là-bas.
 
+## Votre propre IA
+
+Si vous ne voulez rien envoyer à Claude ni à OpenAI, Kiwa peut se servir d'un service d'IA que vous choisissez : sur un serveur à vous, ou chez un hébergeur. Il doit parler comme OpenAI, ce que font Ollama, vLLM et Mistral.
+
+1. Dans la même carte, cliquez sur **Utiliser votre propre IA**.
+2. Donnez l'**adresse du service** (elle finit souvent par `/v1`) et sa clé, s'il en demande une, puis **Chercher les modèles**.
+3. Choisissez un **modèle**, tapez votre mot de passe, puis **Essayer et enregistrer**. L'essai peut durer près d'une minute ; rien de vos données n'y part.
+
+Une fois en service, **elle est la seule à répondre**. Si elle est en panne, Kiwa le dit : vos questions ne partent jamais chez Claude ni OpenAI, même si leurs clés sont enregistrées. Le bouton **Dicter** disparaît aussi, car certains navigateurs envoient la voix à leur éditeur. Pour revenir en arrière, cliquez sur **Retirer**.
+
+Si l'essai échoue, Kiwibi dit pourquoi :
+
+| Message | Que faire |
+|---|---|
+| Le modèle a perdu le début du texte | Donnez-lui au moins 32 000 jetons de contexte. Avec Ollama : `OLLAMA_CONTEXT_LENGTH=32768`, puis relancez-le. |
+| Il ne sait pas appeler d'outils | Choisissez un modèle qui le sait. Avec vLLM, lancez-le avec `--enable-auto-tool-choice` et `--tool-call-parser`. |
+| Il est trop lent | Il faut une vraie carte graphique : chaque question envoie environ 20 000 jetons. |
+| Le serveur ne répond pas | Il doit être joignable depuis Internet, en `https://`, sauf si Kiwibi est installé chez vous et que ce réglage est permis. |
+
 Avec les deux clés, Kiwibi choisit le service selon le besoin, et passe à l'autre si l'un refuse. Sans clé, le bouton **Assistant** n'apparaît pas.
 
 ### Le plafond du mois

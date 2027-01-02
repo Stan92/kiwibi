@@ -191,6 +191,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
         Pass p => new(p.AccountId, ChangeSubject.Pass, p.Id.ToString(), p.Name, [p.PlaceId]),
         Sensor s => new(s.AccountId, ChangeSubject.Sensor, s.Id, s.Name, [s.PlaceId]),
         AiKey k => new(k.AccountId, ChangeSubject.AiKey, k.Provider.ToString(), ProviderName(k.Provider), []),
+        AccountAi a => new(a.AccountId, ChangeSubject.OwnAi, a.AccountId.ToString(), OwnAi.Host(a.Url), []),
         SupportGrant g => new(g.AccountId, ChangeSubject.Assistance, g.Id.ToString(), g.Reason ?? "", []),
         _ => null,
     };

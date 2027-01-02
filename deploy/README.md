@@ -202,7 +202,7 @@ Le direct reste éteint pour chaque caméra tant qu'un administrateur du lieu ne
 
 ## Capteurs du commerce
 
-Facultatif. Un capteur qui parle MQTT peut envoyer ses données à Kiwibi sans notre SDK. Il arrive par une porte à part, `…/kiwibi-intake`, jamais par Mosquitto : elle ne sait que vérifier un accès et ranger un message, tout y est chiffré, et rien ne se lit par là. Comme ces capteurs ne connaissent pas notre autorité privée, la porte a besoin d'un certificat public (Let's Encrypt, gratuit).
+Facultatif. Un capteur qui parle MQTT, ou qui sait appeler une adresse web, peut envoyer ses données à Kiwibi sans notre SDK. Il arrive par une porte à part, `…/kiwibi-intake`, jamais par Mosquitto : elle ne sait que vérifier un accès et ranger un message, tout y est chiffré, et rien ne se lit par là. Comme ces capteurs ne connaissent pas notre autorité privée, la porte a besoin d'un certificat public (Let's Encrypt, gratuit).
 
 1. Créer le nom `capteurs.example.com` vers le serveur, et ouvrir le port 8884 (TCP).
 2. Dans `.env` : `KIWIBI_INTAKE_IMAGE` (l'image de Kiwibi suivie de `-intake`), `KIWIBI_INTAKE_VERSION=aucune` et `KIWIBI_INTAKE_DB_PASSWORD` (`openssl rand -hex 32`). Laisser `KIWIBI_INTAKE_HOST` vide pour l'instant : Kiwibi ne proposera ces capteurs qu'une fois la porte ouverte.
@@ -212,6 +212,24 @@ Facultatif. Un capteur qui parle MQTT peut envoyer ses données à Kiwibi sans n
 6. Une fois la porte en marche : `KIWIBI_INTAKE_HOST=capteurs.example.com` dans `.env`, puis `docker compose up -d kiwibi`.
 
 Les messages sont gardés 7 jours, 1 440 messages et 2 Mo au plus par capteur et par jour. `Kiwibi__Intake__MaxSensors` (200) limite les capteurs à qualifier d'un même compte. Pour s'en passer : vider `KIWIBI_INTAKE_HOST` et arrêter le service (`docker compose --profile intake stop intake`).
+
+### Par HTTPS, et depuis un serveur LoRaWAN
+
+Facultatif aussi. La porte écoute sur `127.0.0.1:8885` ; le nginx du serveur lui passe `https://capteurs.example.com`, avec le certificat de l'étape 4. Aucun port de plus à ouvrir que le 443.
+
+1. Recopier `compose.production.yaml`, puis `docker compose up -d intake`.
+2. Copier `nginx-intake.conf` dans `/etc/nginx/sites-available/`, y mettre le vrai nom, l'activer (`ln -s` vers `sites-enabled`), puis `nginx -t && systemctl reload nginx`.
+3. Vérifier d'un autre ordinateur : `curl -i -X POST https://capteurs.example.com/v1/messages` répond 401.
+4. `KIWIBI_INTAKE_URL=https://capteurs.example.com` dans `.env`, puis `docker compose up -d kiwibi`.
+
+| Demande | Ce qu'elle fait |
+|---|---|
+| `POST /v1/messages` ou `/v1/messages/nom` | Un message : JSON, texte ou nombre, 16 Ko au plus (64 Ko pour un serveur LoRaWAN) |
+| `POST /v1/batch` | Une liste de `{"topic", "id", "time", "data"}`, seul `data` étant obligatoire : 1 000 éléments et 1 Mo au plus, 10 envois par minute |
+
+Identification « Basic », ou `Authorization: Bearer nom:motdepasse`. `202` : gardé ; `200` : rien de nouveau n'est gardé, et `status` dit pourquoi (`duplicate`, `ignored`, `full`) ; `429` et `503` : à renvoyer plus tard. L'en-tête `Idempotency-Key`, ou `id` dans une liste, évite de compter deux fois un envoi refait dans les 7 jours. `time` ne remonte pas à plus de 30 jours.
+
+Pour essayer sans matériel, un faux serveur LoRaWAN et ses trois capteurs : `dotnet run --project tools/Kiwibi.Simulator -- --lorawan NOM --key MOT_DE_PASSE --url https://capteurs.example.com --server chirpstack` (ou `actility`, `things`).
 
 ## Assistant
 

@@ -4,18 +4,21 @@ import { firstValueFrom } from 'rxjs';
 import { Assistant } from '../../core/assistant';
 import { errorMessage } from '../../core/errors';
 import { AiKeyList } from '../../shared/ai-key-list';
+import { OwnAi } from './own-ai';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /** Les clés que le compte confie à Kiwibi pour ses fonctions d'IA. Sans clé, elles restent fermées à tous. */
 @Component({
-  imports: [AiKeyList, TranslatePipe],
+  imports: [AiKeyList, OwnAi, TranslatePipe],
   selector: 'kiwibi-ai-keys',
   host: { class: 'card', role: 'region', 'aria-labelledby': 'ai-keys-title' },
   template: `
     <div class="card-header kb-head"><h2 class="h3 mb-0" id="ai-keys-title">{{ 'Intelligence artificielle' | translate }}</h2></div>
     <div class="card-body pt-0">
       <p>{{ "Avec la clé d'un de ces services, les fonctions d'IA de Kiwibi s'ouvrent à tous les utilisateurs de ce compte. Leur usage est facturé par ce service, sur votre compte chez lui. Sans clé, elles restent fermées." | translate }}</p>
-      <kiwibi-ai-key-list base="/api/ai" (changed)="assistant.status.reload()" />
+      <kiwibi-ai-key-list base="/api/ai" (changed)="assistant.status.reload()">
+        <kiwibi-own-ai (changed)="assistant.status.reload()" />
+      </kiwibi-ai-key-list>
       @if (assistant.status.hasValue()) {
         <div class="kb-ai-key">
           <h3 class="h6 mb-1">{{ "Commandes de l'assistant" | translate }}</h3>

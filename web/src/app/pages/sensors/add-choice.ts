@@ -10,7 +10,7 @@ import { DialogFrame } from '../../shared/dialog-frame';
 import { SearchBox } from '../../shared/search-box';
 import { CompatibleList } from '../compatible/compatible-list';
 
-export type Addition = 'card' | 'sensor' | 'zigbee' | 'machine';
+export type Addition = 'card' | 'sensor' | 'zigbee' | 'relay' | 'machine';
 
 /** Ce que l'on ajoute. Ne s'ouvre que s'il y a autre chose à proposer qu'une carte. */
 @Component({
@@ -48,14 +48,15 @@ export class AddChoice extends DialogBase {
 
   protected readonly text = signal('');
 
-  private readonly open = inject(Sensors).open;
+  private readonly sensors = inject(Sensors);
   private readonly boxes = inject(MachineBoxes);
   protected readonly choices: { code: Addition; icon: string; color: string; name: string; detail: string }[] = [
     { code: 'card', icon: 'bi-cpu', color: 'other', name: mark('Une carte Kiwibi'), detail: mark('Un appareil qui utilise notre programme') },
-    ...(!this.open() ? [] : [
-      { code: 'sensor' as const, icon: 'bi-broadcast', color: 'temperature', name: mark('Un capteur du commerce'), detail: mark('Il envoie ses mesures en MQTT') },
+    ...(!this.sensors.open() ? [] : [
+      { code: 'sensor' as const, icon: 'bi-broadcast', color: 'temperature', name: mark('Un capteur du commerce'), detail: this.sensors.web() ? mark('Il envoie ses mesures en MQTT ou par HTTPS') : mark('Il envoie ses mesures en MQTT') },
       { code: 'zigbee' as const, icon: 'bi-diagram-3', color: 'gateway', name: mark('Zigbee2MQTT'), detail: mark("Tous ses appareils Zigbee d'un coup") },
     ]),
+    ...(this.sensors.web() ? [{ code: 'relay' as const, icon: 'bi-broadcast-pin', color: 'gateway', name: mark('Un serveur LoRaWAN'), detail: mark('ChirpStack, Actility, The Things Stack') }] : []),
     ...(this.boxes.allowed() ? [{ code: 'machine' as const, icon: 'bi-gear-wide-connected', color: 'heat', name: mark('Une machine Modbus'), detail: mark('Chambre froide, pompe, compteur : lue par un boîtier') }] : []),
   ];
 }

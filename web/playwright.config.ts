@@ -12,6 +12,8 @@ export const adminUrl = `http://localhost:${adminPort}`;
 const sandboxPort = 5145;
 /** Les capteurs du commerce et Zigbee2MQTT, avec leur propre rôle de base : même mot de passe que pour les essais du serveur. */
 export const intakePort = 5146;
+/** Et par le web, où nginx lui passerait les demandes. */
+export const intakeWebPort = 5148;
 const intakeRolePassword = 'Role-porte-3-essais';
 const intakeFiles = resolve('node_modules/.cache/kiwibi-intake');
 /** Le rôle de la base réservé à l'administration : même mot de passe que pour les essais du serveur. */
@@ -48,6 +50,7 @@ const intakeSettings = {
   'ConnectionStrings:Intake': `${e2eDatabase};Username=kiwibi_intake`,
   'Kiwibi:IntakeDatabasePassword': intakeRolePassword,
   'Kiwibi:Intake:Port': intakePort,
+  'Kiwibi:Intake:HttpPort': intakeWebPort,
   'Kiwibi:Intake:Certificate': `${intakeFiles}/fullchain.pem`,
   'Kiwibi:Intake:Key': `${intakeFiles}/privkey.pem`,
 };
@@ -73,6 +76,8 @@ export const adminSettings = {
 };
 const settings = {
   urls: kiwibiUrl,
+  // L'IA d'un compte peut être sur ce PC : le faux service.
+  'Kiwibi:Ai:PrivateAddresses': 'true',
   webroot: resolve('dist/kiwibi-web/browser'),
   'ConnectionStrings:Kiwibi': `${e2eDatabase};Username=kiwibi`,
   // Kiwibi donne ce mot de passe au rôle de l'administration, qui démarre après lui.
@@ -94,6 +99,7 @@ const settings = {
   'Kiwibi:Mqtt:Root': 'kiwibi-e2e',
   // Les capteurs du commerce sont proposés. Seul le faux Zigbee2MQTT (e2e/zigbee.spec.ts) se connecte, sur ce PC.
   'Kiwibi:Intake:Host': 'capteurs.example',
+  'Kiwibi:Intake:Url': 'https://capteurs.example',
   // Rien ne sort de ce PC : ni e-mail, ni journal, ni recherche d'adresse, ni fond de carte.
   'Smtp:Serveur': '',
   'Kiwibi:Monitoring:LokiUrl': '',

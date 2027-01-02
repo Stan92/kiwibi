@@ -35,6 +35,9 @@ internal static class OutageFollower
         var ids = left.Select(l => l.Key).ToArray();
         var through = ids.Length == 0 ? [] : await db.ZigbeeThings.AsNoTracking().Where(t => t.DeviceId != null && ids.Contains(t.DeviceId))
             .ToDictionaryAsync(t => t.DeviceId!, t => t.HomeId, stop);
+        if (ids.Length > 0)
+            foreach (var relayed in await db.Sensors.AsNoTracking().Where(s => s.SourceId != null && ids.Contains(s.Id)).Select(s => new { s.Id, s.SourceId }).ToListAsync(stop))
+                through[relayed.Id] = relayed.SourceId!;
         var fallen = left.Where(l => devices.TryGetValue(l.Key, out var d) && !d.Online)
             .Select(l => new Fallen(l.Key, devices[l.Key].Place, l.At, through.GetValueOrDefault(l.Key))).ToList();
 

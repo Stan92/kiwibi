@@ -108,8 +108,11 @@ public sealed class TrashBin(
             await ForgetMachineAsync(id, stop);
             await trail.NoteItemsAsync(db, db.Devices.IgnoreQueryFilters().Where(d => d.Id == id), ChangeAction.Deleted, stop);
             await db.Devices.IgnoreQueryFilters().Where(d => d.Id == id).ExecuteDeleteAsync(stop);
-            // Un capteur du commerce : son accès et ses messages partent avec lui.
+            // Un capteur du commerce : son accès et ses messages partent avec lui. Un serveur LoRaWAN emporte ceux de ses capteurs que personne n'a qualifiés ;
+            // il part le premier : la porte verrouille dans cet ordre.
+            var waiting = await db.Sensors.IgnoreQueryFilters().Where(s => s.SourceId == id && s.QualifiedAt == null).Select(s => s.Id).ToArrayAsync(stop);
             await db.Sensors.IgnoreQueryFilters().Where(s => s.Id == id).ExecuteDeleteAsync(stop);
+            if (waiting.Length > 0) await db.Sensors.IgnoreQueryFilters().Where(s => waiting.Contains(s.Id)).ExecuteDeleteAsync(stop);
         }
     }
 

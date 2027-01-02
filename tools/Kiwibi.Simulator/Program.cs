@@ -50,6 +50,16 @@ if (options.TryGetValue("--plug", out var plug))
         text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
     return 0;
 }
+// --lorawan NOM --key MOT_DE_PASSE --url http://127.0.0.1:8885 [--server chirpstack|actility|things] [--interval 10]
+if (options.TryGetValue("--lorawan", out var lorawan))
+{
+    using var end = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; end.Cancel(); };
+    await LorawanServer.RunAsync(lorawan, options.GetValueOrDefault("--key", ""), new Uri(options.GetValueOrDefault("--url", "http://127.0.0.1:8885")),
+        options.GetValueOrDefault("--server", "chirpstack"), TimeSpan.FromSeconds(Math.Max(1, int.Parse(options.GetValueOrDefault("--interval", "10")))),
+        text => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {text}"), end.Token);
+    return 0;
+}
 if (!options.TryGetValue("--device", out var id) || !options.TryGetValue("--key", out var key)
     || key.Length != DeviceKey.Length)
 {

@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SensorWork } from '../../core/guides';
 import { refreshOnChange, reloader } from '../../core/refresh';
-import { Sensor, SensorAccess, Sensors } from '../../core/sensors';
+import { Sensor, SensorAccess, Sensors, messagesUrl } from '../../core/sensors';
 import { mark } from '../../core/translation';
 import { CopyField } from '../../shared/copy-field';
 import { SensorActions } from '../sensors/sensor-actions';
@@ -31,7 +31,9 @@ import { SensorActions } from '../sensors/sensor-actions';
       }
       @case ('values') {
         @if (access(); as given) {
-          @if (joined()) {
+          @if (web()) {
+            <kiwibi-copy fieldId="guide-url" [label]="'Adresse' | translate" [value]="url()" />
+          } @else if (joined()) {
             <kiwibi-copy fieldId="guide-host" [label]="'Serveur et port' | translate" [value]="given.host + ':' + given.port" />
           } @else {
             <kiwibi-copy fieldId="guide-host" [label]="'Serveur' | translate" [value]="given.host" />
@@ -95,6 +97,8 @@ export class GuideSensor {
   readonly work = input.required<SensorWork>();
   /** Le serveur et le port se saisissent dans un seul champ. */
   readonly joined = input(false);
+  /** Il envoie à une adresse web : ni serveur ni port. */
+  readonly web = input(false);
   readonly access = model<SensorAccess | null>(null);
   /** L'accès vient d'être créé : ses valeurs sont à l'étape suivante. */
   readonly created = output<void>();
@@ -103,6 +107,7 @@ export class GuideSensor {
   private readonly actions = inject(SensorActions);
   private readonly resource = httpResource<Sensor>(() => (this.access() ? `/api/sensors/${this.access()!.id}` : undefined));
   protected readonly sensor = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
+  protected readonly url = computed(() => messagesUrl(this.access()!));
   protected readonly heard = computed(() => (this.sensor()?.messages ?? 0) > 0);
 
   protected readonly user = mark("Nom d'utilisateur");

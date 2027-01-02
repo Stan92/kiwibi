@@ -14,7 +14,7 @@ namespace Kiwibi.Intake;
 /// </summary>
 public sealed class SensorDoor(
     DoorSettings settings, Func<SslStreamCertificateContext> certificate, ISensorAccesses accesses, IRawMessages messages,
-    ILogger<SensorDoor> logger, TimeProvider? clock = null) : IAsyncDisposable
+    ILogger<SensorDoor> logger, TimeProvider? clock = null, DoorLimits? limits = null) : IAsyncDisposable
 {
     private readonly TcpListener _listener = new(settings.Listen);
     private readonly CancellationTokenSource _stop = new();
@@ -29,9 +29,7 @@ public sealed class SensorDoor(
     internal IRawMessages Messages => messages;
     internal ILogger Logger => logger;
     internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;
-    internal PerMinute Refusals { get; } = new(settings.RefusalsPerMinute, clock ?? TimeProvider.System);
-    internal PerMinute Rate { get; } = new(settings.MessagesPerMinute, clock ?? TimeProvider.System);
-    internal PerMinute HomeRate { get; } = new(settings.HomeMessagesPerMinute, clock ?? TimeProvider.System);
+    internal DoorLimits Limits { get; } = limits ?? new DoorLimits(settings, clock ?? TimeProvider.System);
 
     public int Connections => _visits.Count;
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -101,7 +99,7 @@ public sealed class SensorDoor(
         try
         {
             using var wait = new CancellationTokenSource(settings.Hello);
-            await messages.KeepAsync(new RawMessage(home, "", SensorChannels.Gone, [], Clock.GetUtcNow()), wait.Token);
+            await messages.KeepAsync([new RawMessage(home, "", SensorChannels.Gone, [], Clock.GetUtcNow())], wait.Token);
         }
         catch (Exception e) { logger.LogWarning("Départ de la maison {Home} pas noté : {Reason}", home, e.Message); }
     }

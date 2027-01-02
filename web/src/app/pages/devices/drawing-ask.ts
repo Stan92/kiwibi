@@ -24,7 +24,7 @@ export interface DrawingDraft {
           #field id="drawing-ask" class="form-control" maxlength="500"
           [placeholder]="drawing() ? ('Ajoute deux étoiles' | translate) : ('Un chat endormi sur un livre' | translate)" (keydown.enter)="$event.preventDefault(); ask(field)"
         />
-        <kiwibi-dictate [field]="field" [disabled]="busy()" />
+        <kiwibi-dictate [field]="field" [assistant]="assistant" [disabled]="busy()" />
         <button type="button" class="btn btn-plain" [disabled]="busy()" (click)="ask(field)">
           @if (busy()) {
             <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>

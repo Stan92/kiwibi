@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
-import { signUp, startPlug, startZigbee } from './kiwibi';
+import { intakeWebPort } from '../playwright.config';
+import { signUp, startLorawan, startPlug, startZigbee } from './kiwibi';
 
 const shots = (page: Page, project: string) => async (name: string) => {
   if (!process.env['SHOTS']) return;
@@ -160,7 +161,7 @@ test('un guide à un seul chemin ne pose pas de question', async ({ page }, info
   await expect(page.locator('video')).toHaveCount(0);
   await page.getByRole('button', { name: /^Voir en vidéo/ }).click();
   await expect(page.locator('video')).toHaveAttribute('src', 'films/card-fr.mp4?ngsw-bypass');
-  for (const code of ['zigbee', 'plug', 'sensor', 'card', 'machine', 'wall', 'camera', 'computer'])
+  for (const code of ['zigbee', 'plug', 'sensor', 'card', 'machine', 'wall', 'camera', 'computer', 'lorawan', 'sensor-web'])
     for (const language of ['fr', 'en']) {
       const film = await page.request.get(`/films/${code}-${language}.mp4`, { headers: { Range: 'bytes=0-99' } });
       expect([film.status(), film.headers()['content-type']]).toEqual([206, 'video/mp4']);
@@ -181,8 +182,59 @@ test('un guide à un seul chemin ne pose pas de question', async ({ page }, info
   await page.getByRole('link', { name: 'Ouvrir « Écrans muraux »' }).click();
   await expect(page).toHaveURL(/\/walls$/);
 
+});
+
+test('un capteur à une adresse web et un serveur LoRaWAN se relient depuis leur guide', async ({ page, request }, info) => {
+  test.slow();
+  page.setDefaultTimeout(15_000);
+  const shot = shots(page, info.project.name);
+  const user = await signUp(page);
+  await user.addPlace('Serre');
+  const next = page.getByRole('link', { name: "C'est fait, suivant" });
   await page.goto('/help/sensor');
+  await expect(page.getByRole('button', { name: /^Voir en vidéo/ })).toHaveCount(0); // un film par chemin
+  await page.getByRole('button', { name: /^À une adresse web/ }).click();
   await shot('capteur-depart');
+  await page.getByRole('button', { name: /^Voir en vidéo/ }).click();
+  await expect(page.locator('video')).toHaveAttribute('src', 'films/sensor-web-fr.mp4?ngsw-bypass');
+  await page.getByRole('link', { name: 'Commencer' }).click();
+  await page.getByRole('button', { name: 'Créer son accès' }).click();
+  const add = page.getByRole('dialog', { name: 'Ajouter un capteur du commerce' });
+  await add.getByLabel('Son nom').fill('Sonde');
+  await add.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(page.getByRole('heading', { name: "Recopier l'adresse dans l'appareil" })).toBeFocused();
+  await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue('https://capteurs.example/v1/messages');
+  await expect(page.getByLabel('Serveur')).toHaveCount(0);
+  await shot('capteur-adresse');
+  const [name, password] = [await page.getByLabel("Nom d'utilisateur").inputValue(), await page.getByLabel('Mot de passe').inputValue()];
+  const sent = await request.post(`http://127.0.0.1:${intakeWebPort}/v1/messages`, {
+    headers: { Authorization: `Basic ${Buffer.from(`${name}:${password}`).toString('base64')}` }, data: { temp: 21 },
+  });
+  expect(sent.status()).toBe(202);
+  await expect(page.getByText('Premier message reçu')).toBeVisible();
+
+  await page.goto('/help');
+  await page.getByRole('link', { name: 'Capteurs LoRaWAN' }).click();
+  await shot('lorawan-depart');
+  await page.getByRole('link', { name: 'Commencer' }).click();
+  await shot('lorawan-decodeur');
+  await next.click();
+  await shot('lorawan-relier');
+  await page.getByRole('button', { name: 'Préparer la liaison' }).click();
+  await page.getByRole('dialog', { name: 'Relier un serveur LoRaWAN' }).getByRole('button', { name: 'Continuer' }).click();
+  const access = page.getByRole('dialog', { name: 'Serveur LoRaWAN' });
+  const given = Buffer.from((await access.getByLabel('Valeur').inputValue()).slice(6), 'base64').toString().split(':');
+  const stop = startLorawan(given[0], given[1], 'chirpstack');
+  try {
+    await expect(access.getByRole('status')).toContainText('Premier envoi reçu', { timeout: 20_000 });
+    await access.getByRole('button', { name: 'Voir ses capteurs' }).click();
+    await expect(page.getByRole('heading', { name: 'Dire ce que mesurent vos capteurs' })).toBeFocused();
+    await shot('lorawan-capteurs');
+    await page.getByRole('link', { name: 'Ouvrir « À qualifier »' }).click();
+    await expect(page.getByRole('button', { name: 'Qualifier Chambre froide 1' })).toBeVisible({ timeout: 20_000 });
+  } finally {
+    stop();
+  }
 });
 
 test('la caméra et le petit ordinateur ont leur guide, du matériel à la première photo', async ({ page }, info) => {

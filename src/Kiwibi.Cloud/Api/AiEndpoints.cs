@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Kiwibi.Cloud.Api;
 
 public sealed record AiKeyRequest(string? Key, string? Password);
+public sealed record OwnAiRequest(string? Url, string? Key, string? Model = null, string? Password = null);
 public sealed record QuestionRequest(string? Question, string? TimeZone, Guid? Conversation = null, string? Device = null);
 /// <param name="Rule">La règle modifiée par la personne. Null : telle que proposée.</param>
 public sealed record AcceptRequest(ProposedRule? Rule);
@@ -34,6 +35,14 @@ public static class AiEndpoints
         api.MapPost("/ai/keys/{provider}/remove", async (
             string provider, ConfirmRequest r, ICommandHandler<RemoveAiKey, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new RemoveAiKey(provider, r.Password), stop)).ToHttp());
+        api.MapGet("/ai/own", async (IQueryHandler<GetOwnAi, OwnAiSettingsView?> handler, CancellationToken stop) =>
+            await handler.HandleAsync(new GetOwnAi(), stop) is { } own ? Results.Ok(own) : ((Result<Done>)Error.Forbidden).ToHttp());
+        api.MapPost("/ai/own/models", async (OwnAiRequest r, ICommandHandler<LookForModels, FoundModels> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new LookForModels(r.Url, r.Key), stop)).ToHttp());
+        api.MapPut("/ai/own", async (OwnAiRequest r, ICommandHandler<SetOwnAi, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new SetOwnAi(r.Url, r.Key, r.Model, r.Password), stop)).ToHttp());
+        api.MapPost("/ai/own/remove", async (ConfirmRequest r, ICommandHandler<RemoveOwnAi, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RemoveOwnAi(r.Password), stop)).ToHttp());
         api.MapGet("/ai/usage", async (IQueryHandler<GetAiUsage, AiUsageView?> handler, CancellationToken stop) =>
             await handler.HandleAsync(new GetAiUsage(), stop) is { } usage ? Results.Ok(usage) : ((Result<Done>)Error.Forbidden).ToHttp());
 

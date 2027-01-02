@@ -40,11 +40,11 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
         Task.FromResult<IReadOnlyDictionary<string, string>>(
             _accesses.Where(a => ids.Contains(a.Value.Id)).ToDictionary(a => a.Value.Id, a => a.Value.Stamp));
 
-    Task IRawMessages.KeepAsync(RawMessage message, CancellationToken stop)
+    Task<KeptAs[]> IRawMessages.KeepAsync(IReadOnlyList<RawMessage> messages, CancellationToken stop)
     {
         if (_broken) throw new IOException("Mosquitto ne répond pas");
-        _kept.Enqueue(message);
-        return Task.CompletedTask;
+        foreach (var message in messages) _kept.Enqueue(message);
+        return Task.FromResult(messages.Select(_ => KeptAs.Kept).ToArray());
     }
 
     [Theory]

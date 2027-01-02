@@ -1291,5 +1291,22 @@
   "La nouvelle liste a perdu {0} des {1} appareils connus : elle a sans doute changé de forme.": "The new list is missing {0} of the {1} known devices: its format has probably changed.",
   "Cette liste est déjà en service.": "This list is already in use.",
   "Cette liste ne convient plus : cherchez-en une nouvelle.": "This list no longer fits: look for a new one.",
-  "Aucune source n'est réglée sur ce serveur.": "No source is set on this server."
+  "Aucune source n'est réglée sur ce serveur.": "No source is set on this server.",
+  "Modèle": "Model",
+  "Clé": "Key",
+  "IA du compte": "Account's own AI",
+  "L'adresse doit commencer par https:// ou http://, sans rien après un « ? ».": "The address must start with https:// or http://, with nothing after a “?”.",
+  "Ce serveur refuse la clé, ou en demande une.": "This server refuses the key, or requires one.",
+  "Ce serveur répond, mais pas comme OpenAI. Vérifiez l'adresse : elle finit souvent par /v1.": "This server answers, but not the way OpenAI does. Check the address: it often ends with /v1.",
+  "Ce serveur ne connaît pas ce modèle.": "This server doesn't know this model.",
+  "Ce serveur a refusé l'essai : le texte est trop long pour ce modèle, ou les outils n'y sont pas permis. Le modèle doit accepter au moins 32 000 jetons et savoir appeler des outils.": "This server refused the test: the text is too long for this model, or tools aren't allowed there. The model must accept at least 32,000 tokens and know how to call tools.",
+  "Ce modèle répond, mais ne sait pas appeler d'outils : Kiwa ne pourrait pas lire vos données. Choisissez-en un autre.": "This model answers, but can't call tools: Kiwa couldn't read your data. Choose another one.",
+  "Ce modèle a perdu le début du texte d'essai. Donnez-lui au moins 32 000 jetons de contexte (avec Ollama, le réglage « context length »), ou choisissez-en un autre.": "This model lost the beginning of the test text. Give it at least 32,000 tokens of context (with Ollama, the “context length” setting), or choose another one.",
+  "Ce modèle a mis plus de 45 secondes à répondre : il serait trop lent pour Kiwa. S'il vient de démarrer, réessayez.": "This model took more than 45 seconds to answer: it would be too slow for Kiwa. If it has just started, try again.",
+  "Ce serveur ne répond pas. Vérifiez l'adresse, et qu'il est joignable depuis Internet.": "This server isn't answering. Check the address, and that it can be reached from the Internet.",
+  "Choisissez un modèle.": "Choose a model.",
+  "Une seule heure par message.": "Only one time per message.",
+  "Cette installation de Kiwibi ne reçoit pas les messages d'un serveur LoRaWAN.": "This Kiwibi installation doesn't accept messages from a LoRaWAN server.",
+  "{0} serveurs LoRaWAN au plus par compte.": "{0} LoRaWAN servers at most per account.",
+  "Serveur LoRaWAN": "LoRaWAN server"
 }

@@ -162,6 +162,25 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
 
     public KeyDesk AiKeys { get; } = new();
 
+    /// <summary>À la place du serveur d'un compte : le nom du modèle dit ce qui lui arrive, et aucun n'est appelé.</summary>
+    public sealed class OwnDesk : Kiwibi.Application.Ai.IOwnAiProbe
+    {
+        public System.Collections.Concurrent.ConcurrentBag<(string Url, string? Key)> Asked { get; } = [];
+
+        public Task<Kiwibi.Application.Ai.OwnAiModels> ListAsync(string url, string? key, CancellationToken stop)
+        {
+            Asked.Add((url, key));
+            var found = Kiwibi.Core.Ai.OwnAi.Candidates(url)[^1];
+            return Task.FromResult(key == "refusee" ? new Kiwibi.Application.Ai.OwnAiModels(found, [], Kiwibi.Application.Ai.OwnAiProblem.Key)
+                : new(found, ["granite", "petit"], null));
+        }
+
+        public Task<Kiwibi.Application.Ai.OwnAiProblem?> TryAsync(string url, string? key, string model, CancellationToken stop) =>
+            Task.FromResult<Kiwibi.Application.Ai.OwnAiProblem?>(model == "petit" ? Kiwibi.Application.Ai.OwnAiProblem.Memory : null);
+    }
+
+    public OwnDesk OwnAis { get; } = new();
+
     /// <summary>Les réponses des services d'IA, écrites d'avance par chaque essai.</summary>
     public Brain Brain { get; } = new();
 
@@ -241,6 +260,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         builder.UseSetting("Kiwibi:SandboxDatabasePassword", SandboxRolePassword);
         builder.UseSetting("Kiwibi:IntakeDatabasePassword", IntakeRolePassword);
         builder.UseSetting("Kiwibi:Intake:Host", "capteurs.kiwibi.example");
+        builder.UseSetting("Kiwibi:Intake:Url", "https://capteurs.kiwibi.example");
         builder.UseSetting("Kiwibi:Intake:MaxSensors", "5");
         builder.ConfigureServices(services =>
         {
@@ -254,6 +274,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
             services.AddSingleton<IIpLocator>(new KnownPlaces());
             services.AddSingleton<Kiwibi.Application.Infrastructure.Vision.IPersonDetector>(Vision);
             services.AddSingleton<Kiwibi.Application.Ai.IAiKeyChecker>(AiKeys);
+            services.AddSingleton<Kiwibi.Application.Ai.IOwnAiProbe>(OwnAis);
             services.AddSingleton<Kiwibi.Application.Ai.IAiClients>(Brain);
             services.AddSingleton<Kiwibi.Application.Weather.IWeather>(Weather);
             services.AddSingleton<Kiwibi.Application.Live.IVideoServer>(Video);

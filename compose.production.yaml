@@ -47,6 +47,8 @@ services:
       # Le direct des caméras : proposé seulement si le serveur vidéo est installé (voir deploy/README.md).
       Kiwibi__Live__VideoUrl: ${VIDEO_PUBLIC_IP:+http://video:8889}
       Kiwibi__Ai__MonthlyCalls: ${AI_MONTHLY_CALLS:-2000}
+      # L'IA d'un compte peut être sur le réseau d'ici : seulement si Kiwibi n'y a qu'un seul client, le vôtre.
+      Kiwibi__Ai__PrivateAddresses: ${KIWIBI_AI_PRIVATE_ADDRESSES:-false}
       # Le mot de passe du rôle de la base réservé à l'administration : Kiwibi le lui donne au démarrage.
       Kiwibi__AdminDatabasePassword: ${KIWIBI_ADMIN_DB_PASSWORD:-}
       # Le compte de démonstration : rien sans ces deux réglages (voir deploy/README.md).
@@ -64,6 +66,8 @@ services:
       # Les capteurs du commerce : l'adresse à leur donner, et le mot de passe du rôle de la porte. Vides : pas proposés.
       Kiwibi__Intake__Host: ${KIWIBI_INTAKE_HOST:-}
       Kiwibi__Intake__Port: ${KIWIBI_INTAKE_PORT:-8884}
+      # Son adresse web, que nginx lui passe (deploy/nginx-intake.conf). Vide : ni envoi par HTTPS, ni serveur LoRaWAN.
+      Kiwibi__Intake__Url: ${KIWIBI_INTAKE_URL:-}
       Kiwibi__IntakeDatabasePassword: ${KIWIBI_INTAKE_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:${KIWIBI_HTTP_PORT:-5140}:8080"
@@ -248,8 +252,11 @@ services:
       Kiwibi__IntakeDatabasePassword: ${KIWIBI_INTAKE_DB_PASSWORD:-}
       Kiwibi__Intake__Certificate: /certificates/fullchain.pem
       Kiwibi__Intake__Key: /certificates/privkey.pem
+      Kiwibi__Intake__HttpPort: 8885
     ports:
       - "${KIWIBI_INTAKE_PORT:-8884}:8884"
+      # Par le web, sans chiffrement ici : seulement pour le nginx de ce serveur.
+      - "127.0.0.1:${KIWIBI_INTAKE_HTTP_PORT:-8885}:8885"
     volumes:
       # Le dossier, pas les fichiers : un certificat renouvelé les remplace (deploy/intake-certificate.sh).
       - ./docker/intake/certificates:/certificates:ro

@@ -14,6 +14,8 @@ public sealed record IntakeSettings
 {
     public string Host { get; init; } = "";
     public int Port { get; init; } = 8884;
+    /// <summary>L'adresse web de la porte (« https://capteurs.example.com »). Vide : elle ne reçoit qu'en MQTT.</summary>
+    public string Url { get; init; } = "";
     /// <summary>Capteurs à qualifier par compte.</summary>
     public int MaxSensors { get; init; } = 200;
 }
@@ -23,25 +25,35 @@ public sealed record IntakeSettings
 /// <param name="Unused">Aucun message depuis sa création, il y a plus de 30 jours : son accès traîne.</param>
 /// <param name="Full">Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain.</param>
 /// <param name="Thinned">En service, il envoie trop aujourd'hui : un message par minute est gardé.</param>
+/// <param name="Relay">Un serveur LoRaWAN : il transmet les messages de plusieurs capteurs.</param>
+/// <param name="Source">Le serveur LoRaWAN qui transmet ses messages : il n'a pas d'accès à lui.</param>
+/// <param name="Serial">Son numéro (DevEUI) chez lui.</param>
 /// <param name="Commanded">Une prise que l'on a permis de commander. Null : pas un modèle que Kiwibi sait commander.</param>
 public sealed record SensorView(
     string Id, string Name, Guid PlaceId, string UserName, bool Suspended, DateTimeOffset CreatedAt,
-    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null, bool Thinned = false)
+    DateTimeOffset? LastMessageAt, long Messages, int Examples, bool Unused, bool Full, bool? Commanded = null, bool Thinned = false,
+    bool Relay = false, string? Source = null, string? Serial = null)
 {
     internal static Expression<Func<Sensor, SensorView>> Of(KiwibiDbContext db, DateTimeOffset now)
     {
         var (old, today) = (now - Sensor.Unused, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero));
         return s => new SensorView(s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount,
             db.SensorMessages.Count(m => m.SensorId == s.Id && m.Pasted),
-            s.LastMessageAt == null && s.CreatedAt < old, s.QualifiedAt == null && s.SkippedAt >= today, null, s.ThinnedAt >= today);
+            s.LastMessageAt == null && s.CreatedAt < old, (s.QualifiedAt == null || s.Relay) && s.SkippedAt >= today, null, s.ThinnedAt >= today,
+            s.Relay, db.Sensors.Where(o => o.Id == s.SourceId).Select(o => o.Name).FirstOrDefault(), s.Serial);
     }
 }
 
+/// <param name="Url">Son adresse web. Vide : elle ne reçoit qu'en MQTT.</param>
 /// <param name="Open">Cette installation a une porte pour les capteurs, et ce compte peut s'en servir.</param>
-public sealed record SensorDeskView(bool Open, string Host, int Port, List<SensorView> Sensors);
+public sealed record SensorDeskView(bool Open, string Host, int Port, string Url, List<SensorView> Sensors);
 
 /// <summary>Le mot de passe n'est montré qu'ici : Kiwibi n'en garde que l'empreinte.</summary>
-public sealed record SensorAccessView(string Id, string Name, string Host, int Port, string UserName, string Password);
+public sealed record SensorAccessView(string Id, string Name, string Host, int Port, string Url, string UserName, string Password)
+{
+    internal static SensorAccessView Of(Sensor sensor, IntakeSettings intake, string password) =>
+        new(sensor.Id, sensor.Name, intake.Host, intake.Port, intake.Url, sensor.UserName, password);
+}
 
 public sealed record SensorMessageView(Guid Id, DateTimeOffset At, string Topic, string Client, RawForm Form, string Text, bool Pasted);
 
@@ -68,10 +80,10 @@ public sealed class ListSensorsHandler(KiwibiDbContext db, CurrentAccount curren
     public async Task<SensorDeskView?> HandleAsync(ListSensors query, CancellationToken stop)
     {
         if (current.Role > MemberRole.Administrator) return null;
-        // Ceux qui ont parlé d'abord : il y a quelque chose à en faire.
-        var sensors = await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt == null).OrderBy(s => s.LastMessageAt == null).ThenBy(s => s.Name).ThenBy(s => s.Id)
+        // Ceux qui ont parlé d'abord : il y a quelque chose à en faire. Ceux que l'on ignore à la fin.
+        var sensors = await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt == null).OrderBy(s => s.LastMessageAt == null).ThenBy(s => s.Suspended).ThenBy(s => s.Name).ThenBy(s => s.Id)
             .Select(SensorView.Of(db, clock.GetUtcNow())).ToListAsync(stop);
-        return new SensorDeskView(intake.Host.Length > 0 && current.Kind != AccountKind.Sandbox, intake.Host, intake.Port, sensors);
+        return new SensorDeskView(intake.Host.Length > 0 && current.Kind != AccountKind.Sandbox, intake.Host, intake.Port, intake.Url, sensors);
     }
 }
 
@@ -107,7 +119,7 @@ public sealed class CreateSensorHandler(KiwibiDbContext db, IntakeSettings intak
         if (!await db.Places.AnyAsync(p => p.Id == command.PlaceId, stop)) return Error.Invalid(T("Choisissez un lieu."));
         // Ceux de tout le compte, pas seulement des lieux de cet administrateur.
         var account = await db.Places.Where(p => p.Id == command.PlaceId).Select(p => p.AccountId).SingleAsync(stop);
-        if (await db.Sensors.IgnoreQueryFilters().CountAsync(s => s.AccountId == account && s.QualifiedAt == null, stop) >= intake.MaxSensors)
+        if (await db.Sensors.IgnoreQueryFilters().CountAsync(s => s.AccountId == account && s.QualifiedAt == null && s.Serial == null, stop) >= intake.MaxSensors)
             return new Error(ErrorKind.Conflict, T($"{intake.MaxSensors} capteurs à qualifier au plus : qualifiez-en ou supprimez-en d'abord."));
 
         var password = SensorCredentials.NewPassword();
@@ -118,7 +130,7 @@ public sealed class CreateSensorHandler(KiwibiDbContext db, IntakeSettings intak
         };
         db.Sensors.Add(sensor);
         await db.SaveChangesAsync(stop);
-        return new SensorAccessView(sensor.Id, name, intake.Host, intake.Port, sensor.UserName, password);
+        return SensorAccessView.Of(sensor, intake, password);
     }
 }
 
@@ -149,12 +161,12 @@ public sealed class RenewSensorPasswordHandler(KiwibiDbContext db, IntakeSetting
 {
     public async Task<Result<SensorAccessView>> HandleAsync(RenewSensorPassword command, CancellationToken stop)
     {
-        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id, stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.SingleOrDefaultAsync(s => s.Id == command.Id && s.Serial == null, stop) is not { } sensor) return Error.NotFound;
         var password = SensorCredentials.NewPassword();
         sensor.PasswordHash = SensorCredentials.Hash(password);
         await db.SaveChangesAsync(stop);
         await db.TellDoorAsync(sensor.Id, stop);
-        return new SensorAccessView(sensor.Id, sensor.Name, intake.Host, intake.Port, sensor.UserName, password);
+        return SensorAccessView.Of(sensor, intake, password);
     }
 }
 
@@ -207,7 +219,7 @@ public sealed class PasteSensorMessageHandler(KiwibiDbContext db, TimeProvider c
         var payload = Encoding.UTF8.GetBytes(text);
         if (payload.Length > MaxBytes) return Error.Invalid(T("Ce message est trop long : 16 Ko au plus."));
         if (topic.Length > SensorMessage.MaxTopic) return Error.Invalid(T($"L'adresse MQTT fait {SensorMessage.MaxTopic} caractères au plus."));
-        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId && !s.Home, stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == command.SensorId && !s.Home && !s.Relay, stop) is not { } sensor) return Error.NotFound;
         if (await db.SensorMessages.CountAsync(m => m.SensorId == sensor.Id && m.Pasted, stop) >= MaxExamples)
             return new Error(ErrorKind.Conflict, T($"{MaxExamples} exemples au plus par capteur."));
         db.SensorMessages.Add(new SensorMessage { SensorId = sensor.Id, At = clock.GetUtcNow(), Topic = topic, Payload = payload, Pasted = true });
