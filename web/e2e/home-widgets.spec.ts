@@ -20,16 +20,17 @@ const gaps = (page: Page) => page.locator('.kb-board').evaluate((board) => {
 
 /** La carte de l'accueil se déplace et se zoome, sans retenir la page : deux doigts sur un téléphone, la molette après un clic. */
 async function moveMap(page: Page, map: Locator, mobile: boolean) {
-  await expect(map.getByRole('link', { name: 'Ouvrir en grand' })).toHaveAttribute('href', '/map');
-  const home = map.getByRole('button', { name: /^Maison/ });
-  await expect(home).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Plein écran' })).toBeVisible();
+  // Les deux appareils du lieu sont au même endroit : un seul groupe, une fois l'ancien dessin effacé.
+  await expect(map.locator('.kb-cluster')).toHaveCount(1);
+  await expect(map.locator('.kb-cluster')).toHaveText(/^2/);
   await map.evaluate((one) => one.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(300);
   const box = (await map.boundingBox())!;
   const [x, y] = [box.x + box.width / 3, box.y + box.height * 0.7];
   // Où est le lieu dans le cadre, et où en est la page.
   const seen = () => map.evaluate((one) => {
-    const [frame, pin] = [one.getBoundingClientRect(), one.querySelector('.kb-pin')!.getBoundingClientRect()];
+    const [frame, pin] = [one.getBoundingClientRect(), one.querySelector('.kb-cluster')!.getBoundingClientRect()];
     return { left: Math.round(pin.left - frame.left), top: Math.round(pin.top - frame.top), page: Math.round(scrollY) };
   });
   const before = await seen();

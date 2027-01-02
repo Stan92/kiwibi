@@ -2,11 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Live } from '../../core/live';
 import { Device, Position, Profile } from '../../core/models';
 import { Session } from '../../core/session';
 import { provideTestTranslation } from '../../core/translation';
+import { DeviceMap } from '../../shared/device-map';
 import { PositionPicker } from '../../shared/position-picker';
 import { MapPage } from './map';
 
@@ -55,7 +57,7 @@ describe('carte', () => {
       device('Salon', true, null), device('Serre', false, { latitude: 43.3, longitude: 5.4 }), device('Hall', true, null, 'p2'),
     ]);
     await tick(fixture);
-    const page = fixture.componentInstance as unknown as { markers(): { getLatLng(): { lat: number }; options: { title: string } }[] };
+    const page = fixture.debugElement.query(By.directive(DeviceMap)).componentInstance as unknown as { markers(): { getLatLng(): { lat: number }; options: { title: string } }[] };
     expect(page.markers().map((m) => [m.options.title, m.getLatLng().lat])).toEqual([
       ['Salon, en ligne', 48.8583], ['Serre, hors ligne', 43.3],
     ]);

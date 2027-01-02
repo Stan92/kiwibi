@@ -50,6 +50,11 @@ export async function signUp(page: Page) {
       }
     },
     addFavorite: (deviceId: string, type: string) => post<unknown>('/api/favorites', { deviceId, type }),
+    /** Un accueil composé de ces seuls widgets. */
+    setHome: async (widgets: object[]) => {
+      const put = await page.request.put('/api/me/home', { data: { widgets, follows: [] }, headers: { Authorization: `Bearer ${accessToken}` } });
+      expect(put.ok()).toBe(true);
+    },
     /** Un écran mural sur ces lieux, et le lien que la tablette ouvrirait. */
     /** Un écran : l'heure, « À voir », puis un widget par lieu. */
     addWall: async (name: string, placeIds: string[], settings: object = {}) => {

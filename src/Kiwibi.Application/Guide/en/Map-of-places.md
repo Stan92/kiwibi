@@ -18,6 +18,10 @@ When several devices are close together, they merge into a circle showing their 
 
 Each device has its category's icon. An offline device stands out from the others, and a group containing one carries a marker.
 
+## Full screen
+
+The button at the top right of the map gives it the whole screen. The same button, or the Esc key, goes back to the page. Every map in Kiwibi has it: the one on the home page, the one on this page, and the one where you choose a position. On an iPhone, the map fills the whole Kiwibi page.
+
 ## Filters
 
 At the top of the page:

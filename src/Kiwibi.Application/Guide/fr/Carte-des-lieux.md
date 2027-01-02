@@ -18,6 +18,10 @@ Quand plusieurs appareils sont proches, ils se réunissent en un rond qui porte 
 
 Chaque appareil a l'icône de sa catégorie. Un appareil hors ligne se distingue des autres, et un groupe qui en contient un porte un repère.
 
+## En plein écran
+
+Le bouton en haut à droite de la carte lui donne tout l'écran. Le même bouton, ou la touche Échap, revient à la page. Toutes les cartes de Kiwibi l'ont : celle de l'accueil, celle de cette page, et celle où vous choisissez une position. Sur un iPhone, la carte occupe toute la page de Kiwibi.
+
 ## Les filtres
 
 En haut de la page :

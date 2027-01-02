@@ -34,11 +34,8 @@
   }
 
   <section class="card" [attr.aria-label]="'Carte des appareils' | translate">
-    @if (options(); as options) {
-      <div
-        class="kb-map" leaflet [leafletOptions]="options" [leafletMarkerCluster]="markers()"
-        [leafletMarkerClusterOptions]="clusters" (leafletMapReady)="ready($event)"
-      ></div>
+    @if (base.settings()) {
+      <kiwibi-device-map [devices]="devices() && shown()" [place]="place()" [device]="device()" />
     } @else {
       <p class="card-body text-secondary mb-0">@if (failed()) { {{ 'Rien à afficher pour le moment.' | translate }} } @else { {{ 'Chargement…' | translate }} }</p>
     }
@@ -51,23 +48,4 @@
       </p>
     }
   </section>
-</div>
-
-<!-- Le contenu de la bulle : Leaflet le déplace dans la carte, Angular continue de le tenir à jour. -->
-<div hidden>
-  <div #card>
-    @if (chosen(); as c) {
-      <a class="kb-name text-break" [routerLink]="['/devices', c.device.id]">{{ c.device.name }}</a>
-      <div class="text-secondary"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ c.place }}</div>
-      <div>
-        <span class="kb-state" [class.off]="!c.device.online">@if (c.device.online) { {{ 'En ligne' | translate }} } @else { {{ 'Hors ligne' | translate }} }</span>
-        <span class="text-secondary"> · {{ c.seen }}</span>
-      </div>
-      @for (m of c.measures; track m.metric) {
-        <div><span class="text-secondary">{{ m.name }}</span> {{ m.text }}</div>
-      }
-    } @else {
-      {{ "Cet appareil n'est plus là." | translate }}
-    }
-  </div>
 </div>

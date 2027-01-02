@@ -91,5 +91,7 @@
   "L'accueil n'a pas pu être lu en entier.": "Home could not be fully loaded.",
   "Aujourd'hui à {{time}}": "Today at {{time}}",
   "Demain à {{time}}": "Tomorrow at {{time}}",
-  "Silencieux": "Silent"
+  "Silencieux": "Silent",
+  "Plein écran": "Full screen",
+  "Quitter le plein écran": "Exit full screen"
 }

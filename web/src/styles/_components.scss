@@ -891,6 +891,29 @@ kiwibi-dialog > form {
   .leaflet-popup a.kb-name { color: var(--kb-link); font-size: 1rem; }
   .leaflet-popup a.leaflet-popup-close-button { color: var(--kb-muted); }
 }
+// En plein écran. Là où le navigateur ne le donne pas (iPhone), la carte couvre la page.
+html.kb-map-over {
+  overflow: hidden;
+
+  .kb-map.kb-map-full {
+    // Leaflet écrit la sienne sur la carte elle-même.
+    position: fixed !important;
+    inset: 0;
+    z-index: 2000;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    touch-action: none;
+  }
+  // Ni l'encoche, ni la barre du bas d'un téléphone ne couvrent les boutons.
+  .kb-map-full .leaflet-control-container {
+    position: absolute;
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    pointer-events: none;
+  }
+}
 // Les images d'OpenStreetMap n'existent qu'en clair.
 [data-bs-theme='dark'] .kb-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85); }
 
@@ -898,6 +921,7 @@ kiwibi-dialog > form {
 // Hors ligne : un repère en plus, pour ne pas compter sur la seule couleur.
 .kb-pin.off::after, .kb-cluster.off::after {
   content: '!';
+  content: '!' / '';   // pas lu : le nom du point dit déjà « hors ligne »
   position: absolute;
   top: -.25rem;
   right: -.25rem;
@@ -2045,6 +2069,8 @@ kiwibi-dialog > form {
   .kb-state-head { display: flex; align-items: center; gap: .875rem; padding: 1rem; }
   .kb-state-head > .bi { color: var(--kb-online); font-size: 1.75rem; line-height: 1; }
   &.watch { border-left-color: var(--kb-warn); }
+  &.calm { border-left-color: var(--kb-border); }
+  &.calm .kb-state-head > .bi { color: var(--kb-muted); }
   // Ce qui est passé, ou seulement inhabituel, ne demande rien : ni couleur, ni bord.
   &.away, &.unusual { border-left: 1px solid var(--kb-border); }
   &.away li { flex-wrap: nowrap; justify-content: flex-start; }

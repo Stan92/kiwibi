@@ -69,7 +69,7 @@ Kiwibi arranges the widgets without leaving gaps, so one of them may be a little
 | The weather | for a place set on the map |
 | A measurement | in large type, or as a 24-hour chart |
 | The latest photo | from a camera |
-| The map | your places. You can move and zoom it: with two fingers on a phone, with the mouse on a computer (the wheel works after a click in the map). Tapping a place, or **Open full size**, leads to Places and map |
+| The map | your devices. You can move and zoom it: with two fingers on a phone, with the mouse on a computer (the wheel works after a click in the map). A group opens when you tap it, a device shows its bubble, and the button at the top right makes the map full screen. For filters and places, see Places and map |
 | Today | what has happened since this morning |
 | Faulty equipment | the devices that are failing right now; add it if you maintain an installation |
 
