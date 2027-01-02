@@ -28,6 +28,18 @@ Pour l'arrêter, choisissez **Jamais**, ou utilisez le lien **Ne plus recevoir c
 
 > Le bulletin n'existe que si le serveur envoie des e-mails. Sinon, la carte le dit.
 
+## Recevoir aussi ses mesures, en fichier
+
+La carte **Mes mesures par e-mail**, juste après, envoie le détail : un tableau Excel, un rapport PDF ou des fichiers CSV. Rien n'est coché au départ.
+
+1. Cochez **Chaque jour**, **Chaque semaine** ou **Chaque mois** ; plusieurs sont possibles.
+2. Choisissez **Tous mes appareils** ou **Ceux que je choisis** (50 au plus).
+3. Choisissez **Excel**, **Rapport PDF** ou **CSV**, puis **Enregistrer**.
+
+L'e-mail part le matin, à 7 h : celui du jour raconte la veille, celui du lundi la semaine passée, celui du premier du mois le mois passé. Il montre, pour chaque mesure, la plus basse, la plus haute, la moyenne et le temps où il en manque. Le fichier Excel ou CSV a toutes les mesures gardées pour un jour, et une ligne par heure pour une semaine ou un mois. Le rapport PDF est décrit dans La fiche d'un appareil.
+
+Un fichier de plus de 10 Mo n'est pas joint : un bouton l'ouvre dans Kiwibi, après connexion. **M'envoyer celles d'hier** envoie un e-mail tout de suite, avec les choix enregistrés.
+
 ## Ensuite
 
 - E-mails et notifications

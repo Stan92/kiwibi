@@ -20,6 +20,7 @@ Un écran mural transforme une tablette posée au mur en tableau de bord : l'heu
 | **Heure** | L'heure et la date, en grand. |
 | **Météo** | Le temps du premier lieu placé sur la carte. |
 | **À voir** | Les alertes en cours et les appareils hors ligne, ou « Tout va bien ». |
+| **Matériel en défaut** | Seulement les appareils en panne, d'un lieu ou de tous ceux de l'écran : utile à qui entretient l'installation. |
 | **Lieu** | Tous les appareils d'un lieu, ceux ajoutés plus tard compris. |
 | **Appareil** | Un appareil et ses dernières mesures. |
 | **Grande valeur** | Une seule mesure, lisible de loin. |

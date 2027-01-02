@@ -25,6 +25,13 @@ import { DialogFrame } from '../../shared/dialog-frame';
         <p>{{ "Vous avez déjà Zigbee2MQTT chez vous ? Ses appareils entrent dans Kiwibi, et se commandent d'ici." | translate }}
           <a routerLink="/help/zigbee" (click)="close()">{{ "Pas encore ? Comment l'installer" | translate }}</a></p>
       }
+      @for (one of waiting(); track one.id) {
+        <div class="kb-well d-flex flex-wrap align-items-center gap-2 mb-3">
+          <span class="flex-grow-1">{{ "« {{name}} » est déjà dans Kiwibi, mais ne s'est jamais connecté." | translate: { name: one.name } }}</span>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="resume(one)">{{ 'Le relier' | translate }}</button>
+        </div>
+      }
+      @if (waiting().length) { <p>{{ "Ou ajoutez-en un autre, si vous en avez plusieurs." | translate }}</p> }
       <div [formGroup]="form">
         <label class="form-label" for="home-name">{{ 'Son nom' | translate }}</label>
         <input id="home-name" class="form-control mb-3" formControlName="name" maxlength="60" />
@@ -44,11 +51,20 @@ export class HomeDialog extends DialogBase implements OnInit {
   guided = false;
 
   private readonly http = inject(HttpClient);
+  private readonly homes = inject(Homes);
   protected readonly park = inject(Park);
+  /** Ajoutés, puis laissés là : les reprendre, plutôt que d'en créer un de plus. */
+  protected readonly waiting = computed(() => (this.homes.all() ?? []).filter((home) => !home.lastMessageAt && !home.suspended));
   protected readonly form = inject(NonNullableFormBuilder).group({ name: 'Zigbee2MQTT', placeId: '' });
 
   ngOnInit(): void {
+    this.homes.reload();
     this.form.controls.placeId.setValue(this.park.places()?.[0]?.id ?? '');
+  }
+
+  /** Son mot de passe n'a été montré qu'une fois : il en faut un nouveau. */
+  protected resume(home: Home): Promise<void> {
+    return this.run(async () => (this.access = await firstValueFrom(this.http.post<SensorAccess>(`/api/sensors/${home.id}/password`, {}))));
   }
 
   protected save(): Promise<void> {

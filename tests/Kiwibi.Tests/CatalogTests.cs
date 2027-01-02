@@ -159,9 +159,9 @@ public class CatalogTests(CloudFixture cloud)
         }, "les événements");
         Assert.Equal(["gas_alarm", "motion"], events.Select(e => e.Signal).Order());
         Assert.Equal("72", events.Single(e => e.Signal == "gas_alarm").Data["level"]);
-        // L'alerte compte parmi les problèmes de l'accueil, pas le mouvement.
+        // Du gaz n'est pas une panne de matériel : il reste une alerte parmi les événements.
         using var dashboard = JsonDocument.Parse(await user.GetStringAsync("/api/dashboard"));
-        Assert.Equal(1, dashboard.RootElement.GetProperty("problems").GetInt32());
+        Assert.Equal(0, dashboard.RootElement.GetProperty("problems").GetInt32());
     }
 
     [Fact]

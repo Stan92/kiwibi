@@ -32,8 +32,12 @@ public sealed class Sensor : IAccountOwned
     // Tenus par la fonction « intake.keep_message », la seule chose que la porte puisse faire dans la base.
     public DateTimeOffset? LastMessageAt { get; set; }
     public long MessageCount { get; set; }
-    /// <summary>Le dernier message reçu mais pas gardé : la place d'une journée était prise.</summary>
+    /// <summary>Le dernier message reçu mais pas gardé.</summary>
     public DateTimeOffset? SkippedAt { get; set; }
+    /// <summary>Depuis quand, aujourd'hui, il envoie trop : un message par minute et par adresse est gardé jusqu'à demain.</summary>
+    public DateTimeOffset? ThinnedAt { get; set; }
+    /// <summary>Quand ses responsables en ont été prévenus. Une fois par jour au plus.</summary>
+    public DateTimeOffset? ChattyToldAt { get; set; }
     /// <summary>Le jour (UTC) des deux compteurs qui suivent.</summary>
     public DateOnly? KeptDay { get; set; }
     public int KeptCount { get; set; }

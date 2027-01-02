@@ -111,7 +111,7 @@ export const routes: Routes = [
       },
       {
         path: 'problems',
-        title: mark('Problèmes - Kiwibi'),
+        title: mark('Journal des pannes - Kiwibi'),
         loadComponent: () => import('./pages/problems/problems').then((m) => m.Problems),
       },
       {
@@ -237,6 +237,12 @@ export const routes: Routes = [
         title: mark('Connexions - Kiwibi'),
         canActivate: [manager],
         loadComponent: () => import('./pages/sign-ins/sign-ins').then((m) => m.SignIns),
+      },
+      {
+        path: 'readings',
+        title: mark('Votre fichier de mesures - Kiwibi'),
+        canActivate: [member],
+        loadComponent: () => import('./pages/readings/readings').then((m) => m.Readings),
       },
       {
         path: 'account',

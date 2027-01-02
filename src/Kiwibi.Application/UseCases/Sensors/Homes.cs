@@ -130,7 +130,7 @@ public sealed class AddZigbeeDevicesHandler(KiwibiDbContext db, CatalogCache cat
             if (thing is { Last: { } last, LastAt: { } at })
             {
                 // Il a parlé avant d'être ajouté : sa page n'est pas vide.
-                ZigbeeDevices.Apply(db, device, thing, new SensorMessage { At = at, SensorId = home.Id, Topic = "", Payload = last });
+                ZigbeeDevices.Apply(db, device, thing, new SensorMessage { At = at, SensorId = home.Id, Topic = "", Payload = last }, new MinuteRows());
                 (device.FirstSeenAt, device.LastSeenAt) = (at, at);
             }
             device.Online = gateway.Online && thing.Available != false && (thing.Available == true || thing.LastAt is not null);

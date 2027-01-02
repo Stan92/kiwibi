@@ -80,6 +80,22 @@ La bande grise, derrière la température ou l'humidité, montre ce qui est **ha
 
 Pour une **batterie** qui se vide, Kiwibi dit dans combien de temps elle sera vide, d'après la dernière décharge complète du même appareil. La suite prévue est en pointillés sur la courbe, et **Me prévenir avant** prépare la règle d'alerte. Tant qu'il n'a pas vu une décharge complète, jusqu'à 5 %, il le dit.
 
+Sous la courbe, une phrase dit si **des mesures manquent**. Les périodes sans mesure sont rayées : touchez-les pour savoir quand, et pourquoi si Kiwibi le sait. **Voir** ouvre **Mesures gardées** : combien de mesures, ce qui manque, et le rythme de l'appareil, sur 24 heures, 7 jours ou 30 jours. Un appareil récent doit d'abord envoyer une vingtaine de mesures : avant, Kiwibi ne connaît pas son rythme et ne dit rien.
+
+Un **pic très court** n'est pas perdu : pour chaque minute, Kiwibi garde la valeur la plus basse et la plus haute.
+
+**Exporter** prépare un fichier à télécharger.
+
+1. Cochez les mesures, et ajoutez d'autres appareils au besoin : dix au plus dans un fichier.
+2. Choisissez la période : **7 jours**, **Mois dernier** ou **Deux dates**, sur un an au plus.
+3. Choisissez le fichier : **Excel**, **Rapport PDF**, ou **CSV** pour un autre logiciel.
+4. Pour Excel et CSV, choisissez **Toutes les mesures** ou **Une ligne par heure** (la moyenne, la plus basse et la plus haute).
+5. Touchez **Télécharger**.
+
+Le **rapport PDF** se lit ou s'imprime. La première page donne l'essentiel : le temps passé dans les limites, les jours à regarder, ce qui manque. Chaque mesure a ensuite sa page, avec ses courbes et la liste de ses dépassements. Les limites sont les seuils de vos alertes ; sans alerte sur un seuil, le rapport montre seulement les mesures. Il a quarante mesures au plus, et dit s'il en laisse de côté. Le super administrateur peut y mettre son propre logo. Ce rapport montre les mesures reçues : ce n'est pas une attestation.
+
+Le fichier Excel a deux feuilles : **Mesures**, et **Ce qui manque**, avec les heures de chaque trou. Au-delà d'un million de lignes, Kiwibi fait un CSV, car Excel ne pourrait pas l'ouvrir en entier. Vous pouvez aussi demander le fichier Excel à Kiwa, sauf pour les mesures confidentielles.
+
 **Voir les valeurs** montre les mêmes chiffres en tableau. La courbe se met à jour seule.
 
 Sous les mesures, **État** résume la santé de la carte quand elle la donne : coupures, temps en ligne, signal Wi-Fi, dernier démarrage.
@@ -95,13 +111,14 @@ Les photos sont effacées automatiquement après un délai réglé par l'héberg
 
 ### Journal
 
-Ce qui est arrivé à l'appareil, en trois onglets :
+Ce qui est arrivé à l'appareil, en quatre onglets :
 
 - **Événements** : porte ouverte, mouvement, passage en ligne ou hors ligne, commande terminée…
+- **Pannes** : quand il n'a pas fonctionné, pourquoi et pendant combien de temps. C'est le journal des pannes, limité à lui.
 - **Commandes envoyées** : chaque commande, qui l'a envoyée, son résultat et sa date. Une commande pour une durée porte « Pour 1 h » ; son retour en arrière, « Fin de la durée ».
 - **Réglages** (administrateurs et super administrateur) : ce qui a été changé sur l'appareil dans Kiwibi, par qui (une personne, l'assistant, l'assistance de Kiwibi…) et quand. Voir aussi l'historique des réglages.
 
-Les deux premiers se filtrent par type et par **Période**. **Tout montrer** retire les filtres.
+**Événements**, **Pannes** et **Commandes envoyées** se filtrent par type et par **Période**. **Tout montrer** retire les filtres.
 
 ### Alertes
 

@@ -32,6 +32,10 @@ test('créer une règle, voir son alerte arriver, puis la suspendre', async ({ p
     // De quoi ne pas deviner le seuil : le lieu n'a qu'une sonde, ce sont ses valeurs.
     await expect(dialog.getByText(/Ces 7 derniers jours\s: .*°C/)).toBeVisible();
     await dialog.getByLabel('Seuil (°C)').fill('5');
+    // D'office, une pointe d'un instant ne dérange personne.
+    await expect(dialog.getByLabel('Pendant plus de (minutes)')).toHaveValue('10');
+    await dialog.getByRole('button', { name: 'Même un instant' }).click();
+    await expect(dialog.getByLabel('Pendant plus de (minutes)')).toBeHidden();
     if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/creer-alerte-${test.info().project.name}.png` });
     await dialog.getByRole('button', { name: 'Ajouter' }).click();
     await expect(dialog).toBeHidden();

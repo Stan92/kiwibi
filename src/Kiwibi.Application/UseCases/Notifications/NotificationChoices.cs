@@ -85,7 +85,7 @@ public sealed class SetNotificationChoiceHandler(KiwibiDbContext db, CurrentAcco
     }
 }
 
-/// <summary>Ce que le lien a coupé : le code d'une catégorie, ou « bulletin ».</summary>
+/// <summary>Ce que le lien a coupé : le code d'une catégorie, « bulletin » ou « readings ».</summary>
 public sealed record UnsubscribedView(string List);
 
 /// <summary>
@@ -95,7 +95,7 @@ public sealed record UnsubscribedView(string List);
 [Anonymous]
 public sealed record Unsubscribe(string? Token);
 
-/// <summary>« Annuler » sur la page du lien : l'e-mail de cette catégorie revient. Le bulletin, lui, se règle dans « Mon compte ».</summary>
+/// <summary>« Annuler » sur la page du lien : l'e-mail de cette catégorie revient. Le bulletin et les mesures, eux, se règlent dans « Mon compte ».</summary>
 [Anonymous]
 public sealed record Resubscribe(string? Token);
 
@@ -116,6 +116,12 @@ public sealed class UnsubscribeHandler(KiwibiDbContext db, UnsubscribeTokens tok
         {
             if (email) return Wrong;
             await db.BulletinPreferences.IgnoreQueryFilters().Where(p => p.UserId == user).ExecuteDeleteAsync(stop);
+            return new UnsubscribedView(list);
+        }
+        if (list == UnsubscribeTokens.Readings)
+        {
+            if (email) return Wrong;
+            await db.ReadingMails.IgnoreQueryFilters().Where(m => m.UserId == user).ExecuteDeleteAsync(stop);
             return new UnsubscribedView(list);
         }
         var topic = Topics.Parse(list)!.Value;

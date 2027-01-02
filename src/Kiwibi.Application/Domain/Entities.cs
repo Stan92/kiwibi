@@ -246,11 +246,52 @@ public sealed class Measurement : IAccountOwned
     public required string MessageId { get; set; }
     public required string Metric { get; set; }
     public double Value { get; set; }
+    /// <summary>La plus basse et la plus haute de la minute, quand d'autres mesures y sont arrivées. Vides : il n'y a que <see cref="Value"/>.</summary>
+    public double? Low { get; set; }
+    public double? High { get; set; }
     public DateTimeOffset At { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
 
     /// <summary>La date annoncée par la carte, gardée seulement quand elle était impossible.</summary>
     public DateTimeOffset? RejectedAt { get; set; }
+
+    /// <summary>Une autre mesure de la même minute.</summary>
+    public void Widen(double value)
+    {
+        if (value < (Low ?? Value)) Low = value;
+        if (value > (High ?? Value)) High = value;
+    }
+}
+
+/// <summary>
+/// Des mesures arrivées en retard, pas encore relues par les règles d'alerte. Une par appareil au plus, effacée une fois
+/// relue.
+/// </summary>
+public sealed class LateReading : IAccountOwned
+{
+    public Guid AccountId { get; set; }
+    public required string DeviceId { get; set; }
+    /// <summary>La plus ancienne et la plus récente, d'après la carte.</summary>
+    public DateTimeOffset From { get; set; }
+    public DateTimeOffset To { get; set; }
+    /// <summary>L'arrivée de la première et de la dernière.</summary>
+    public DateTimeOffset FirstAt { get; set; }
+    public DateTimeOffset LastAt { get; set; }
+}
+
+/// <summary>
+/// Ce qui sort de l'ordinaire dans les mesures d'un appareil, heure par heure : arrivées en retard, messages écartés. Sans
+/// ligne, rien à dire. Table découpée par mois, effacée par pg_partman après <c>Kiwibi:ReadingHourRetentionMonths</c> (12).
+/// </summary>
+public sealed class ReadingHour : IAccountOwned
+{
+    public required string DeviceId { get; set; }
+    /// <summary>L'heure des mesures, pas celle de leur arrivée.</summary>
+    public DateTimeOffset Hour { get; set; }
+    public Guid AccountId { get; set; }
+    public int Late { get; set; }
+    /// <summary>Compté par la fonction « intake.keep_message ».</summary>
+    public int Skipped { get; set; }
 }
 
 /// <summary>La dernière valeur de chaque grandeur, pour l'afficher sans relire l'historique.</summary>
@@ -765,6 +806,23 @@ public sealed class BulletinPreference
             .Next(now, TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc)!.Value.ToUniversalTime();
 }
 
+/// <summary>L'envoi régulier des mesures qu'une personne a demandé, à ce rythme. Sans ligne : elle n'en reçoit pas.</summary>
+public sealed class ReadingMail
+{
+    public Guid UserId { get; set; }
+    public AppUser? User { get; set; }
+    public Kiwibi.Core.Readings.MailRhythm Rhythm { get; set; }
+    public Readings.ExportFormat Format { get; set; }
+    /// <summary>Null : tous ceux que la personne voit, même ajoutés plus tard.</summary>
+    public string[]? Devices { get; set; }
+    public string TimeZone { get; set; } = "";
+    public DateTimeOffset NextAt { get; set; }
+    /// <summary>L'heure prévue de celui qui n'est pas parti, et que <see cref="NextAt"/> va retenter.</summary>
+    public DateTimeOffset? DueAt { get; set; }
+
+    internal TimeZoneInfo Zone => TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc;
+}
+
 /// <summary>Un message à une personne, tout de suite ou à la fin de ses heures calmes.</summary>
 public sealed class Notice
 {
@@ -1159,7 +1217,7 @@ public sealed class AiMessage : IAccountOwned
 }
 
 /// <summary>Toujours ajoutées à la fin : la valeur est gardée dans les messages.</summary>
-public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide }
+public enum AiSourceKind { Device, Measure, Events, Alerts, Places, Account, People, SignIns, Weather, Automations, Photos, Fleet, Integrations, History, Walls, Scenes, Guide, Faults }
 
 /// <summary>D'où vient une réponse : ce que Kiwibi a lu pour elle, et que l'on peut ouvrir pour vérifier.</summary>
 /// <param name="Hours">Pour une mesure : la plus courte courbe qui montre toute la période.</param>
@@ -1282,6 +1340,14 @@ public sealed record ProposedRuleChange(Guid RuleId, RuleGesture Gesture, Propos
 public sealed class Avatar
 {
     public Guid UserId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public required byte[] Content { get; set; }
+}
+
+/// <summary>Le logo d'un compte (PNG, chiffré), en première page de ses rapports.</summary>
+public sealed class AccountLogo : IAccountOwned
+{
+    public Guid AccountId { get; set; }
     public DateTimeOffset At { get; set; }
     public required byte[] Content { get; set; }
 }

@@ -204,7 +204,7 @@ export class AssistantPanel {
   protected readonly linkOf = linkOf;
   protected readonly icons = {
     device: 'bi-cpu', measure: 'bi-graph-up', events: 'bi-clock-history', alerts: 'bi-bell', places: 'bi-house',
-    account: 'bi-person-gear', people: 'bi-people', signIns: 'bi-door-open', weather: 'bi-cloud-sun', automations: 'bi-diagram-2', photos: 'bi-camera', fleet: 'bi-heart-pulse', integrations: 'bi-plug', history: 'bi-clock-history', walls: 'bi-tablet-landscape', scenes: 'bi-stars', guide: 'bi-book',
+    account: 'bi-person-gear', people: 'bi-people', signIns: 'bi-door-open', weather: 'bi-cloud-sun', automations: 'bi-diagram-2', photos: 'bi-camera', fleet: 'bi-heart-pulse', integrations: 'bi-plug', history: 'bi-clock-history', walls: 'bi-tablet-landscape', scenes: 'bi-stars', guide: 'bi-book', faults: 'bi-tools',
   };
   /** Ses commandes partent sans accord (choix de la personne, permis dans le compte) : l'accueil ne doit pas dire le contraire. */
   protected readonly autoSend = computed(() => {

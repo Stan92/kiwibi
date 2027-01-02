@@ -199,6 +199,10 @@ export function alertText(alert: Alert, words: Vocabulary): string {
       ? t('{{name}} : ne baisse plus, {{value}} à la fin', { name, value: said(alert.value) }) : t('{{name}} : ne monte plus, {{value}} à la fin', { name, value: said(alert.value) });
   }
   const limit = words.measure({ metric, value: alert.threshold ?? 0 });
+  // Découvert une fois fini : une pointe, ou des mesures arrivées après une coupure. La valeur est la plus éloignée du seuil.
+  if (alert.value !== null && alert.closedAt && Date.parse(alert.closedAt) <= Date.parse(alert.openedAt)) {
+    return t("{{name}} : jusqu'à {{value}} (seuil : {{limit}})", { name, value: words.measure({ metric, value: alert.value }), limit });
+  }
   return alert.value === null
     ? t('{{name}} (seuil : {{limit}})', { name, limit })
     : t('{{name}} : {{value}} (seuil : {{limit}})', { name, value: words.measure({ metric, value: alert.value }), limit });

@@ -217,8 +217,7 @@ public sealed class OutputTools(AiOutputs outputs, TimeProvider clock, IMailer? 
     /// <summary>« Kiwibi - Températures de la serre - 2026-12-26.xlsx », sans caractère qu'un système refuse.</summary>
     private string FileName(string? title)
     {
-        var clean = new string([.. (title ?? "").Where(c => !Path.GetInvalidFileNameChars().Contains(c) && !"<>:\"/\\|?*".Contains(c) && !char.IsControl(c))]).Trim();
-        if (clean.Length > 60) clean = clean[..60].TrimEnd();
+        var clean = Infrastructure.Files.FileNames.Clean(title, 60);
         var day = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), _zone).ToString("yyyy-MM-dd");
         return clean.Length == 0 ? $"Kiwibi - {day}.xlsx" : $"Kiwibi - {clean} - {day}.xlsx";
     }

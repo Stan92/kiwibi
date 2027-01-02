@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, i
 import { Point, UsualRange, segments, timeTicks, usualBand, valueTicks } from '../core/chart';
 import { Catalog, Vocabulary } from '../core/catalog';
 import { dateTime } from '../core/format';
+import { Gap, gapCause, gapSpan } from '../core/gaps';
 import { Pager } from './pager';
 import { locale } from '../core/locale';
 import { mark, t } from '../core/translation';
@@ -10,6 +11,7 @@ import { mark, t } from '../core/translation';
 const HEIGHT = 260;
 const PAD = { top: 12, right: 12, bottom: 26, left: 46 };
 const ROWS = 10;
+let drawn = 0;
 
 /** L'historique d'une grandeur : la moyenne en trait, l'écart entre minimum et maximum en fond. */
 @Component({
@@ -20,15 +22,23 @@ const ROWS = 10;
       @if (points().length) {
         <svg
           [attr.width]="width()" [attr.height]="height()" role="img" tabindex="0" [attr.aria-label]="summary()"
-          (pointermove)="point($event)" (pointerdown)="point($event)" (pointerleave)="hovered.set(null)"
-          (blur)="hovered.set(null)" (keydown)="move($event)"
+          (pointermove)="point($event)" (pointerdown)="point($event)" (pointerleave)="leave()"
+          (blur)="leave()" (keydown)="move($event)"
         >
+          @if (holes().length) {
+            <defs>
+              <pattern [attr.id]="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="stripe" x1="0" y1="0" x2="0" y2="7" /></pattern>
+            </defs>
+          }
           @for (tick of yTicks(); track tick.value) {
             <line class="grid" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="tick.y" [attr.y2]="tick.y" />
             <text class="end" [attr.x]="pad.left - 8" [attr.y]="tick.y + 4">{{ tick.text }}</text>
           }
           @for (tick of xTicks(); track tick.time) {
             <text class="middle" [attr.x]="tick.x" [attr.y]="height() - 8">{{ tick.text }}</text>
+          }
+          @for (hole of holes(); track hole.x) {
+            <rect class="hole" [attr.x]="hole.x" [attr.width]="hole.width" [attr.y]="pad.top" [attr.height]="height() - pad.top - pad.bottom" [style.fill]="'url(#' + hatch + ')'" />
           }
           @for (part of band(); track $index) { <path class="usual" [attr.d]="part" /> }
           @for (part of parts(); track $index) {
@@ -45,6 +55,13 @@ const ROWS = 10;
             <circle class="dot ring" [attr.cx]="r.x" [attr.cy]="r.y" r="5" />
           }
         </svg>
+        @if (missing(); as m) {
+          <div class="kb-tip wide" role="status" [style.left.px]="m.tip" [class.before]="m.before">
+            <strong>{{ 'Pas de mesure' | translate }}</strong>
+            <div>{{ m.span }}</div>
+            <div class="text-secondary">{{ m.cause }}</div>
+          </div>
+        }
         @if (reading(); as r) {
           <div class="kb-tip" role="status" [style.left.px]="r.tip" [class.before]="r.before">
             <strong>{{ r.average }}</strong>
@@ -113,6 +130,11 @@ export class MeasureChart {
   readonly bare = input(false);
   /** Vrai : elle prend la hauteur que la page lui laisse (un widget de l'accueil). */
   readonly fill = input(false);
+
+  /** Les périodes sans mesure, rayées. */
+  readonly gaps = input<Gap[]>([]);
+  /** L'appareil peut garder ses mesures pendant une coupure. */
+  readonly keeps = input(true);
 
   /** Un instant à montrer d'un trait : l'heure choisie dans « Revoir un moment ». */
   readonly at = input<number | null>(null);
@@ -196,6 +218,27 @@ export class MeasureChart {
     return t('{{name}} du {{from}} au {{to}}. Dernière valeur : {{last}}. Flèches gauche et droite pour lire les valeurs.', { name: this.name(), from: dateTime(this.points()[0].at), to: dateTime(last.at), last: this.show(last.average) });
   });
 
+  protected readonly hatch = `kb-hatch-${++drawn}`;
+  protected readonly holes = computed(() => (!this.points().length ? [] : this.gaps().flatMap((gap) => {
+    const [since, until] = [Math.max(Date.parse(gap.since), this.from()), Math.min(Date.parse(gap.until), this.to())];
+    const [x, end] = [this.x()(since), this.x()(until)];
+    // Trop étroit, il ne se verrait pas : la phrase sous la courbe le compte quand même.
+    return until > since && end - x >= 2 ? [{ gap, x, width: end - x }] : [];
+  })));
+  private readonly inHole = signal<string | null>(null);
+  protected readonly missing = computed(() => {
+    const hole = this.holes().find((h) => h.gap.since === this.inHole());
+    if (!hole) return null;
+    const middle = hole.x + hole.width / 2;
+    const before = middle > this.width() / 2;
+    return { before, tip: before ? middle - 10 : middle + 10, span: gapSpan(hole.gap), cause: gapCause(hole.gap, this.keeps()) };
+  });
+
+  protected leave(): void {
+    this.hovered.set(null);
+    this.inHole.set(null);
+  }
+
   /** Le point lu, gardé par sa date : il reste le bon quand la courbe avance. */
   protected readonly hovered = signal<string | null>(null);
   protected readonly reading = computed(() => {
@@ -213,6 +256,9 @@ export class MeasureChart {
 
   protected point(event: PointerEvent): void {
     const x = event.clientX - (event.currentTarget as Element).getBoundingClientRect().left;
+    const hole = this.holes().find((h) => x > h.x && x < h.x + h.width);
+    this.inHole.set(hole?.gap.since ?? null);
+    if (hole) return this.hovered.set(null);
     const nearest = this.placed().reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
     this.hovered.set(nearest.p.at);
   }
@@ -221,6 +267,7 @@ export class MeasureChart {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!step) return;
     event.preventDefault();
+    this.inHole.set(null);
     const points = this.points();
     const index = points.findIndex((p) => p.at === this.hovered());
     const next = index < 0 ? points.length - 1 : Math.min(points.length - 1, Math.max(0, index + step));

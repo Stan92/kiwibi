@@ -49,7 +49,7 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
             {
                 foreach (var (_, id) in due.Where(d => d.Account == account)) await ReadAsync(account, id, stop);
             });
-            await EachAccountAsync(scopes, cut, (_, own) => FallAsync(own.GetRequiredService<KiwibiDbContext>(), stop));
+            await EachAccountAsync(scopes, cut, (account, own) => FallAsync(own.GetRequiredService<KiwibiDbContext>(), account, stop));
         }
         finally { _running.Release(); }
     }
@@ -82,7 +82,8 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
         var devices = await db.Devices.Include(d => d.Latest).Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, stop);
         var waiting = await db.Commands.Where(c => ids.Contains(c.DeviceId) && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
 
-        var reading = new Reading(db, await catalogs.GetAsync(stop), gateway, home.HomeTopic, things, devices, waiting, logger);
+        var rows = messages.Count == 0 || ids.Length == 0 ? new MinuteRows() : await MinuteRows.LoadAsync(db, ids, messages[0].At, stop);
+        var reading = new Reading(db, await catalogs.GetAsync(stop), gateway, home.HomeTopic, things, devices, waiting, rows, logger);
         foreach (var message in messages) reading.Read(message);
 
         await db.Sensors.Where(s => s.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadCount, upTo).SetProperty(x => x.HomeTopic, reading.Root), stop);
@@ -104,10 +105,11 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
                 && all.Any(h => h.Id == t.HomeId && h.Online && h.DeletedAt == null) && sensors.Any(s => s.Id == t.HomeId && !s.Suspended))));
     }
 
-    private async Task FallAsync(KiwibiDbContext db, CancellationToken stop)
+    private async Task FallAsync(KiwibiDbContext db, Guid account, CancellationToken stop)
     {
         var now = clock.GetUtcNow();
-        var fallen = await Orphans(db, db.Devices).ToListAsync(stop);
+        // Le compte est nommé : IgnoreQueryFilters, dans Orphans, vaut pour toute la requête.
+        var fallen = await Orphans(db, db.Devices.Where(d => d.AccountId == account && d.DeletedAt == null)).ToListAsync(stop);
         var old = now - Silence;
         var quiet = await db.ZigbeeThings.AsNoTracking().Where(t => t.DeviceId != null && t.Available == null
             && db.Devices.Any(d => d.Id == t.DeviceId && d.Online && d.LastSeenAt < old)).ToListAsync(stop);
@@ -129,7 +131,7 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
     /// <summary>La lecture d'un paquet de messages d'une maison.</summary>
     private sealed class Reading(
         KiwibiDbContext db, Catalog catalog, Device gateway, string? root, List<ZigbeeThing> things, Dictionary<string, Device> devices,
-        List<DeviceCommand> waiting, ILogger logger)
+        List<DeviceCommand> waiting, MinuteRows rows, ILogger logger)
     {
         private const string Bridge = "/bridge/", Availability = "/availability";
 
@@ -215,7 +217,7 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
         {
             (thing.Last, thing.LastAt) = (message.Payload, message.At);
             if (DeviceOf(thing) is not { } device || thing.Rule is null) return;
-            var (measured, moved) = ZigbeeDevices.Apply(db, device, thing, message);
+            var (measured, moved) = ZigbeeDevices.Apply(db, device, thing, message, rows);
             if (device.LastSeenAt is null || device.LastSeenAt < message.At) device.LastSeenAt = message.At;
             device.FirstSeenAt ??= message.At;
             if (gateway.Online && thing.Available != false) Turn(device, true, message.At);
@@ -301,11 +303,11 @@ internal static class ZigbeeDevices
     private static string[] OrdersOf(ZigbeeSwitch s) =>
         [.. new[] { "on", s.Brightness is null ? null : "brightness", s.White is null ? null : "white", s.Color is null ? null : "color" }.OfType<string>()];
 
-    public static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, ZigbeeThing thing, SensorMessage message)
+    public static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, ZigbeeThing thing, SensorMessage message, MinuteRows rows)
     {
         // Ses règles ne portent pas d'adresse : son nom peut changer.
         var bare = new SensorMessage { Id = message.Id, Number = message.Number, At = message.At, SensorId = message.SensorId, Topic = "", Payload = message.Payload };
-        var (measured, moved) = SensorReader.Apply(db, device, thing.Rule!, [bare]);
+        var (measured, moved) = SensorReader.Apply(db, device, thing.Rule!, [bare], rows);
         var said = ZigbeeWords.Named(thing.Said.Switches).ToDictionary(s => s.Id, s => ZigbeeWords.Read(s.Switch, message.Payload));
         List<Element> after = [.. device.Elements.Select(e => said.GetValueOrDefault(e.Id) is { } state ? e with { State = Merge(e.State, state) } : e)];
         if (Elements.Same(device.Elements, after)) return (measured, moved);

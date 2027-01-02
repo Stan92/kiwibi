@@ -3,6 +3,7 @@ using Kiwibi.Application;
 using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Notifications;
 using Kiwibi.Application.Bulletins;
+using Kiwibi.Application.Readings;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Modes;
 
@@ -77,6 +78,35 @@ public static class AlertEndpoints
         api.MapPost("/me/bulletin/sample", async (
             SendBulletinSample r, ICommandHandler<SendBulletinSample, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(r, stop)).ToHttp());
+
+        api.MapGet("/account/logo", (IQueryHandler<GetLogo, LogoView> handler, CancellationToken stop) => handler.HandleAsync(new GetLogo(), stop));
+        api.MapGet("/account/logo/image", async (IQueryHandler<GetLogoImage, byte[]?> handler, HttpResponse response, CancellationToken stop) =>
+        {
+            if (await handler.HandleAsync(new GetLogoImage(), stop) is not { } image) return Results.NotFound();
+            response.Headers.CacheControl = "private, no-store";
+            return Results.Bytes(image, "image/png");
+        });
+        api.MapPut("/account/logo", async (Stream body, ICommandHandler<SetLogo, Done> handler, CancellationToken stop) =>
+        {
+            using var image = new MemoryStream();
+            await body.CopyToAsync(image, stop);
+            return (await handler.HandleAsync(new SetLogo(image.ToArray()), stop)).ToHttp();
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(SetLogo.MaxBytes));
+        api.MapDelete("/account/logo", async (ICommandHandler<SetLogo, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new SetLogo(null), stop)).ToHttp());
+        api.MapGet("/me/readings", (IQueryHandler<GetReadingMails, ReadingMailsView> handler, CancellationToken stop) =>
+            handler.HandleAsync(new GetReadingMails(), stop));
+        api.MapPut("/me/readings", async (SetReadingMails r, ICommandHandler<SetReadingMails, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(r, stop)).ToHttp());
+        api.MapPost("/me/readings/sample", async (
+            SendReadingSample r, ICommandHandler<SendReadingSample, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(r, stop)).ToHttp());
+        api.MapPost("/me/readings/file", async (
+            DownloadReadings r, ICommandHandler<DownloadReadings, MeasureFile> handler, CancellationToken stop) =>
+        {
+            var result = await handler.HandleAsync(r, stop);
+            return result.Value is { } file ? Results.Stream(output => file.WriteAsync(output, stop), file.ContentType, file.Name) : result.ToHttp();
+        });
 
         // Les notifications sur cet appareil. L'adresse d'abonnement voyage dans le corps, jamais dans l'adresse de la demande.
         api.MapGet("/me/push", (IQueryHandler<GetPushKey, PushKeyView> handler, CancellationToken stop) =>

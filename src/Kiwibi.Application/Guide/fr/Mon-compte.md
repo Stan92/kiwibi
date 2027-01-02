@@ -7,6 +7,7 @@ La page est découpée en rubriques.
 ## Profil et sécurité
 
 - **Profil** : votre nom, et le **nom du compte** pour le super administrateur. L'adresse e-mail se change avec **Changer** : Kiwibi envoie un lien de confirmation à la nouvelle adresse et prévient l'ancienne.
+- **Logo de vos rapports** (super administrateur seulement) : il remplace celui de Kiwibi en première page des rapports PDF. Un fichier PNG ou JPEG convient ; un logo clair est posé directement sur le fond bleu, les autres sur une plaque blanche.
 - **Affichage** : ce qui rend l'écran plus lisible. **Taille du texte** (normale, grande ou très grande), **Contraste** (normal ou fort) et **Couleurs** (claires, sombres ou comme l'appareil). Ces choix sont gardés sur l'appareil que vous tenez : votre téléphone et votre ordinateur peuvent être réglés différemment.
 
 - **Mot de passe**, **Double authentification**, **Clés d'accès** et **Navigateurs connectés** : voir Créer son compte.

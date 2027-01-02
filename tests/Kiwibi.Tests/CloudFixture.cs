@@ -247,6 +247,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
             // Les essais font passer le guetteur des alertes eux-mêmes, à l'heure qu'ils veulent : un passage de plus, à l'heure
             // réelle, commencerait un décompte trop tôt.
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, AlertWatcher> && d.ServiceType == typeof(IHostedService)));
+            services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, Kiwibi.Application.Faults.FaultWatcher> && d.ServiceType == typeof(IHostedService)));
             // L'envoi des messages aussi : il efface ce qu'il a envoyé, parfois avant que l'essai l'ait compté.
             services.Remove(services.Single(d => d.ImplementationFactory is Func<IServiceProvider, NoticeSender> && d.ServiceType == typeof(IHostedService)));
             services.AddSingleton<ILogEventSink>(new Collector(Logs));
@@ -387,15 +388,21 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
     }
 
     /// <summary>Écrit en base au nom du compte de cet appareil : la base refuse d'écrire pour un autre compte que le courant.</summary>
-    public async Task AsAccountOfAsync(string device, Func<KiwibiDbContext, Task> write)
+    public Task AsAccountOfAsync(string device, Func<KiwibiDbContext, Task> write) => InAccountOfAsync(device, async services =>
+    {
+        var db = services.GetRequiredService<KiwibiDbContext>();
+        await write(db);
+        await db.SaveChangesAsync();
+    });
+
+    /// <summary>Avec les services du serveur, dans le compte de cette carte.</summary>
+    public async Task InAccountOfAsync(string device, Func<IServiceProvider, Task> act)
     {
         var account = await QueryAsync(db => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(
             Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters(db.Devices).Where(d => d.Id == device).Select(d => d.AccountId)));
         await using var scope = Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<Kiwibi.Application.CurrentAccount>().Id = account;
-        var db = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>();
-        await write(db);
-        await db.SaveChangesAsync();
+        await act(scope.ServiceProvider);
     }
 
     /// <summary>Ce que la personne de cette adresse veut recevoir d'une catégorie.</summary>

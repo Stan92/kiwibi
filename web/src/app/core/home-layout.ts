@@ -1,7 +1,7 @@
 import { mark } from './translation';
 
 /** Ce qu'un widget de l'accueil montre ; même liste que HomeKind du serveur. « new-scene » n'est jamais enregistré : c'est l'invitation à créer la première ambiance. */
-export type HomeKind = 'mode' | 'scene' | 'favorite' | 'room' | 'weather' | 'value' | 'chart' | 'photo' | 'map' | 'today' | 'new-scene';
+export type HomeKind = 'mode' | 'scene' | 'favorite' | 'room' | 'weather' | 'value' | 'chart' | 'photo' | 'map' | 'today' | 'faults' | 'new-scene';
 
 /** Ce qui se suit en entier : « tous, et les prochains ». */
 export type HomeGroup = 'modes' | 'scenes' | 'favorites' | 'rooms';

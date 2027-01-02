@@ -161,6 +161,9 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.Schedules);
         await Erase(db.Alerts);
         await Erase(db.Outages);
+        await Erase(db.OpenFaults);
+        await Erase(db.Faults);
+        await Erase(db.FaultCursors);
         await Erase(db.AlertRules);
         await Erase(db.AiProposals);
         await Erase(db.AiMessages);
@@ -171,6 +174,8 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.ElementChanges);
         await Erase(db.Measurements);
         await Erase(db.LatestValues);
+        await Erase(db.LateReadings);
+        await Erase(db.ReadingHours);
         await Erase(db.UsualRanges);
         await Erase(db.UnusualValues);
         await Erase(db.HelpMessages);

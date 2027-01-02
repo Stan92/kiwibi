@@ -128,7 +128,7 @@ public class PrivacyTests(CloudFixture cloud)
         Assert.Contains("Bureau", Text(all, "lieux.json"));
         Assert.Contains("Entrée", Text(all, "appareils.json"));   // les accents restent lisibles
         Assert.Contains($"{camera.DeviceId};temperature;", Text(all, "mesures.csv"));
-        Assert.EndsWith(";21.5", Text(all, "mesures.csv").TrimEnd());
+        Assert.EndsWith(";21.5;21.5;21.5", Text(all, "mesures.csv").TrimEnd());
         Assert.Contains("\"person\"", Text(all, "evenements.json"));
         Assert.Contains("\"reboot\"", Text(all, "commandes.json"));
         Assert.Contains("\"sentBy\": \"Test\"", Text(all, "commandes.json"));

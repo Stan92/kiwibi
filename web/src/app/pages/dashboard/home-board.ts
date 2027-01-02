@@ -200,6 +200,8 @@ export class HomeBoard {
         return this.placed().length ? { name: t('La carte'), text: t('Mes lieux, et ceux à regarder'), icon: 'bi-map' } : null;
       case 'today':
         return { name: t("Aujourd'hui"), text: t("Ce qui s'est passé"), icon: 'bi-clock-history' };
+      case 'faults':
+        return { name: t('Matériel en défaut'), text: t('Ce qui est en panne en ce moment'), icon: 'bi-tools' };
       case 'new-scene':
         return { name: t('Créer une ambiance'), text: '', icon: 'bi-plus-lg' };
     }

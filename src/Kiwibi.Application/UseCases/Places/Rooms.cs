@@ -36,7 +36,8 @@ public sealed class ListRoomsHandler(KiwibiDbContext db) : IQueryHandler<ListRoo
 /// <param name="Element">L'objet derrière la carte ; null : l'appareil lui-même.</param>
 /// <param name="Holder">Le nom de la carte qui le porte, pour un objet.</param>
 /// <param name="RoomId">La pièce choisie ; null : sans affectation, même si la carte d'un objet en a une.</param>
-public sealed record ThingView(string DeviceId, string? Element, string Name, string? Holder, DeviceKind Kind, Guid PlaceId, Guid? RoomId);
+/// <param name="NeverSeen">L'appareil ne s'est jamais connecté : sans doute un essai abandonné.</param>
+public sealed record ThingView(string DeviceId, string? Element, string Name, string? Holder, DeviceKind Kind, Guid PlaceId, Guid? RoomId, bool NeverSeen = false);
 
 /// <summary>Tout ce qui se range : chaque carte suivie de ses objets, celles à qui il manque quelque chose d'abord.</summary>
 public sealed record ListThings;
@@ -49,7 +50,7 @@ public sealed class ListThingsHandler(KiwibiDbContext db, CatalogCache catalogs)
         var devices = await db.Devices.AsNoTracking().OrderBy(d => db.Places.Where(p => p.Id == d.PlaceId).Select(p => p.Name).FirstOrDefault())
             .ThenBy(d => d.Name).ThenBy(d => d.Id).Select(d => new
             {
-                d.Id, d.Name, d.PlaceId, d.RoomId, d.Contract, d.Elements, d.Bought,
+                d.Id, d.Name, d.PlaceId, d.RoomId, d.Contract, d.Elements, d.Bought, d.LastSeenAt,
                 Kind = Categories.Of(d.Contract, d.Category, d.Latest.Select(l => l.Metric), d.Capabilities),
                 Chosen = d.ElementRooms.Select(r => new { r.Element, r.RoomId }).ToList(),
             }).ToListAsync(stop);
@@ -61,7 +62,7 @@ public sealed class ListThingsHandler(KiwibiDbContext db, CatalogCache catalogs)
                 var category = Categories.Find(kind?.Category ?? (kind?.Orders.Any(o => o.Code == "on") == true ? "light" : null)) ?? Categories.Find("other")!;
                 return new ThingView(d.Id, e.Id, Elements.Label(e, kind?.Name ?? "").Trim(), d.Name,
                     new DeviceKind(category.Code, category.Icon, category.Color), d.PlaceId, d.Chosen.FirstOrDefault(c => c.Element == e.Id)?.RoomId);
-            }).Prepend(new ThingView(d.Id, null, d.Name, null, d.Kind, d.PlaceId, d.RoomId)).ToList())
+            }).Prepend(new ThingView(d.Id, null, d.Name, null, d.Kind, d.PlaceId, d.RoomId, d.LastSeenAt is null)).ToList())
             .OrderBy(things => things.TrueForAll(t => t.RoomId is not null)).SelectMany(things => things)];
     }
 }

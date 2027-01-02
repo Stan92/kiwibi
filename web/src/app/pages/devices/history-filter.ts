@@ -10,6 +10,9 @@ export interface HistoryChoice {
   kind: string;
   from: string;
   to: string;
+  /** Là où l'on choisit aussi un lieu ou un appareil. */
+  place?: string;
+  device?: string;
 }
 
 export const everything: HistoryChoice = { kind: '', from: '', to: '' };
@@ -22,12 +25,13 @@ const dayOf = (date: Date | undefined): string =>
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     : '';
 
-/** Les filtres d'un historique : une sorte, et une période. */
+/** Les filtres d'un historique : une sorte, et une période ; d'autres champs peuvent s'y ajouter, en tête. */
 @Component({
   selector: 'kiwibi-history-filter',
   imports: [BsDaterangepickerDirective, BsDaterangepickerInputDirective, FormsModule, TranslatePipe],
   template: `
     <div class="kb-history-filter" role="group" [attr.aria-label]="'Filtres' | translate">
+      <ng-content />
       <div>
         <label class="form-label small" [for]="prefix() + '-kind'">{{ label() }}</label>
         <select class="form-select" [id]="prefix() + '-kind'" (change)="choose($any($event.target).value)">

@@ -2,6 +2,7 @@ using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure;
 using Kiwibi.Application.Infrastructure.Persistence;
+using Kiwibi.Application.Notices;
 using Kiwibi.Application.Scenarios;
 using Kiwibi.Core.Alerts;
 using Kiwibi.Core.Catalog;
@@ -37,7 +38,7 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
     private async Task ReadAllAsync(CancellationToken stop)
     {
         List<(Guid Account, string Id)> due;
-        List<Guid> quiet;
+        List<Guid> quiet, chatty;
         await using (var scope = scopes.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<KiwibiDbContext>();
@@ -45,13 +46,15 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             var alive = db.Devices.IgnoreQueryFilters().Where(d => d.Bought && d.DeletedAt == null);
             due = [.. (await db.Sensors.IgnoreQueryFilters().Where(s => s.QualifiedAt != null && !s.Home && s.ReadCount < s.MessageCount && alive.Any(d => d.Id == s.Id))
                 .OrderBy(s => s.LastMessageAt).Select(s => new { s.AccountId, s.Id }).ToListAsync(stop)).Select(s => (s.AccountId, s.Id))];
+            chatty = await Chatty(db.Sensors.IgnoreQueryFilters().Where(s => alive.Any(d => d.Id == s.Id)), now).Select(s => s.AccountId).Distinct().ToListAsync(stop);
             quiet = await Silent(db, alive, now).Select(d => d.AccountId).Distinct().ToListAsync(stop);
         }
         await EachAccountAsync(scopes, due.Select(d => d.Account).Distinct(), async (account, _) =>
         {
             foreach (var (_, id) in due.Where(d => d.Account == account)) await ReadAsync(account, id, stop);
         });
-        await EachAccountAsync(scopes, quiet, (_, services) => SilenceAsync(services.GetRequiredService<KiwibiDbContext>(), stop));
+        await EachAccountAsync(scopes, chatty, (_, services) => ChattyAsync(services.GetRequiredService<KiwibiDbContext>(), stop));
+        await EachAccountAsync(scopes, quiet, (account, services) => SilenceAsync(services.GetRequiredService<KiwibiDbContext>(), account, stop));
     }
 
     /// <summary>Tous ses messages en attente, par paquets. Chaque paquet est enregistré en entier, ou pas du tout.</summary>
@@ -85,7 +88,9 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         await ForgetAsync(db, sensor, messages, stop);
         var waiting = !sensor.Commanded ? [] : await db.Commands
             .Where(c => c.DeviceId == id && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
-        var (measured, moved) = Apply(db, device, rule, messages, sensor.QualifiedCount);
+        // Relus après un changement de règle, ils refont leurs lignes : les anciennes n'ont peut-être pas la même unité.
+        var rows = messages.Count == 0 || messages[0].Number <= sensor.QualifiedCount ? new MinuteRows() : await MinuteRows.LoadAsync(db, [id], messages[0].At, stop);
+        var (measured, moved) = Apply(db, device, rule, messages, rows, sensor.QualifiedCount);
         var done = waiting.Count > 0 && await ConfirmAsync(db, catalogs, device, rule, messages, waiting, stop);
         // Même au-delà de sa place d'une journée, il a parlé.
         var back = Heard(db, device, sensor);
@@ -131,10 +136,9 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
     }
 
     /// <param name="before">Jusqu'à ce numéro, ils sont relus pour la courbe seulement.</param>
-    internal static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, long before = -1)
+    internal static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, MinuteRows rows, long before = -1)
     {
         var (measured, moved) = (false, false);
-        var minutes = new Dictionary<string, long>();
         foreach (var message in messages)
         {
             var read = SensorReading.Read(rule, message.Topic, message.Payload);
@@ -142,15 +146,7 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             {
                 measured = true;
                 var latest = device.Latest.FirstOrDefault(l => l.Metric == metric);
-                var minute = message.At.ToUnixTimeSeconds() / 60;
-                // Une par minute au plus dans l'historique : certains capteurs en envoient une par seconde.
-                if (!minutes.TryGetValue(metric, out var last) && latest is not null && latest.At <= message.At) last = latest.At.ToUnixTimeSeconds() / 60;
-                if (last != minute || message.Number <= before && !minutes.ContainsKey(metric))
-                    db.Measurements.Add(new Measurement
-                    {
-                        DeviceId = device.Id, MessageId = message.Id.ToString("N"), Metric = metric, Value = value, At = message.At, ReceivedAt = message.At,
-                    });
-                minutes[metric] = minute;
+                rows.Add(db, device.Id, metric, value, message);
                 if (latest is null) device.Latest.Add(new LatestValue { DeviceId = device.Id, Metric = metric, Value = value, At = message.At });
                 else if (message.At >= latest.At) (latest.Value, latest.At) = (value, message.At);
             }
@@ -191,15 +187,40 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             .ExecuteDeleteAsync(stop);
     }
 
+    /// <summary>Ceux qui envoient trop depuis aujourd'hui, sans que personne ait été prévenu.</summary>
+    private static IQueryable<Sensor> Chatty(IQueryable<Sensor> sensors, DateTimeOffset now)
+    {
+        var today = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        return sensors.Where(s => s.ThinnedAt >= today && (s.ChattyToldAt == null || s.ChattyToldAt < today));
+    }
+
+    /// <summary>Un message par jour au plus, à ceux qui gèrent ce lieu.</summary>
+    private async Task ChattyAsync(KiwibiDbContext db, CancellationToken stop)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var sensor in await Chatty(db.Sensors, now).ToListAsync(stop))
+        {
+            sensor.ChattyToldAt = now;
+            var name = await db.Devices.Where(d => d.Id == sensor.Id).Select(d => d.Name).SingleAsync(stop);
+            foreach (var manager in await db.PlaceManagersAsync(sensor.AccountId, sensor.PlaceId, stop))
+                await db.AddNoticeAsync(manager, T($"{name} envoie trop de messages"),
+                    [T($"Jusqu'à demain, Kiwibi en garde un par minute : la courbe continue, mais un pic très court peut manquer."),
+                     T($"Dans les réglages du capteur, choisissez un envoi toutes les 10 secondes ou plus.")], $"devices/{sensor.Id}", now, stop);
+            await db.SaveChangesAsync(stop);
+            await notifier.NotifyAsync(sensor.AccountId, sensor.PlaceId, "device", sensor.Id);
+        }
+    }
+
     /// <summary>Ceux que l'on croit là, et qui se taisent depuis trop longtemps.</summary>
     private static IQueryable<Device> Silent(KiwibiDbContext db, IQueryable<Device> devices, DateTimeOffset now) =>
         devices.Where(d => d.Bought && d.Online && db.Sensors.IgnoreQueryFilters()
             .Any(s => s.Id == d.Id && (s.LastMessageAt ?? s.CreatedAt).AddMinutes(s.SilentMinutes ?? s.UsualMinutes) < now));
 
-    private async Task SilenceAsync(KiwibiDbContext db, CancellationToken stop)
+    private async Task SilenceAsync(KiwibiDbContext db, Guid account, CancellationToken stop)
     {
         var now = clock.GetUtcNow();
-        var devices = await Silent(db, db.Devices, now).ToListAsync(stop);
+        // Le compte est nommé : IgnoreQueryFilters, dans Silent, vaut pour toute la requête.
+        var devices = await Silent(db, db.Devices.Where(d => d.AccountId == account && d.DeletedAt == null), now).ToListAsync(stop);
         foreach (var device in devices)
         {
             device.Online = false;

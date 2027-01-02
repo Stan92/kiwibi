@@ -143,7 +143,7 @@ export class WidgetChooser extends DialogBase {
     const cameras = this.board.devices().filter((d) => d.kind.category === 'camera');
     const measures = new Map([...this.added(), ...this.board.widgets().filter((w) => w.kind === 'value' || w.kind === 'chart')].map((w) => [keyOfWidget(w), w]));
     return [
-      { kind: 'today', size: 4 }, { kind: 'map', size: 2 },
+      { kind: 'today', size: 4 }, { kind: 'faults', size: 2 }, { kind: 'map', size: 2 },
       ...this.board.placed().map((p): HomeWidget => ({ kind: 'weather', size: 1, placeId: p.id })),
       ...cameras.map((d): HomeWidget => ({ kind: 'photo', size: 2, deviceId: d.id })),
       ...measures.values(),

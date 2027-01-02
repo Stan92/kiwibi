@@ -23,6 +23,7 @@ export const widgetKinds: { kind: WidgetKind; name: string; icon: string; text: 
   { kind: 'clock', name: mark('Heure'), icon: 'bi-clock', text: mark("L'heure et la date, en grand.") },
   { kind: 'weather', name: mark('Météo'), icon: 'bi-cloud-sun', text: mark('Le temps du premier lieu placé sur la carte.') },
   { kind: 'troubles', name: mark('À voir'), icon: 'bi-exclamation-triangle', text: mark('Les alertes en cours et les appareils hors ligne.') },
+  { kind: 'faults', name: mark('Matériel en défaut'), icon: 'bi-tools', text: mark('Seulement le matériel en panne, pour qui l\'entretient.') },
   { kind: 'place', name: mark('Lieu'), icon: 'bi-house', text: mark("Tous les appareils d'un lieu, ceux ajoutés plus tard compris.") },
   { kind: 'device', name: mark('Appareil'), icon: 'bi-cpu', text: mark('Un appareil et ses dernières mesures.') },
   { kind: 'value', name: mark('Grande valeur'), icon: 'bi-123', text: mark('Une seule mesure, lisible de loin.') },
@@ -69,6 +70,15 @@ const buttonKey = (b: { deviceId?: string | null; type?: string | null; element?
           <label class="form-label" for="widget-place">{{ 'Lieu' | translate }}</label>
           <select id="widget-place" class="form-select mb-3" [ngModel]="placeId()" (ngModelChange)="placeId.set($event)">
             <option [ngValue]="null" disabled>{{ 'Choisissez un lieu' | translate }}</option>
+            @for (place of park.places() ?? []; track place.id) {
+              <option [ngValue]="place.id">{{ place.name }}</option>
+            }
+          </select>
+        }
+        @case ('faults') {
+          <label class="form-label" for="widget-faults">{{ 'Lieu' | translate }}</label>
+          <select id="widget-faults" class="form-select mb-3" [ngModel]="placeId()" (ngModelChange)="placeId.set($event)">
+            <option [ngValue]="null">{{ 'Tous les lieux de cet écran' | translate }}</option>
             @for (place of park.places() ?? []; track place.id) {
               <option [ngValue]="place.id">{{ place.name }}</option>
             }
@@ -269,6 +279,7 @@ export class WidgetDialog extends DialogBase implements OnInit {
     const size = this.size();
     let widget: WallWidget | null = { kind, size };
     if (kind === 'place' || kind === 'mode') widget = this.placeId() ? { kind, size, placeId: this.placeId() } : null;
+    else if (kind === 'faults') widget = { kind, size, placeId: this.placeId() };
     else if (kind === 'scene') widget = this.sceneId() ? { kind, size, sceneId: this.sceneId() } : null;
     else if (kind === 'button') {
       const choice = this.buttons().find((b) => b.key === this.buttonChoice())?.choice;

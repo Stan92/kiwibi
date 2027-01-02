@@ -42,7 +42,7 @@ public sealed class BulletinWriter(
         // autant qu'elle a duré, sans compter les silences. Le filtre automatique ne vaut pas ici : « ids » en tient lieu.
         var measures = (await db.Database.SqlQuery<MeasureRow>($"""
             WITH points AS (
-                SELECT "DeviceId", "Metric", "At" >= {from} AS "Recent", "At", "Value",
+                SELECT "DeviceId", "Metric", "At" >= {from} AS "Recent", "At", "Value", "Low", "High",
                        lead("At") OVER (PARTITION BY "DeviceId", "Metric", "At" >= {from} ORDER BY "At") AS "Next"
                 FROM "Measurements"
                 WHERE "AccountId" = {current.Id} AND "DeviceId" = ANY({ids}) AND "At" >= {before} AND "At" < {to}
@@ -54,7 +54,7 @@ public sealed class BulletinWriter(
                 SELECT p.*, extract(epoch FROM least(coalesce(p."Next", CASE WHEN p."Recent" THEN {to} ELSE {from} END) - p."At", s."Silence"))::float8 AS "Seconds"
                 FROM points p JOIN pace s USING ("DeviceId", "Metric", "Recent")
             )
-            SELECT "DeviceId", "Metric", "Recent", min("Value") AS "Min", max("Value") AS "Max",
+            SELECT "DeviceId", "Metric", "Recent", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max",
                    coalesce(sum("Value" * "Seconds") / nullif(sum("Seconds"), 0), avg("Value")) AS "Average"
             FROM held GROUP BY "DeviceId", "Metric", "Recent"
             """).ToListAsync(stop)).ToLookup(m => m.DeviceId);

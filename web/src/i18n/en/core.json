@@ -1,4 +1,5 @@
 {
+  "{{name}} : jusqu'à {{value}} (seuil : {{limit}})": "{{name}}: up to {{value}} (threshold: {{limit}})",
   "Lecture du guide…": "Reading the guide…",
   "Préparation du message…": "Preparing the message…",
   "Appareil hors ligne": "Device offline",
@@ -268,5 +269,8 @@
   "Vide dans {{left}}": "Empty in {{left}}",
   "D'après sa dernière décharge complète, le {{day}}. Une estimation : elle change avec l'usage.": "Based on its last full discharge, on {{day}}. An estimate: it changes with use.",
   "Batterie vide dans moins de {{delay}}": "Battery empty in less than {{delay}}",
-  "{{text}} ({{level}})": "{{text}} ({{level}})"
+  "{{text}} ({{level}})": "{{text}} ({{level}})",
+  "Comptage des pannes…": "Counting faults…",
+  "Lecture du journal des pannes…": "Reading the fault log…",
+  "Jamais connecté": "Never connected"
 }

@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Kiwibi.Application.Auth;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.History;
+using Kiwibi.Application.Infrastructure.Files;
 using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Infrastructure.Security;
 using Microsoft.AspNetCore.Identity;
@@ -74,6 +75,8 @@ public sealed class ExportDataHandler(
             Home = await db.PersonalHomes.Where(h => h.UserId == user.Id).Select(h => h.Layout).SingleOrDefaultAsync(stop),
             Bulletin = await db.BulletinPreferences.Where(p => p.UserId == user.Id)
                 .Select(p => new { p.Weekly, p.Day, p.Time, p.TimeZone, p.NextAt }).SingleOrDefaultAsync(stop),
+            Measures = await db.ReadingMails.Where(m => m.UserId == user.Id)
+                .Select(m => new { m.Rhythm, m.Format, m.Devices, m.TimeZone, m.NextAt }).ToListAsync(stop),
             Browsers = await db.Sessions.Where(s => s.UserId == user.Id).OrderBy(s => s.CreatedAt)
                 .Select(s => new { s.Browser, s.App, s.CreatedAt, s.LastUsedAt, s.RevokedAt }).ToListAsync(stop),
             SignIns = await db.SignIns.Where(s => s.UserId == user.Id).OrderBy(s => s.At)
@@ -85,6 +88,8 @@ public sealed class ExportDataHandler(
         }, stop);
         if (await db.Avatars.Where(a => a.UserId == user.Id).Select(a => a.Content).SingleOrDefaultAsync(stop) is { } avatar)
             await ImageAsync(zip, "photo-de-profil.jpg", avatar, stop);
+        if (await db.AccountLogos.Select(l => l.Content).SingleOrDefaultAsync(stop) is { } logo)
+            await ImageAsync(zip, "logo-des-rapports.png", logo, stop);
         await RowsAsync(zip, "assistant.json", db.AiConversations.OrderBy(c => c.CreatedAt).Select(c => new
         {
             c.Title, c.CreatedAt,
@@ -162,6 +167,10 @@ public sealed class ExportDataHandler(
             .Select(a => new { a.RuleId, a.DeviceId, a.Element, a.ElementName, a.Since, a.OpenedAt, a.ClosedAt, a.Before, a.Value, a.Count, a.OutageId }), stop);
         await RowsAsync(zip, "coupures.json", db.Outages.OrderBy(o => o.Since)
             .Select(o => new { o.Id, o.PlaceId, o.Since, o.EndedAt, o.Devices, o.Total, o.Cause }), stop);
+        await RowsAsync(zip, "pannes.json", db.Faults.OrderBy(f => f.Since)
+            .Select(f => new { f.DeviceId, f.Kind, f.Element, f.Since, EndedAt = (DateTimeOffset?)f.EndedAt, f.Cause, f.Data, f.GroupId }), stop);
+        await RowsAsync(zip, "pannes-en-cours.json", db.OpenFaults.OrderBy(f => f.Since)
+            .Select(f => new { f.DeviceId, f.Kind, f.Element, f.Since, f.Cause, f.Data, f.GroupId }), stop);
         // Comme la page « Historique » : rien pour un simple utilisateur, ses lieux pour un administrateur.
         if (ListSettingChangesHandler.Filtered(db, current, new ListSettingChanges(null, null, default, 1)) is { } changes)
             await RowsAsync(zip, "historique-des-reglages.json", changes.OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => new
@@ -183,7 +192,7 @@ public sealed class ExportDataHandler(
         lieux.json             les lieux
         appareils.json         les appareils, avec leurs derniers réglages connus
         machines-modbus.json   la description des machines lues par un boîtier
-        mesures.csv            toutes les mesures : appareil, mesure, date, valeur
+        mesures.csv            toutes les mesures : appareil, mesure, date, valeur, puis la plus basse et la plus haute de la minute
         evenements.json        passages en ligne et hors ligne, événements signalés, fin des commandes
         portes-et-detecteurs.json  portes ouvertes ou fermées, détecteurs d'une passerelle, sur un mois
         commandes.json         les commandes envoyées, et par qui
@@ -204,12 +213,12 @@ public sealed class ExportDataHandler(
     {
         await using var entry = await zip.CreateEntry("mesures.csv", CompressionLevel.Fastest).OpenAsync(stop);
         await using var csv = new StreamWriter(entry);
-        await csv.WriteLineAsync("device;metric;at;value");
+        await csv.WriteLineAsync("device;metric;at;value;lowest;highest");
         // Dans l'ordre de l'index : la base lit sans trier, même s'il y en a des millions.
         var rows = db.Measurements.OrderBy(m => m.DeviceId).ThenBy(m => m.Metric).ThenBy(m => m.At)
-            .Select(m => new { m.DeviceId, m.Metric, m.At, m.Value }).AsAsyncEnumerable();
+            .Select(m => new { m.DeviceId, m.Metric, m.At, m.Value, m.Low, m.High }).AsAsyncEnumerable();
         await foreach (var m in rows.WithCancellation(stop))
-            await csv.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{m.DeviceId};{m.Metric};{m.At.UtcDateTime:O};{m.Value:R}"));
+            await csv.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{m.DeviceId};{m.Metric};{m.At.UtcDateTime:O};{m.Value:R};{m.Low ?? m.Value:R};{m.High ?? m.Value:R}"));
     }
 
     /// <summary>Une image à la fois : elles ne tiennent pas toutes en mémoire.</summary>
@@ -246,48 +255,4 @@ public sealed class ExportDataHandler(
     /// <summary>Les lignes sont écrites à mesure qu'elles sortent de la base.</summary>
     private static Task RowsAsync<T>(ZipArchive zip, string name, IQueryable<T> rows, CancellationToken stop) =>
         ObjectAsync(zip, name, rows.AsAsyncEnumerable(), stop);
-}
-
-/// <summary>
-/// ZipArchive termine chaque fichier par une écriture bloquante, que le serveur refuse. Ces quelques octets
-/// attendent ici et partent avec l'écriture suivante.
-/// </summary>
-file sealed class Deferred(Stream output) : Stream
-{
-    private readonly MemoryStream _waiting = new();
-
-    public override bool CanRead => false;
-    public override bool CanSeek => false;
-    public override bool CanWrite => true;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-
-    public override void Flush() { }
-    public override void Write(byte[] buffer, int offset, int count) => _waiting.Write(buffer, offset, count);
-
-    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken stop) =>
-        WriteAsync(buffer.AsMemory(offset, count), stop).AsTask();
-
-    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken stop = default)
-    {
-        await SendAsync(stop);
-        await output.WriteAsync(buffer, stop);
-    }
-
-    public override async Task FlushAsync(CancellationToken stop)
-    {
-        await SendAsync(stop);
-        await output.FlushAsync(stop);
-    }
-
-    private async ValueTask SendAsync(CancellationToken stop)
-    {
-        if (_waiting.Length == 0) return;
-        await output.WriteAsync(_waiting.GetBuffer().AsMemory(0, (int)_waiting.Length), stop);
-        _waiting.SetLength(0);
-    }
-
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
 }

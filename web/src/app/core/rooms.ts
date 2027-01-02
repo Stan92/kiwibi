@@ -28,6 +28,8 @@ export interface Thing {
   placeId: string;
   /** La pièce choisie. Null : sans affectation, même si la carte d'un objet en a une. */
   roomId: string | null;
+  /** L'appareil ne s'est jamais connecté : sans doute un essai abandonné. */
+  neverSeen: boolean;
 }
 
 /** Les lumières d'une pièce, ou de tout un lieu (« roomId » null) : ce qu'un automatisme allume ou éteint. */

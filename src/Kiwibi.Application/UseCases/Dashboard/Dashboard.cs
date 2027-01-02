@@ -3,6 +3,7 @@ using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Devices;
 using Kiwibi.Application.Domain;
+using Kiwibi.Application.Faults;
 using Kiwibi.Application.Fleet;
 using Kiwibi.Application.Home;
 using Kiwibi.Application.Infrastructure.Persistence;
@@ -60,12 +61,13 @@ public sealed record HomeDeviceView(
 /// <param name="Expected">Les cartes reliées et déjà vues, sans celles éteintes exprès : celles qui devraient répondre.</param>
 /// <param name="Answering">Parmi elles, celles qui répondent.</param>
 /// <param name="Rooms">Rien pour une pièce vide.</param>
-/// <param name="Problems">Combien il y en a (voir <see cref="Application.Problems"/>).</param>
+/// <param name="Problems">Les pannes en cours, et celles finies depuis 24 heures.</param>
+/// <param name="Faults">Le matériel en défaut en ce moment.</param>
 /// <param name="Unusual">Ce qui sort de l'habitude, trois lignes au plus : ce n'est pas « à regarder ».</param>
 /// <param name="FirstSteps">Où en est le premier branchement, tant qu'aucune carte du compte n'a été vue ; sinon rien.</param>
 public sealed record DashboardView(
     int Expected, int Answering, WatchView Watch, List<RoomCardView> Rooms, int Problems, List<UnusualView> Unusual,
-    FirstStepsView? FirstSteps = null, HomeLayout? Layout = null, List<HomeDeviceView>? Devices = null);
+    FaultSummary Faults, FirstStepsView? FirstSteps = null, HomeLayout? Layout = null, List<HomeDeviceView>? Devices = null);
 
 /// <summary>
 /// Les trois étapes du premier branchement : un lieu, un appareil, une carte connectée.
@@ -81,7 +83,7 @@ public sealed record WaitingDeviceView(string Id, string Name);
 public sealed record GetDashboard;
 
 public sealed class GetDashboardHandler(
-    KiwibiDbContext db, Problems problems, CurrentAccount current, FleetCache fleet, CatalogCache catalogs, TimeProvider clock,
+    KiwibiDbContext db, FaultReader faults, CurrentAccount current, FleetCache fleet, CatalogCache catalogs, TimeProvider clock,
     IQueryHandler<ListAlerts, Page<AlertView>> alerts, IQueryHandler<ListUnusual, List<UnusualView>> unusual, BatteryReader batteries) : IQueryHandler<GetDashboard, DashboardView>
 {
     /// <summary>L'accueil montre l'essentiel : au-delà, chaque sujet a sa page.</summary>
@@ -115,13 +117,14 @@ public sealed class GetDashboardHandler(
         var expected = devices.Where(d => d.Linked && d.LastSeenAt is not null && (d.Online || !d.OffExpected)).ToList();
         var language = (await catalogs.GetAsync(Language.Current, stop)).Language;
         var layout = await db.HomeAsync(current, stop);
+        var defects = await faults.SummaryAsync(null, stop);
         return new DashboardView(
             expected.Count, expected.Count(d => d.Online),
             await WatchAsync(devices, expected, language, stop),
             Rooms(devices, await ReportsAsync(devices, stop), language),
-            await (await problems.AmongAsync(db.Events, stop)).CountAsync(stop),
+            await faults.RecentAsync(defects.Count, stop),
             [.. (await unusual.HandleAsync(new ListUnusual(), stop)).Take(MaxUnusual)],
-            await FirstStepsAsync(stop), layout, await ShownAsync(devices, layout, stop));
+            defects, await FirstStepsAsync(stop), layout, await ShownAsync(devices, layout, stop));
     }
 
     private async Task<List<HomeDeviceView>> ShownAsync(List<Seen> devices, HomeLayout? layout, CancellationToken stop)

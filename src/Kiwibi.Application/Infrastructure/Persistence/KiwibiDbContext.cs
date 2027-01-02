@@ -46,6 +46,8 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<HomeOrder> HomeOrders => Set<HomeOrder>();
     public DbSet<Measurement> Measurements => Set<Measurement>();
     public DbSet<LatestValue> LatestValues => Set<LatestValue>();
+    public DbSet<LateReading> LateReadings => Set<LateReading>();
+    public DbSet<ReadingHour> ReadingHours => Set<ReadingHour>();
     public DbSet<UsualRange> UsualRanges => Set<UsualRange>();
     public DbSet<UnusualValue> UnusualValues => Set<UnusualValue>();
     public DbSet<DeviceCommand> Commands => Set<DeviceCommand>();
@@ -69,6 +71,9 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<Outage> Outages => Set<Outage>();
+    public DbSet<OpenFault> OpenFaults => Set<OpenFault>();
+    public DbSet<Fault> Faults => Set<Fault>();
+    public DbSet<FaultCursor> FaultCursors => Set<FaultCursor>();
     public DbSet<AiKey> AiKeys => Set<AiKey>();
     public DbSet<AiCall> AiCalls => Set<AiCall>();
     public DbSet<AiConversation> AiConversations => Set<AiConversation>();
@@ -85,11 +90,13 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
 
     // Elles appartiennent à un utilisateur, pas à un compte : aucun filtre automatique ici.
     public DbSet<Avatar> Avatars => Set<Avatar>();
+    public DbSet<AccountLogo> AccountLogos => Set<AccountLogo>();
     public DbSet<AlertPreference> AlertPreferences => Set<AlertPreference>();
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<NotificationChoice> NotificationChoices => Set<NotificationChoice>();
     public DbSet<AlertDelivery> AlertDeliveries => Set<AlertDelivery>();
     public DbSet<BulletinPreference> BulletinPreferences => Set<BulletinPreference>();
+    public DbSet<ReadingMail> ReadingMails => Set<ReadingMail>();
     public DbSet<Notice> Notices => Set<Notice>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<SignIn> SignIns => Set<SignIn>();
@@ -197,6 +204,12 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(k => k.Hint).HasMaxLength(8);
         });
         builder.Entity<SandboxUsage>(e => e.HasKey(u => u.Month));
+        builder.Entity<AccountLogo>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(l => l.AccountId == AccountId);
+            e.HasKey(l => l.AccountId);
+        });
         builder.Entity<AiKey>(e =>
         {
             Owned(e);
@@ -584,6 +597,24 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(l => l.Metric).HasMaxLength(40);
         });
 
+        builder.Entity<LateReading>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(l => l.AccountId == AccountId
+                && Set<Device>().Any(d => d.Id == l.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+            e.HasKey(l => l.DeviceId);
+            e.HasOne<Device>().WithOne().HasForeignKey<LateReading>(l => l.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ReadingHour>(e =>
+        {
+            e.HasOne<Account>().WithMany().HasForeignKey(h => h.AccountId);
+            e.HasQueryFilter(h => h.AccountId == AccountId
+                && Set<Device>().Any(d => d.Id == h.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+            e.HasKey(h => new { h.DeviceId, h.Hour });
+            e.HasOne<Device>().WithMany().HasForeignKey(h => h.DeviceId);
+        });
+
         builder.Entity<UsualRange>(e =>
         {
             Owned(e);
@@ -883,6 +914,29 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasIndex(o => o.PlaceId).HasFilter("\"EndedAt\" IS NULL");
         });
 
+        builder.Entity<OpenFault>(e =>
+        {
+            MapFault(e);
+            // Une seule panne en cours par sorte et par appareil, ou par objet derrière lui.
+            e.HasIndex(f => new { f.DeviceId, f.Kind, f.Element }).IsUnique().AreNullsDistinct(false);
+        });
+
+        builder.Entity<Fault>(e =>
+        {
+            MapFault(e);
+            // La date fait partie de la clé parce que PostgreSQL l'exige d'une table découpée par date.
+            e.HasKey(f => new { f.Id, f.EndedAt });
+            e.HasIndex(f => new { f.AccountId, f.Since });
+            e.HasIndex(f => new { f.DeviceId, f.Since });
+        });
+
+        builder.Entity<FaultCursor>(e =>
+        {
+            Owned(e);
+            e.HasQueryFilter(c => c.AccountId == AccountId);
+            e.HasKey(c => c.AccountId);
+        });
+
         builder.Entity<AlertPreference>(e =>
         {
             e.HasKey(p => p.UserId);
@@ -913,6 +967,17 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(p => p.TimeZone).HasMaxLength(64);
             e.HasOne(p => p.User).WithOne().HasForeignKey<BulletinPreference>(p => p.UserId);
             e.HasIndex(p => p.NextAt);
+        });
+
+        builder.Entity<ReadingMail>(e =>
+        {
+            e.HasKey(m => new { m.UserId, m.Rhythm });
+            e.Property(m => m.Rhythm).HasConversion<string>().HasMaxLength(10);
+            e.Property(m => m.Format).HasConversion<string>().HasMaxLength(10);
+            e.Property(m => m.TimeZone).HasMaxLength(64);
+            e.Ignore(m => m.Zone);
+            e.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId);
+            e.HasIndex(m => m.NextAt);
         });
 
         builder.Entity<AlertDelivery>(e =>
@@ -978,6 +1043,19 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     /// </summary>
     private static void Owned<T>(EntityTypeBuilder<T> entity) where T : class, IAccountOwned =>
         entity.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId);
+
+    private void MapFault<T>(EntityTypeBuilder<T> e) where T : FaultBase
+    {
+        Owned(e);
+        e.HasQueryFilter(f => f.AccountId == AccountId
+            && Set<Device>().Any(d => d.Id == f.DeviceId && (ShowTrash || d.DeletedAt == null) && (AllPlaces || PlaceIds.Contains(d.PlaceId))));
+        e.Property(f => f.Id).ValueGeneratedNever();
+        e.HasOne<Device>().WithMany().HasForeignKey(f => f.DeviceId);
+        e.Property(f => f.Kind).HasConversion<string>().HasMaxLength(20);
+        e.Property(f => f.Cause).HasConversion<string>().HasMaxLength(30);
+        e.Property(f => f.Element).HasMaxLength(40);
+        Json(e.Property(f => f.Data));
+    }
 
     /// <summary>Une valeur toujours remplacée en entier, jamais modifiée sur place.</summary>
     private static PropertyBuilder<T> JsonOf<T>(PropertyBuilder<T> property) where T : class => property

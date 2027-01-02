@@ -95,7 +95,6 @@
   "Décimales": "Decimals",
   "Une valeur hors limites est ignorée à son arrivée. Vide : pas de limite.": "An out-of-range value is ignored when it arrives. Empty: no limit.",
   "À signaler comme un problème": "Report as a problem",
-  "Il compte alors dans les problèmes du tableau de bord de Kiwibi.": "It then counts among the problems on the Kiwibi dashboard.",
   "Modifier une mesure": "Edit a reading",
   "Modifier un événement": "Edit an event",
   "@catalog-measures-tab": "Readings",
@@ -150,5 +149,6 @@
   "Usage de Kiwibi": "Using Kiwibi",
   "besoins": "needs",
   "À traiter": "To handle",
-  "Tous les thèmes": "All topics"
+  "Tous les thèmes": "All topics",
+  "Il est alors montré comme une alerte dans Kiwibi.": "It is then shown as an alert in Kiwibi."
 }

@@ -58,7 +58,7 @@ export class Tidy {
     const room = this.rooms.find(thing.roomId);
     return {
       thing, key: keyOf(thing), placed: !!room,
-      detail: this.several() && !thing.element ? this.park.placeName(thing.placeId) : '',
+      detail: [this.several() && !thing.element && this.park.placeName(thing.placeId), thing.neverSeen && t('Jamais connecté')].filter(Boolean).join(' · '),
       now: room?.name ?? t('Sans affectation'),
       icon: room ? iconOfRoom(room) : 'bi-house',
     };

@@ -20,6 +20,7 @@ A wall screen turns a tablet on the wall into a dashboard: the time, the weather
 | **Time** | The time and date, in large type. |
 | **Weather** | The weather at the first place placed on the map. |
 | **To check** | Open alerts and offline devices, or "All is well". |
+| **Faulty equipment** | Only failing devices, from one place or all those on the screen: useful to whoever maintains the installation. |
 | **Place** | Every device in a place, including those added later. |
 | **Device** | A device and its latest readings. |
 | **Big value** | A single reading, readable from afar. |

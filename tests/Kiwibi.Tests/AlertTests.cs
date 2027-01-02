@@ -156,6 +156,111 @@ public partial class AlertTests(CloudFixture cloud)
         Assert.Equal(0, await OpenAsync(user));
     }
 
+    private async Task<(HttpClient User, string Email, SimulatedDevice Card, string Id)> MeasuringAsync(int minutes)
+    {
+        var email = NewEmail();
+        var user = await cloud.NewUserAsync(email);
+        var access = await DeviceAsync(user, await PlaceAsync(user), "Chambre froide");
+        await RuleAsync(user, new("Trop chaud", null, access.DeviceId, AlertKind.Measure, "temperature", Comparison.Above, 8, minutes));
+        // La règle existait avant la coupure.
+        await cloud.QueryAsync(db => db.AlertRules.IgnoreQueryFilters().Where(r => r.DeviceId == access.DeviceId)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.CreatedAt, DateTimeOffset.UtcNow.AddDays(-1))));
+        var card = cloud.Connectable(access);
+        await card.ConnectAsync();
+        await CloudFixture.UntilAsync(() => OnlineAsync(user, access.DeviceId), "le passage en ligne");
+        return (user, email, card, access.DeviceId);
+    }
+
+    private Task StoredAsync(string device, int count) => CloudFixture.UntilAsync(
+        async () => await cloud.QueryAsync(db => db.Measurements.IgnoreQueryFilters().CountAsync(m => m.DeviceId == device)) >= count, "les mesures rangées");
+
+    [Fact]
+    public async Task Une_pointe_revenue_a_la_normale_entre_deux_passages_previent_une_fois()
+    {
+        var (user, email, card, id) = await MeasuringAsync(0);
+        await using var _ = card;
+        var now = DateTimeOffset.UtcNow;
+        await card.MeasureAsync(new() { ["temperature"] = 9.2 }, at: now.AddSeconds(-20));
+        await card.MeasureAsync(new() { ["temperature"] = 4.1 }, at: now.AddSeconds(-10));
+        await StoredAsync(id, 2);
+        await RunAsync(now.AddSeconds(5));
+        var alert = Assert.Single(await AlertsAsync(user));
+        Assert.Equal((9.2, alert.OpenedAt), (alert.Value, alert.ClosedAt));
+        var mail = AlertTo(email)!;
+        Assert.Contains("montée un instant à 9,2", mail.Content.Paragraphs[1]);
+        Assert.Equal(2, mail.Content.Paragraphs.Length);
+
+        // La même, revue au passage suivant, ou une autre juste après : rien de plus.
+        await card.MeasureAsync(new() { ["temperature"] = 9.6 }, at: now);
+        await card.MeasureAsync(new() { ["temperature"] = 4 }, at: now.AddSeconds(1));
+        await StoredAsync(id, 4);
+        await RunAsync(now.AddSeconds(15));
+        await RunAsync(now.AddSeconds(25));
+        Assert.Equal(9.6, Assert.Single(await AlertsAsync(user)).Value);
+    }
+
+    [Fact]
+    public async Task Une_pointe_ne_previent_pas_une_regle_qui_attend_que_ca_dure()
+    {
+        var (user, _, card, id) = await MeasuringAsync(10);
+        await using var _ = card;
+        await card.MeasureAsync(new() { ["temperature"] = 9.2 }, at: DateTimeOffset.UtcNow.AddSeconds(-20));
+        await card.MeasureAsync(new() { ["temperature"] = 4.1 });
+        await StoredAsync(id, 2);
+        await RunAsync(DateTimeOffset.UtcNow);
+        Assert.Empty(await AlertsAsync(user));
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(0)]
+    public async Task Apres_une_coupure_un_seul_message_dit_ce_qui_s_est_passe(int minutes)
+    {
+        var (user, email, card, id) = await MeasuringAsync(minutes);
+        await using var _ = card;
+        var start = DateTimeOffset.UtcNow.AddHours(-6);
+        double[] night = [4, 9, 11.3, 9, 5, 4, 4, 4, 4, 4, 4, 9, 9, 9, 4, 4];
+        for (var i = 0; i < night.Length; i++) await card.MeasureAsync(new() { ["temperature"] = night[i] }, at: start.AddMinutes(5 * i));
+        await StoredAsync(id, night.Length);
+
+        // D'autres peuvent encore arriver : rien n'est conclu.
+        await RunAsync(DateTimeOffset.UtcNow);
+        Assert.Empty(await AlertsAsync(user));
+
+        await RunAsync(DateTimeOffset.UtcNow.AddMinutes(2));
+        await RunAsync(DateTimeOffset.UtcNow.AddMinutes(3));
+        var alerts = await AlertsAsync(user);
+        Assert.Equal(2, alerts.Count);
+        var longest = alerts.Single(a => a.Value == 11.3);
+        Assert.Equal((start.AddMinutes(5), start.AddMinutes(20)), (longest.Since, longest.ClosedAt!.Value), new Near());
+        Assert.Equal(0, await OpenAsync(user));
+        Assert.Single(cloud.Mails.AllTo(email), m => m.Subject.StartsWith("Alerte"));
+        Assert.Contains("jusqu'à 11,3", AlertTo(email)!.Content.Paragraphs[1]);
+        Assert.Contains("C'est arrivé 2 fois", AlertTo(email)!.Content.Paragraphs[1]);
+        Assert.False(await cloud.QueryAsync(db => db.LateReadings.IgnoreQueryFilters().AnyAsync(l => l.DeviceId == id)));
+        await CloudFixture.UntilAsync(async () => await cloud.QueryAsync(db => db.ReadingHours.IgnoreQueryFilters().Where(h => h.DeviceId == id).SumAsync(h => h.Late)) == night.Length, "le compte des mesures en retard");
+    }
+
+    [Fact]
+    public async Task Apres_une_coupure_ce_qui_dure_encore_s_ouvre_avec_son_vrai_debut()
+    {
+        var (user, _, card, id) = await MeasuringAsync(30);
+        await using var _ = card;
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        for (var i = 0; i < 13; i++) await card.MeasureAsync(new() { ["temperature"] = i < 2 ? 4 : 9 }, at: start.AddMinutes(5 * i));
+        await StoredAsync(id, 13);
+        await RunAsync(DateTimeOffset.UtcNow.AddMinutes(2));
+        var alert = Assert.Single(await AlertsAsync(user, open: true));
+        Assert.Equal((start.AddMinutes(10), start.AddMinutes(10)), (alert.Since, alert.Since), new Near());
+    }
+
+    private sealed class Near : IEqualityComparer<(DateTimeOffset, DateTimeOffset)>
+    {
+        public bool Equals((DateTimeOffset, DateTimeOffset) a, (DateTimeOffset, DateTimeOffset) b) =>
+            (a.Item1 - b.Item1).Duration() < TimeSpan.FromMilliseconds(5) && (a.Item2 - b.Item2).Duration() < TimeSpan.FromMilliseconds(5);
+        public int GetHashCode((DateTimeOffset, DateTimeOffset) x) => 0;
+    }
+
     [Fact]
     public async Task Un_appareil_qui_arrive_en_ligne_previent_puis_l_alerte_se_ferme_seule()
     {

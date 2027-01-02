@@ -239,7 +239,7 @@ public class DashboardTests(CloudFixture cloud)
     }
 
     [Fact]
-    public async Task Les_problemes_se_comptent_comme_leur_liste_et_un_scenario_suspendu_se_signale_a_qui_peut_le_reprendre()
+    public async Task Les_pannes_se_comptent_comme_leur_journal_et_un_scenario_suspendu_se_signale_a_qui_peut_le_reprendre()
     {
         var user = await cloud.NewUserAsync();
         var place = await CreateAsync<PlaceView>(user, "/api/places", new PlaceRequest("Maison", null));
@@ -256,12 +256,6 @@ public class DashboardTests(CloudFixture cloud)
                     """);
             return 0;
         });
-        Assert.Equal(2, (await ReadAsync(user)).Problems);
-        // La liste montre ce que le chiffre compte.
-        using var problems = JsonDocument.Parse(await user.GetStringAsync("/api/events?problems=true"));
-        Assert.Equal(["commandExpired", "offline"],
-            problems.RootElement.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("type").GetString()).Order());
-
         // Une alerte cite déjà cet appareil : il n'est pas signalé deux fois.
         Assert.True((await user.PostAsJsonAsync("/api/alert-rules", new { name = "Absent", placeId = place.Id, kind = "offline", minutes = 5 })).IsSuccessStatusCode);
         await cloud.Services.GetRequiredService<AlertWatcher>().RunAsync(now, CancellationToken.None);

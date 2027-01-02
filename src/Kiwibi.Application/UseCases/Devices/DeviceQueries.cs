@@ -257,7 +257,7 @@ public sealed class GetMeasurementsHandler(KiwibiDbContext db, CurrentAccount ac
         var from = DateTimeOffset.UtcNow.AddHours(-query.Hours);
         return await db.Database.SqlQuery<MeasurePoint>($"""
             SELECT date_bin({step}, "At", TIMESTAMPTZ '2025-01-01 00:00:00Z') AS "At",
-                   avg("Value") AS "Average", min("Value") AS "Min", max("Value") AS "Max"
+                   avg("Value") AS "Average", min(coalesce("Low", "Value")) AS "Min", max(coalesce("High", "Value")) AS "Max"
             FROM "Measurements"
             WHERE "AccountId" = {account.Id} AND "DeviceId" = {query.DeviceId}
               AND "Metric" = {query.Metric} AND "At" >= {from}

@@ -7,6 +7,7 @@ The page is split into sections.
 ## Profile and security
 
 - **Profile**: your name, and the **account name** for the super administrator. The email address is changed with **Change**: Kiwibi sends a confirmation link to the new address and lets the old one know.
+- **Logo on your reports** (super administrator only): it replaces Kiwibi's on the first page of PDF reports. A PNG or JPEG file works; a light logo is placed straight on the blue background, others on a white plate.
 - **Display**: what makes the screen easier to read. **Text size** (normal, large or extra large), **Contrast** (normal or high) and **Colors** (light, dark or same as device). These choices are kept on the device in your hand: your phone and your computer can be set differently.
 
 - **Password**, **Two-factor authentication**, **Passkeys** and **Signed-in browsers**: see Creating your account.

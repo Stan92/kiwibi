@@ -80,6 +80,22 @@ The gray band behind temperature or humidity shows what is **usual** in your hom
 
 For a **battery** that is running down, Kiwibi tells how long until it is empty, based on the same device's last full discharge. The forecast is dotted on the chart, and **Notify me before** prepares the alert rule. Until it has seen a full discharge, down to 5%, it says so.
 
+Below the chart, a sentence says whether **readings are missing**. Periods without readings are striped: touch them to see when, and why if Kiwibi knows. **View** opens **Readings kept**: how many readings, what is missing, and the device's rhythm, over 24 hours, 7 days or 30 days. A new device must first send about twenty readings: before that, Kiwibi doesn't know its rhythm and says nothing.
+
+A **very short spike** is not lost: for each minute, Kiwibi keeps the lowest and the highest value.
+
+**Export** prepares a file to download.
+
+1. Check the readings, and add other devices if needed: ten at most in one file.
+2. Pick the period: **7 days**, **Last month** or **Two dates**, up to one year.
+3. Choose the file: **Excel**, **PDF report**, or **CSV** for other software.
+4. For Excel and CSV, pick **All readings** or **One row per hour** (the average, the lowest and the highest).
+5. Tap **Download**.
+
+The **PDF report** is made to be read or printed. The first page gives the key points: the time spent within limits, the days to look at, what is missing. Each measurement then has its own page, with its charts and the list of its excursions. The limits are the thresholds of your alerts; without an alert on a threshold, the report only shows the readings. It holds forty measurements at most, and says so if it leaves some out. The super administrator can put their own logo on it. This report shows the readings received: it is not a certificate.
+
+The Excel file has two sheets: **Readings**, and **What's missing**, with the times of each gap. Beyond one million rows, Kiwibi makes a CSV, because Excel couldn't open it all. You can also ask Kiwa for the Excel file, except for confidential readings.
+
 **Show values** shows the same figures as a table. The chart updates by itself.
 
 Below the readings, **Status** sums up the board's health when it reports it: disconnections, time online, Wi-Fi signal, last start.
@@ -95,13 +111,14 @@ Photos are deleted automatically after a delay set by whoever hosts Kiwibi.
 
 ### Log
 
-What happened to the device, in three tabs:
+What happened to the device, in four tabs:
 
 - **Events**: door opened, motion, going online or offline, command finished…
+- **Faults**: when it wasn't working, why and for how long. It is the fault log, limited to this device.
 - **Sent commands**: each command, who sent it, its result and its date. A command for a while reads "For 1 h"; going back reads "End of duration".
 - **Settings** (administrators and super administrator): what was changed on the device in Kiwibi, by whom (a person, the assistant, Kiwibi support…) and when. See also the settings history.
 
-The first two can be filtered by type and by **Period**. **Show all** removes the filters.
+**Events**, **Faults** and **Sent commands** can be filtered by type and by **Period**. **Show all** removes the filters.
 
 ### Alerts
 

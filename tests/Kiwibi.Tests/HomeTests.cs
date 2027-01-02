@@ -139,6 +139,24 @@ public sealed class HomeTests(CloudFixture cloud) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Deux_maisons_coupees_en_meme_temps_emmenent_chacune_leurs_appareils()
+    {
+        List<(Home Home, string Plug)> both = [];
+        for (var i = 0; i < 2; i++)
+        {
+            var home = await ReadyAsync();
+            await home.SayAsync("Prise bureau", """{"state":"OFF"}""");
+            var plug = await home.AddAsync(Plug);
+            await UntilAsync(() => home.DeviceAsync(plug), d => d.Online);
+            both.Add((home, plug));
+        }
+        var ids = both.ConvertAll(b => b.Home.Id);
+        await cloud.QueryAsync(db => db.Devices.IgnoreQueryFilters().Where(d => ids.Contains(d.Id)).ExecuteUpdateAsync(s => s.SetProperty(d => d.Online, false)));
+        await cloud.Services.GetRequiredService<HomeReader>().RunAsync(default);
+        foreach (var (home, plug) in both) Assert.False((await home.DeviceAsync(plug)).Online);
+    }
+
+    [Fact]
     public async Task Une_maison_coupee_ne_fait_qu_une_alerte()
     {
         var home = await ReadyAsync();

@@ -20,6 +20,8 @@ export interface Sensor {
   unused: boolean;
   /** Ses messages du jour ont rempli sa place : les suivants ne sont pas gardés avant demain. */
   full: boolean;
+  /** En service, il envoie trop aujourd'hui : un message par minute est gardé jusqu'à demain. */
+  thinned: boolean;
   /** Permis de la commander. Null : pas un modèle que Kiwibi sait commander. */
   commanded: boolean | null;
 }
