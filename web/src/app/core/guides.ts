@@ -727,7 +727,7 @@ export const guides: Guide[] = [
     question: ready, unsure: readyUnsure,
   },
   {
-    code: 'camera', name: mark('Caméra IP'), scheme: 'camera', ways: cameraWays,
+    code: 'camera', name: mark('Caméra IP'), scheme: 'camera', film: 27, ways: cameraWays,
     intro: mark("Quelqu'un passe devant la caméra, et sa photo arrive dans Kiwibi. La caméra ne sait pas parler à Kiwibi toute seule : un petit ordinateur, chez vous, la regarde et envoie les photos."),
     question: ready, unsure: readyUnsure,
   },
@@ -737,7 +737,7 @@ export const guides: Guide[] = [
     intro: mark("La tablette montre un tableau de bord que vous composez. Elle a son propre accès : depuis elle, rien d'autre de votre compte ne s'ouvre."),
   },
   {
-    code: 'computer', name: mark('Petit ordinateur (Raspberry Pi)'), scheme: 'hub', ways: piWays,
+    code: 'computer', name: mark('Petit ordinateur (Raspberry Pi)'), scheme: 'hub', film: 28, ways: piWays,
     end: '/help',
     intro: mark("Certains appareils ne savent pas parler à Kiwibi tout seuls : les ampoules Zigbee, les caméras, les machines Modbus. Un petit ordinateur, toujours allumé chez vous, fait le lien. Il se prépare une seule fois, sans écran ni clavier."),
   },

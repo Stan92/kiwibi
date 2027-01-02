@@ -160,7 +160,7 @@ test('un guide à un seul chemin ne pose pas de question', async ({ page }, info
   await expect(page.locator('video')).toHaveCount(0);
   await page.getByRole('button', { name: /^Voir en vidéo/ }).click();
   await expect(page.locator('video')).toHaveAttribute('src', 'films/card-fr.mp4?ngsw-bypass');
-  for (const code of ['zigbee', 'plug', 'sensor', 'card', 'machine', 'wall'])
+  for (const code of ['zigbee', 'plug', 'sensor', 'card', 'machine', 'wall', 'camera', 'computer'])
     for (const language of ['fr', 'en']) {
       const film = await page.request.get(`/films/${code}-${language}.mp4`, { headers: { Range: 'bytes=0-99' } });
       expect([film.status(), film.headers()['content-type']]).toEqual([206, 'video/mp4']);
