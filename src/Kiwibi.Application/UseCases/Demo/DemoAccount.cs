@@ -154,6 +154,7 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
         await Erase(db.ScenarioRuns);
         await Erase(db.ScheduleRuns);
         await Erase(db.Favorites);
+        await Erase(db.PersonalHomes);
         await Erase(db.ModeChanges);
         await Erase(db.PlaceModes);
         await Erase(db.Scenarios);
@@ -217,10 +218,10 @@ public sealed class DemoAccount(IServiceScopeFactory scopes, DemoSettings settin
                 null, s.Name, cards[s.Card], s.Kind, s.Signal, null, null, 0, null,
                 [.. s.Steps.Select(step => step.Message is { } text ? new ScenarioStep(null, null, null, new(null, text)) : new ScenarioStep(cards[step.Card!], step.Type, step.Data))], null, true), stop));
         foreach (var f in seed.Favorites)
-            Note(logger, f.Type, await services.GetRequiredService<ICommandHandler<AddFavorite, Done>>().HandleAsync(new AddFavorite(cards[f.Card], f.Type, null), stop));
+            Note(logger, f.Type, await services.GetRequiredService<ICommandHandler<AddFavorite, FavoriteAdded>>().HandleAsync(new AddFavorite(cards[f.Card], f.Type, null), stop));
     }
 
-    private static void Note(ILogger logger, string what, Result<Done> result)
+    private static void Note<T>(ILogger logger, string what, Result<T> result)
     {
         if (result.Error is { } error) logger.LogInformation("Démonstration : « {What} » sauté ({Reason})", what, error.Message.ToString());
     }

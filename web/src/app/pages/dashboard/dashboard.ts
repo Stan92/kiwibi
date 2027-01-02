@@ -1,74 +1,46 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Catalog } from '../../core/catalog';
-import { Clock } from '../../core/clock';
-import { describe } from '../../core/events';
-import { time } from '../../core/format';
-import { Home } from '../../core/home';
-import { latest } from '../../core/latest';
-import { DeviceEvent, Page } from '../../core/models';
+import { Favorites } from '../../core/favorites';
 import { Park } from '../../core/park';
-import { refreshOnChange, reloader } from '../../core/refresh';
+import { QuickOrders } from '../../core/quick-orders';
+import { refreshOnChange } from '../../core/refresh';
 import { Session } from '../../core/session';
-import { t } from '../../core/translation';
-import { SceneList } from '../scenes/scene-list';
 import { Band } from '../../shared/band';
-import { EventList } from '../../shared/event-list';
 import { PauseBand } from '../../shared/pause-band';
 import { AbsenceCard } from './absence-card';
-import { FavoriteList } from './favorite-list';
+import { ArrangeInvite } from './arrange-invite';
 import { FirstStepsCard } from './first-steps';
-import { ModeList } from './mode-list';
+import { HomeBoard } from './home-board';
+import { HomeEditor } from './home-editor';
+import { HomeGrid } from './home-grid';
 import { QuestionList } from './question-list';
-import { RoomCards } from './room-cards';
 import { UnusualCard } from './unusual-card';
 import { WatchCard } from './watch-card';
 
-/** L'accueil : ce qui demande de l'attention, ses favoris, ses pièces, et ce qui s'est passé aujourd'hui. */
+/** L'accueil : ce qui demande de l'attention, toujours en haut, puis les widgets que chacun choisit. */
 @Component({
-  imports: [AbsenceCard, Band, EventList, FavoriteList, FirstStepsCard, ModeList, PauseBand, QuestionList, RoomCards, RouterLink, SceneList, TranslatePipe, UnusualCard, WatchCard],
+  imports: [AbsenceCard, ArrangeInvite, Band, FirstStepsCard, HomeEditor, HomeGrid, PauseBand, QuestionList, TranslatePipe, UnusualCard, WatchCard],
+  providers: [HomeBoard, QuickOrders],
   templateUrl: './dashboard.html',
 })
 export class Dashboard {
-  private readonly catalog = inject(Catalog);
-  private readonly clock = inject(Clock);
+  private readonly favorites = inject(Favorites);
+  protected readonly board = inject(HomeBoard);
   protected readonly park = inject(Park);
   protected readonly session = inject(Session);
 
-  private readonly homeResource = httpResource<Home>(() => '/api/dashboard');
-  protected readonly home = latest(this.homeResource);
-  /** Une relecture demandée pendant une autre est refaite ensuite : les premiers pas suivent chaque étape. */
-  private readonly reloadHome = reloader(this.homeResource);
-  /** Minuit, à l'heure de la personne : la page laissée ouverte change de jour toute seule. */
-  private readonly today = computed(() => new Date(this.clock.now()).setHours(0, 0, 0, 0));
-  private readonly eventsResource = httpResource<Page<DeviceEvent>>(() => ({
-    url: '/api/events', params: { page: 1, size: 10, from: new Date(this.today()).toISOString() },
-  }));
-  protected readonly events = latest(this.eventsResource);
-  protected readonly failed = computed(() => this.park.failed() || !!this.homeResource.error() || !!this.eventsResource.error());
-  protected readonly unfolded = signal(false);
-
+  protected readonly home = this.board.home;
+  protected readonly failed = computed(() => this.park.failed() || this.board.failed());
   protected readonly firstSteps = computed(() => this.home()?.firstSteps ?? null);
-  /** « Dernier : Porte d'entrée, Ouverte, 08:12 ». */
-  protected readonly last = computed(() => {
-    const [event] = this.events()?.items ?? [];
-    return event
-      ? t('Dernier : {{name}}, {{what}}, {{time}}', { name: event.deviceName, what: describe(event, this.catalog.of(event.deviceId)).text, time: time(event.at) })
-      : t("Rien pour l'instant.");
-  });
 
   constructor() {
-    refreshOnChange(() => {
-      this.reloadHome();
-      this.eventsResource.reload();
-    });
+    refreshOnChange(this.board.reload);
+    refreshOnChange(this.board.reloadEvents);
+    refreshOnChange(() => this.favorites.list.reload(), 1000);
   }
 
   protected reload(): void {
     this.park.reload();
-    this.reloadHome();
-    this.eventsResource.reload();
+    this.board.reload();
   }
 }

@@ -51,6 +51,7 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
     public DbSet<DeviceCommand> Commands => Set<DeviceCommand>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<PersonalHome> PersonalHomes => Set<PersonalHome>();
     public DbSet<Scenario> Scenarios => Set<Scenario>();
     public DbSet<Scene> Scenes => Set<Scene>();
     public DbSet<PlaceMode> PlaceModes => Set<PlaceMode>();
@@ -934,6 +935,16 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.HasOne<AppUser>().WithMany().HasForeignKey(f => f.UserId);
             // Supprimer l'appareil supprime les favoris qui le visent.
             e.HasOne(f => f.Device).WithMany().HasForeignKey(f => f.DeviceId);
+        });
+        builder.Entity<PersonalHome>(e =>
+        {
+            Owned(e);
+            e.HasKey(h => new { h.AccountId, h.UserId });
+            e.HasQueryFilter(h => h.AccountId == AccountId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(h => h.UserId);
+            e.Property(h => h.Layout).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, WidgetJson),
+                text => JsonSerializer.Deserialize<Kiwibi.Core.Home.HomeLayout>(text, WidgetJson)!);
         });
 
         builder.Entity<PushSubscription>(e =>

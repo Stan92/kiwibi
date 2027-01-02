@@ -4,7 +4,7 @@ A scene sets several lights and devices in a place, in one tap: "Movie night" di
 
 ## Create a scene
 
-An administrator creates them on the Home page, in the **Scenes** section.
+An administrator creates them in **Automations**, on the **Scenes** tab. As long as there are none, a tile on the Home page offers it too.
 
 1. First set the room the way you like it: Kiwibi picks up the current settings.
 2. Choose **Create a scene**, then check the devices. Lights and plugs come first; volume and the rest are under **Other settings**. **Continue**.
@@ -15,7 +15,7 @@ Only settings whose value the device reports can be part of a scene: that is wha
 
 ## Run it
 
-Tap its tile on the Home page. Anyone who can see the place can do it, even a regular user.
+Tap its tile on the Home page, or choose it in **Automations**, on the **Scenes** tab. Anyone who can see the place can do it, even a regular user.
 
 A window shows the result, device by device: **Done**, **It was already like this**, or why it failed. An unreachable device doesn't stop the others, and nothing is sent to it later.
 

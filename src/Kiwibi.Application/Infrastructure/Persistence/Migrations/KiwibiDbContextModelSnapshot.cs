@@ -1756,6 +1756,25 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.ToTable("Passes");
                 });
 
+            modelBuilder.Entity("Kiwibi.Application.Domain.PersonalHome", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("AccountId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PersonalHomes");
+                });
+
             modelBuilder.Entity("Kiwibi.Application.Domain.Photo", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -4154,6 +4173,21 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Kiwibi.Application.Domain.Pass", b =>
+                {
+                    b.HasOne("Kiwibi.Application.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Kiwibi.Application.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kiwibi.Application.Domain.PersonalHome", b =>
                 {
                     b.HasOne("Kiwibi.Application.Domain.Account", null)
                         .WithMany()

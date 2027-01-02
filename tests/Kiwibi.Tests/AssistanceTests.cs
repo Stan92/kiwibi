@@ -158,6 +158,10 @@ public class AssistanceTests(CloudFixture cloud)
         await StatusAsync(HttpStatusCode.OK, helper.GetAsync($"/api/devices/{device.DeviceId}"));
         foreach (var refused in new[] { "/api/users", "/api/sign-ins", "/api/me/assistance", "/api/me/sessions", "/api/ai/keys", $"/api/devices/{device.DeviceId}/photos" })
             await StatusAsync(HttpStatusCode.Forbidden, helper.GetAsync(refused));
+        // L'accueil que le client s'est composé est à lui : le collaborateur voit celui d'origine, et n'y touche pas.
+        await StatusAsync(HttpStatusCode.NoContent, boss.PutAsJsonAsync("/api/me/home", new { widgets = new[] { new { kind = "today", size = 2 } } }));
+        Assert.Contains("\"layout\":null", await helper.GetStringAsync("/api/dashboard"));
+        await StatusAsync(HttpStatusCode.Forbidden, helper.DeleteAsync("/api/me/home"));
         // Sans les modifications, rien ne change.
         await StatusAsync(HttpStatusCode.Forbidden, helper.PutAsJsonAsync($"/api/places/{place.Id}", new PlaceRequest("Atelier", null)));
 

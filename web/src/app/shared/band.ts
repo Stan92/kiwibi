@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
     <div class="kb-band">
       <h1>{{ heading() }}</h1>
       <!-- Sur téléphone, il ne répète pas le titre : seul reste le retour à la page parente. -->
+      @if (crumbs()) {
       <nav [attr.aria-label]="'Fil d\\'Ariane' | translate" [class.kb-crumb-back]="!!parent()">
         <ol class="breadcrumb">
           <li class="breadcrumb-item"><a routerLink="/">{{ home() }}</a></li>
@@ -19,6 +20,7 @@ import { RouterLink } from '@angular/router';
           <li class="breadcrumb-item active" aria-current="page">{{ heading() }}</li>
         </ol>
       </nav>
+      }
       <!-- Un geste qui vaut pour toute la page. -->
       <ng-content />
     </div>
@@ -29,4 +31,6 @@ export class Band {
   readonly parent = input<{ name: string; link: string; params?: Record<string, string | undefined> }>();
   /** Le premier maillon du fil d'Ariane. */
   readonly home = input('Kiwibi');
+  /** Faux : pas de fil d'Ariane. L'accueil n'est sous aucune page, son bouton prend la place. */
+  readonly crumbs = input(true);
 }

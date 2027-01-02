@@ -20,6 +20,8 @@ describe('accueil', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    // Absents du navigateur simulé : la largeur reste celle de la fenêtre, et rien n'attend d'être à l'écran.
+    for (const name of ['ResizeObserver', 'IntersectionObserver']) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
     noted.set(0);
     TestBed.configureTestingModule({
       providers: [
@@ -27,7 +29,7 @@ describe('accueil', () => {
         provideTestTranslation(),
         { provide: Live, useValue: { changes: signal(0) } },
         { provide: Visits, useValue: { noted } },
-        { provide: Session, useValue: { canManage: () => true, isSuper: () => true, signedIn: () => true, profile: signal({} as Profile) } },
+        { provide: Session, useValue: { canManage: () => true, isSuper: () => true, signedIn: () => true, assistance: () => null, profile: signal({} as Profile) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -41,7 +43,7 @@ describe('accueil', () => {
     fixture.detectChanges();
   };
   const nothing = { alerts: [], offline: [], batteries: [], scenarios: [] };
-  const answer = async (places: object[], home: object, rooms: object[] = []) => {
+  const answer = async (places: object[], home: object, rooms: object[] = [], favorites: object[] = [], scenes: object[] = []) => {
     await tick();
     http.expectOne('/api/places').flush(places);
     http.expectOne((r) => r.url === '/api/catalog').flush({
@@ -51,11 +53,13 @@ describe('accueil', () => {
       ] }],
     });
     http.expectOne('/api/dashboard').flush({ expected: 0, answering: 0, watch: nothing, rooms: [], problems: 0, unusual: [], firstSteps: null, ...home });
-    http.expectOne((r) => r.url === '/api/events').flush({ items: [], total: 0, number: 1, size: 10 });
-    for (let turn = 0; turn < 2; turn++) {
+    for (let turn = 0; turn < 3; turn++) {
       await tick();
       // Les favoris et les pièces ne sont lus que s'il y a des appareils.
-      for (const request of http.match('/api/favorites')) request.flush([]);
+      for (const request of http.match('/api/favorites')) request.flush(favorites);
+      for (const request of http.match('/api/modes')) request.flush([]);
+      for (const request of http.match('/api/scenes')) request.flush(scenes);
+      for (const request of http.match((r) => r.url === '/api/events')) request.flush({ items: [], total: 0, number: 1, size: 3 });
       for (const request of http.match('/api/rooms')) request.flush(rooms);
     }
     await tick();
@@ -101,10 +105,8 @@ describe('accueil', () => {
     expect(page.textContent).toContain('Tout va bien');
     expect(page.textContent).toContain('2 sur 3 appareils répondent. Aucune alerte.');
     expect(texts('.kb-room-head strong')).toEqual(['Bureau', 'Salon', 'Sans affectation', 'Agence']);
-    // Un lieu sans pièce ne se range pas sous le nom d'un autre.
-    expect(texts('kiwibi-room-cards h3')).toEqual(['Maison', 'Autres lieux']);
-    // Une mesure ancienne porte son âge.
-    expect(texts('.kb-room-readings').slice(0, 2)).toEqual(['Température 20,4 °C', 'Température 18,2 °C il y a 3 h']);
+    // Plusieurs lieux : chaque pièce dit le sien.
+    expect(texts('.kb-room-readings').slice(0, 3)).toEqual(['Maison Température 20,4 °C', 'Maison Température 18,2 °C il y a 3 h', 'Maison']);
     const lit = page.querySelector<HTMLInputElement>('.kb-room-thing input')!;
     expect([lit.checked, lit.getAttribute('aria-label')]).toEqual([true, 'Lampe : marche ou arrêt']);
     expect(page.querySelector('.kb-arrange')).toBeNull();
@@ -161,6 +163,40 @@ describe('accueil', () => {
     const battery = (name: string, hours: number | null) => ({ deviceId: name, name, placeId: 'p1', percent: 12, hours });
     await answer([place('p1', 'Maison')], { expected: 3, answering: 3, watch: { ...nothing, batteries: [battery('Porte', null), battery('Montre', 1.8), battery('Radio', 0)] } });
     expect(texts('.kb-state-card li strong')).toEqual(['Batterie faible : Porte', 'Montre : batterie vide dans environ 2 heures', 'Radio : batterie presque vide']);
+  });
+
+  it("montre l'accueil composé, et garde ce que l'on change dans « Personnaliser »", async () => {
+    const light = { id: 'd1', deviceId: 'd1', deviceName: 'Lampe', placeId: 'p1', online: true, contractAt: null, state: { switch: 'on' }, type: 'switch', elementId: null, element: null, kind: { category: 'light', icon: 'bi-lightbulb', color: 'switch' } };
+    const scene = (id: string, name: string) => ({ id, placeId: 'p1', name, icon: 'film', steps: [], backUntil: null });
+    const layout = { widgets: [{ kind: 'scene', size: 2, id: 's2' }, { kind: 'scene', size: 1, id: 'partie' }], follows: ['favorites'] };
+    await answer([place('p1', 'Maison')], { expected: 1, answering: 1, layout }, [], [light], [scene('s1', 'Film'), scene('s2', 'Nuit')]);
+    const names = () => [...page.querySelectorAll('.kb-board > li')].map((li) => li.getAttribute('aria-label'));
+    // L'ambiance retirée n'y est pas, le favori suivi arrive à la fin.
+    expect(names()).toEqual(['Nuit', 'Lampe : Marche ou arrêt']);
+    expect(texts('.kb-board-legend li')).toEqual(['Maison et ambiances', 'Appareils']);
+
+    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent!.includes(text))!;
+    button('Personnaliser').click();
+    await tick();
+    for (const request of http.match('/api/map/devices')) request.flush([]);
+    await tick();
+    page.querySelectorAll('.kb-board.editing .kb-grip')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    await tick();
+    expect(names()).toEqual(['Lampe : Marche ou arrêt', 'Nuit']);
+    button('Terminé').click();
+    const put = http.expectOne({ method: 'PUT', url: '/api/me/home' });
+    expect(put.request.body).toEqual({ widgets: [{ kind: 'favorite', size: 1, id: 'd1' }, { kind: 'scene', size: 2, id: 's2' }], follows: ['favorites'] });
+    put.flush(null);
+    await tick();
+    expect(names()).toEqual(['Lampe : Marche ou arrêt', 'Nuit']);
+
+    button('Personnaliser').click();
+    await tick();
+    button("Revenir à l'accueil d'origine").click();
+    await tick();
+    expect(names()).toEqual(['Film', 'Nuit', 'Lampe : Marche ou arrêt', "Aujourd'hui"]);
+    button('Terminé').click();
+    http.expectOne({ method: 'DELETE', url: '/api/me/home' }).flush(null);
   });
 
   it('propose de ranger, une fois', async () => {

@@ -1,0 +1,227 @@
+// L'accueil en widgets : une grille de deux ou quatre colonnes, sans vide. Le liseré de chaque widget dit ce qu'il est.
+
+.kb-tile, .kb-board-legend > li, .kb-board-choice {
+  &.house { --hue: var(--kb-family-house); }
+  &.thing { --hue: var(--kb-family-thing); }
+  &.room { --hue: var(--kb-family-room); }
+  &.info { --hue: var(--kb-family-info); }
+}
+
+kiwibi-home-grid, kiwibi-home-editor { display: block; min-width: 0; }
+kiwibi-home-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+
+.kb-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  // Deux rangées pour un petit widget ; la hauteur d'une rangée est aussi dans home-grid.ts.
+  grid-auto-rows: minmax(3.75rem, auto);
+  gap: .875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &.narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+}
+
+.kb-tile {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 3px solid var(--hue);
+
+  // Le contenu remplit le widget, même étiré.
+  > * { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+  small { color: var(--kb-muted); font-size: .8125rem; line-height: 1.35; }
+  :focus-visible { outline-offset: -2px; }
+
+  // « … ici » : un nom long passe à la ligne, il ne pousse pas ses voisins.
+  .what { min-width: 0; margin-top: auto; overflow-wrap: anywhere; line-height: 1.3; }
+  .what > * { display: block; }
+}
+.kb-tile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--kb-tint);
+  color: var(--kb-link);
+  font-size: 1.25rem;
+
+  &.lit { color: var(--kb-on-lamp); box-shadow: inset 0 0 0 1px var(--kb-shadow-soft); }
+  &.lit.on-dark { color: var(--kb-on-lamp-dark); }
+}
+// Une ambiance : son icône et le signe « lancer » en haut, son nom en bas. Toute la tuile se touche.
+.kb-tile-press {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  gap: .5rem;
+  padding: .75rem .875rem;
+  border: 0;
+  background: none;
+  color: var(--kb-text);
+  text-align: left;
+
+  &:hover { background: var(--kb-tint); }
+  .what { grid-column: 1 / -1; align-self: end; }
+}
+.kb-tile-go { color: var(--kb-link); font-size: 1.375rem; line-height: 1; }
+.kb-tile.new-scene { border: 1px dashed var(--kb-muted); border-top: 3px solid var(--hue); background: none; box-shadow: none; }
+.kb-tile > .kb-scene-new { flex-direction: row; align-items: center; border: 0; border-radius: 0; }
+
+// Un favori : même dessin, l'interrupteur à la place du signe « lancer ».
+.kb-tile-act {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: .5rem;
+  padding: .75rem .875rem;
+
+  .what { grid-column: 1 / -1; align-self: end; }
+  &.off .kb-tile-icon { opacity: .55; }
+  .form-switch { min-height: 2.5rem; display: flex; align-items: center; }
+  .form-switch .form-check-input { float: none; margin: 0; }
+}
+.kb-tile-body { padding: 0 .875rem .75rem; }
+
+.kb-tile.mode {
+  .kb-modes { flex: 1; padding: .75rem .875rem 0; }
+  .kb-modes button { min-width: 0; overflow-wrap: anywhere; }
+}
+.kb-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .125rem 1rem;
+  padding: .5rem .875rem .625rem;
+  color: var(--kb-muted);
+  font-size: .875rem;
+}
+.kb-tile.today .kb-tile-foot { margin-top: auto; }
+.kb-tile-head {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .625rem 1rem .25rem;
+  > .bi { color: var(--kb-link); font-size: 1.125rem; }
+}
+.kb-tile-empty { margin: 0; padding: .25rem 1rem; color: var(--kb-muted); }
+.kb-tile-wait { min-height: 6rem; }
+
+.kb-tile-title {
+  padding: .625rem .875rem .25rem;
+  color: var(--kb-muted);
+  font-size: .875rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  b { color: var(--kb-text); }
+}
+a.kb-tile-title, .kb-tile-photo { text-decoration: none; &:hover { text-decoration: underline; } }
+.kb-tile-value {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-inline: .875rem;
+  font: 600 2rem/1.1 var(--kb-display);
+  font-variant-numeric: tabular-nums;
+  .bi { color: var(--kb-link); font-size: 1.75rem; }
+}
+.kb-tile.value small, .kb-tile.weather small, .kb-tile.photo small { padding: 0 .875rem .625rem; }
+
+// La courbe et la photo prennent la place qu'on leur laisse, sans jamais l'agrandir.
+.kb-tile.chart kiwibi-chart { flex: 1; display: flex; min-height: 9.5rem; padding: .25rem .5rem .5rem; }
+.kb-tile.chart .kb-chart { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.kb-tile.chart .kb-chart svg { position: absolute; }
+.kb-tile-photo { flex: 1; display: flex; flex-direction: column; }
+.kb-tile-photo kiwibi-photo { position: relative; flex: 1; min-height: 11rem; aspect-ratio: auto; border-radius: 0; }
+.kb-tile-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kb-tile-map { flex: 1; display: flex; }
+// Toucher la carte l'ouvre en grand : rien ne se touche dedans.
+.kb-tile-map .kb-map { flex: 1; height: auto; min-height: 11rem; border-radius: 0; pointer-events: none; }
+
+.kb-board-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .375rem 1.25rem;
+  margin: 1.125rem 0 0;
+  padding: 0;
+  color: var(--kb-muted);
+  font-size: .8125rem;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: .5rem; }
+  li::before { content: ''; width: 1.25rem; height: 3px; border-radius: 2px; background: var(--hue); }
+}
+
+// « Personnaliser »
+.kb-board-locked {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .625rem .875rem;
+  border: 1px dashed var(--kb-border);
+  border-radius: 5px;
+  background: var(--kb-inset);
+
+  > .bi { color: var(--kb-online); font-size: 1.25rem; }
+  strong, small { display: block; }
+  small { color: var(--kb-muted); }
+}
+.kb-board.editing {
+  // Les mêmes places que sur l'accueil, moins hautes : moins de chemin à faire sous le doigt.
+  grid-auto-rows: minmax(1.5rem, auto);
+
+  .kb-tile { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .tools { flex: none; flex-direction: row; justify-content: space-between; }
+  .what { flex: none; display: block; padding: 0 .875rem .75rem; }
+  .what .bi { margin-right: .5rem; color: var(--hue); }
+  .kb-grip { align-self: auto; width: 2.75rem; height: 2.75rem; touch-action: none; }
+
+  // Sa place d'arrivée : en pointillés, avec son nom.
+  .held { border: 2px dashed var(--hue); background: var(--kb-tint); box-shadow: none; > :not(.here) { opacity: 0; } }
+  .here { position: absolute; inset: 0; display: grid; place-items: center; padding: .5rem; color: var(--kb-link); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+  &.moving, &.moving .kb-grip { cursor: grabbing; }
+}
+.kb-board-ghost {
+  position: fixed;
+  z-index: 1040;
+  width: 12rem;
+  padding: .75rem .875rem;
+  pointer-events: none;
+  box-shadow: 0 .75rem 1.75rem var(--kb-shadow);
+
+  > strong { display: block; overflow-wrap: anywhere; }
+  .bi { margin-right: .5rem; color: var(--hue); }
+}
+
+// « Choisir les widgets »
+.kb-board-group {
+  margin-bottom: 1.25rem;
+
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; min-height: 2.75rem; }
+}
+.kb-board-choice {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3.25rem;
+  margin-top: .375rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--kb-border);
+  border-radius: 5px;
+  cursor: pointer;
+
+  &.on { background: var(--kb-tint); }
+  > .bi { flex: none; color: var(--hue); font-size: 1.25rem; }
+  > span { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+  strong, small { display: block; }
+  small { color: var(--kb-muted); }
+  .form-check-input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
+}

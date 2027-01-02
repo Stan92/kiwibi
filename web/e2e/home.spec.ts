@@ -36,8 +36,8 @@ test("l'accueil dit ce qui est à regarder, et commande les lampes pièce par pi
     const watch = page.getByRole('region', { name: '1 chose à regarder' });
     await expect(watch).toContainText('« Garage » ne répond plus');
 
-    // Sans pièce : une carte par lieu, et une invitation que l'on peut remettre.
-    const home = page.getByRole('region', { name: 'Maison', exact: true });
+    // Sans pièce : un widget par lieu, et une invitation que l'on peut remettre.
+    const home = page.getByRole('listitem', { name: 'Maison', exact: true });
     const lamp = home.getByRole('switch', { name: 'Salon : marche ou arrêt' });
     await expect(lamp).toBeEnabled({ timeout: 30_000 });
     // Une ampoule éteinte à son interrupteur mural ne se commande pas.
@@ -54,9 +54,6 @@ test("l'accueil dit ce qui est à regarder, et commande les lampes pièce par pi
     await expect(page.getByText(`Salon · ${before ? "à l'arrêt" : 'en marche'}`)).toBeVisible({ timeout: 20_000 });
     await page.reload();
     await expect(lamp).toBeChecked({ checked: !before });
-
-    // Une porte ne se commande pas : elle dit la dernière chose annoncée.
-    await expect(home.locator('.kb-room-thing').filter({ hasText: 'Porte' })).toContainText('Mouvement · il y a 2 h');
 
     // Toutes les lumières d'un geste, puis plus rien à éteindre.
     if (before) await lamp.click();
@@ -81,15 +78,16 @@ test("l'accueil dit ce qui est à regarder, et commande les lampes pièce par pi
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(dialog).toBeHidden();
     await page.goto('/dashboard');
-    const bedroom = page.getByRole('region', { name: 'Chambre', exact: true });
+    const bedroom = page.getByRole('listitem', { name: 'Chambre', exact: true });
     await expect(bedroom.getByRole('switch', { name: 'Salon : marche ou arrêt' })).toBeEnabled();
-    await expect(page.getByRole('region', { name: 'Sans affectation' })).toContainText('1 autre appareil');
+    await expect(page.getByRole('listitem', { name: 'Sans affectation' })).toContainText('Ampoule cd12');
+    // Une porte ne se commande pas : elle dit la dernière chose annoncée.
+    await expect(page.locator('.kb-room-thing').filter({ hasText: 'Porte' })).toContainText('Mouvement · il y a 2 h');
 
-    // Ce qui s'est passé aujourd'hui : replié, avec le dernier événement.
-    const today = page.getByRole('button', { name: /Ce qui s'est passé aujourd'hui/ });
-    await expect(today).toContainText('Dernier : ');
-    await today.click();
-    await expect(page.getByRole('link', { name: /en 24 heures/ })).toHaveAttribute('href', '/problems');
+    // Les derniers événements d'aujourd'hui.
+    const today = page.getByRole('listitem', { name: "Aujourd'hui" });
+    await expect(today.getByRole('listitem')).toHaveCount(3);
+    await expect(today.getByRole('link', { name: /en 24 heures/ })).toHaveAttribute('href', '/problems');
     await shot(page, 'accueil-pieces');
     await bedroom.getByRole('link', { name: /Chambre/ }).first().click();
     await expect(page).toHaveURL(/\/devices\?room=/);

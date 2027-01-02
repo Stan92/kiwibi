@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Values, Vocabulary, summary, withChoices } from './catalog';
 import { bulbOf, elementKey, isLamp, lightCodes, orderCode, split } from './elements';
@@ -167,6 +167,7 @@ export class Scenes {
   private readonly resource = httpResource<Scene[]>(() => (this.session.profile() ? { url: '/api/scenes' } : undefined));
   /** Null tant que rien n'est arrivé. */
   readonly all = latest(this.resource, this.session.profile);
+  readonly failed = computed(() => !!this.resource.error());
   readonly reload = reloader(this.resource);
 
   constructor() {

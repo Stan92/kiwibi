@@ -434,6 +434,14 @@ public sealed class Favorite : IAccountOwned
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>L'accueil qu'une personne s'est composé, dans ce compte. Pas de ligne : l'accueil d'origine.</summary>
+public sealed class PersonalHome : IAccountOwned
+{
+    public Guid AccountId { get; set; }
+    public Guid UserId { get; set; }
+    public required Kiwibi.Core.Home.HomeLayout Layout { get; set; }
+}
+
 /// <summary>Une étape d'un scénario : une commande, ou un message (les trois premiers champs sont alors vides).</summary>
 /// <param name="Wait">Une attente, en minutes : rien d'autre n'est alors rempli.</param>
 /// <param name="Room">Les lumières d'une pièce, au lieu d'un appareil : lues au moment du départ.</param>

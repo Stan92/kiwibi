@@ -107,8 +107,10 @@ export class SceneDialog extends DialogBase implements OnInit {
   /** Null : une nouvelle. */
   scene: Scene | null = null;
   things: SceneThing[] = [];
-  /** L'ambiance enregistrée, si l'on a demandé de la lancer aussitôt. */
-  launch: Scene | null = null;
+  /** L'ambiance enregistrée. */
+  saved: Scene | null = null;
+  /** On a demandé de la lancer aussitôt. */
+  launch = false;
 
   private readonly catalog = inject(Catalog);
   private readonly park = inject(Park);
@@ -180,10 +182,10 @@ export class SceneDialog extends DialogBase implements OnInit {
 
   protected store(launch: boolean): Promise<void> {
     return this.run(async () => {
-      const saved = await this.scenes.save(this.scene?.id ?? null, {
+      this.saved = await this.scenes.save(this.scene?.id ?? null, {
         placeId: this.place(), name: this.name().trim(), icon: this.icon(), steps: this.chosen().flatMap((r) => r.steps),
       });
-      if (launch) this.launch = saved;
+      this.launch = launch;
     });
   }
 }

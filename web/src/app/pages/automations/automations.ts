@@ -26,6 +26,7 @@ import { ScheduleActions } from '../../shared/schedule-actions';
 import { Tab, TabBar } from '../../shared/tab-bar';
 import { ScheduleDialog } from '../devices/schedule-dialog';
 import { Ideas } from '../ideas/ideas';
+import { SceneList } from '../scenes/scene-list';
 import { PauseDialog } from './pause-dialog';
 import { ScheduleCalendarView } from './schedule-calendar';
 import { ScenarioList } from './scenario-list';
@@ -33,7 +34,7 @@ import { WaitingList } from './waiting-list';
 
 /** Tout ce que Kiwibi fait de lui-même : les scénarios, et les commandes programmées. */
 @Component({
-  imports: [Band, EmptyState, MoreMenu, Pager, PauseBand, RouterLink, ScenarioList, ScheduleCalendarView, TabBar, TranslatePipe, WaitingList],
+  imports: [Band, EmptyState, MoreMenu, Pager, PauseBand, RouterLink, ScenarioList, SceneList, ScheduleCalendarView, TabBar, TranslatePipe, WaitingList],
   templateUrl: './automations.html',
   providers: [Ideas],
 })
@@ -45,6 +46,7 @@ export class AutomationsPage {
     { code: 'scenarios', name: t('Scénarios'), icon: 'bi-diagram-2' },
     { code: 'schedules', name: t('Commandes programmées'), icon: 'bi-clock' },
     { code: 'calendar', name: t('Calendrier'), icon: 'bi-calendar3' },
+    { code: 'scenes', name: t('Ambiances'), icon: 'bi-stars' },
   ];
   protected readonly active = computed(() => this.tabs.find((tab) => tab.code === this.tab())?.code ?? this.tabs[0].code);
   private readonly router = inject(Router);
