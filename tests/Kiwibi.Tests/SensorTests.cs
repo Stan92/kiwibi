@@ -394,6 +394,26 @@ public sealed class SensorTests(CloudFixture cloud) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Deux_comptes_dont_un_capteur_se_tait_en_meme_temps_sont_prevenus_tous_les_deux()
+    {
+        List<(HttpClient User, string Id)> both = [];
+        for (var i = 0; i < 2; i++)
+        {
+            var (user, place) = await NewPlaceAsync();
+            var access = await CreateAsync(user, place, "A");
+            await KeepAsync(access.Id, DateTimeOffset.UtcNow.AddHours(-2), """{"temp":5}"""u8.ToArray());
+            await QualifyAsync(user, access.Id, Temperature with { Topic = "x" });
+            both.Add((user, access.Id));
+        }
+        await ReadMessagesAsync();
+        foreach (var (user, id) in both) Assert.True((await DeviceAsync(user, id)).Online);
+        var ids = both.ConvertAll(b => b.Id);
+        await cloud.QueryAsync(db => db.Sensors.IgnoreQueryFilters().Where(s => ids.Contains(s.Id)).ExecuteUpdateAsync(s => s.SetProperty(x => x.SilentMinutes, 60)));
+        await ReadMessagesAsync();
+        foreach (var (user, id) in both) Assert.False((await DeviceAsync(user, id)).Online);
+    }
+
+    [Fact]
     public async Task A_la_corbeille_il_n_entre_plus_et_efface_il_ne_reste_rien()
     {
         var (user, place) = await NewPlaceAsync();

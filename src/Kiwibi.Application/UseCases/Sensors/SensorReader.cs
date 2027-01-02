@@ -54,7 +54,7 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             foreach (var (_, id) in due.Where(d => d.Account == account)) await ReadAsync(account, id, stop);
         });
         await EachAccountAsync(scopes, chatty, (_, services) => ChattyAsync(services.GetRequiredService<KiwibiDbContext>(), stop));
-        await EachAccountAsync(scopes, quiet, (_, services) => SilenceAsync(services.GetRequiredService<KiwibiDbContext>(), stop));
+        await EachAccountAsync(scopes, quiet, (account, services) => SilenceAsync(services.GetRequiredService<KiwibiDbContext>(), account, stop));
     }
 
     /// <summary>Tous ses messages en attente, par paquets. Chaque paquet est enregistré en entier, ou pas du tout.</summary>
@@ -216,10 +216,11 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         devices.Where(d => d.Bought && d.Online && db.Sensors.IgnoreQueryFilters()
             .Any(s => s.Id == d.Id && (s.LastMessageAt ?? s.CreatedAt).AddMinutes(s.SilentMinutes ?? s.UsualMinutes) < now));
 
-    private async Task SilenceAsync(KiwibiDbContext db, CancellationToken stop)
+    private async Task SilenceAsync(KiwibiDbContext db, Guid account, CancellationToken stop)
     {
         var now = clock.GetUtcNow();
-        var devices = await Silent(db, db.Devices, now).ToListAsync(stop);
+        // Le compte est nommé : IgnoreQueryFilters, dans Silent, vaut pour toute la requête.
+        var devices = await Silent(db, db.Devices.Where(d => d.AccountId == account && d.DeletedAt == null), now).ToListAsync(stop);
         foreach (var device in devices)
         {
             device.Online = false;

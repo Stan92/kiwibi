@@ -49,7 +49,7 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
             {
                 foreach (var (_, id) in due.Where(d => d.Account == account)) await ReadAsync(account, id, stop);
             });
-            await EachAccountAsync(scopes, cut, (_, own) => FallAsync(own.GetRequiredService<KiwibiDbContext>(), stop));
+            await EachAccountAsync(scopes, cut, (account, own) => FallAsync(own.GetRequiredService<KiwibiDbContext>(), account, stop));
         }
         finally { _running.Release(); }
     }
@@ -105,10 +105,11 @@ public sealed class HomeReader(IServiceScopeFactory scopes, IAccountNotifier not
                 && all.Any(h => h.Id == t.HomeId && h.Online && h.DeletedAt == null) && sensors.Any(s => s.Id == t.HomeId && !s.Suspended))));
     }
 
-    private async Task FallAsync(KiwibiDbContext db, CancellationToken stop)
+    private async Task FallAsync(KiwibiDbContext db, Guid account, CancellationToken stop)
     {
         var now = clock.GetUtcNow();
-        var fallen = await Orphans(db, db.Devices).ToListAsync(stop);
+        // Le compte est nommé : IgnoreQueryFilters, dans Orphans, vaut pour toute la requête.
+        var fallen = await Orphans(db, db.Devices.Where(d => d.AccountId == account && d.DeletedAt == null)).ToListAsync(stop);
         var old = now - Silence;
         var quiet = await db.ZigbeeThings.AsNoTracking().Where(t => t.DeviceId != null && t.Available == null
             && db.Devices.Any(d => d.Id == t.DeviceId && d.Online && d.LastSeenAt < old)).ToListAsync(stop);
