@@ -5,6 +5,7 @@ using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Auth;
 using Kiwibi.Application.Sensors;
 using Kiwibi.Application.Trash;
+using Kiwibi.Core;
 using Kiwibi.Core.Accounts;
 using Kiwibi.Core.Modbus;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,8 @@ public sealed class GetMachineHandler(KiwibiDbContext db, CurrentAccount current
 /// <summary>Vérifie la description d'une machine, et la confie à un boîtier.</summary>
 public sealed class MachineKeeper(MachineBoxes boxes, MachineQuestions questions, CatalogCache catalogs)
 {
+    internal static readonly Error NoAddress = new(ErrorKind.Conflict, T("L'adresse à donner aux appareils n'est pas réglée sur ce serveur."));
+
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     public async Task<(MachineSheet? Sheet, Error? Error)> CheckAsync(MachineSheet? given, MachineSheet? before, CancellationToken stop)
@@ -83,7 +86,7 @@ public sealed class CreateMachineHandler(KiwibiDbContext db, MachineKeeper keepe
         if (created.Value is not { } access) return created.Error!;
         try
         {
-            if (access.Connection is null) error = new Error(ErrorKind.Conflict, T("L'adresse à donner aux appareils n'est pas réglée sur ce serveur."));
+            if (access.Connection is null) error = MachineKeeper.NoAddress;
             else
             {
                 db.Machines.Add(new Machine { DeviceId = access.DeviceId, BoxId = command.BoxId, Sheet = sheet });
@@ -167,22 +170,42 @@ public sealed class AllowMachineControlsHandler(KiwibiDbContext db, UserManager<
 [NotInSandbox]
 public sealed record MoveMachine(string Id, string? BoxId, string? Line);
 
-public sealed class MoveMachineHandler(KiwibiDbContext db, MachineKeeper keeper, MachineBoxes boxes, MachineQuestions questions, ICommandHandler<RenewDeviceKey, DeviceKeyView> keys)
+public sealed class MoveMachineHandler(KiwibiDbContext db, MachineKeeper keeper, MachineBoxes boxes, MachineQuestions questions, IDeviceConnections connections, ICommandHandler<RenewDeviceKey, DeviceKeyView> keys)
     : ICommandHandler<MoveMachine, Done>
 {
     public async Task<Result<Done>> HandleAsync(MoveMachine command, CancellationToken stop)
     {
         if (await db.Machines.SingleOrDefaultAsync(m => m.DeviceId == command.Id, stop) is not { } machine) return Error.NotFound;
-        if ((await boxes.FindAsync(command.BoxId, command.Line, stop)).Error is { } absent) return absent;
-        var renewed = await keys.HandleAsync(new RenewDeviceKey(command.Id) { ForMachine = true }, stop);
-        if (renewed.Value is not { } access) return renewed.Error!;
+        var found = await boxes.FindAsync(command.BoxId, command.Line, stop);
+        if (found.Value is not { } box) return found.Error!;
+        var key = DeviceKey.New();
+        if (connections.CodeFor(machine.DeviceId, key) is not { } code) return MachineKeeper.NoAddress;
         var (before, sheet) = (machine.BoxId, machine.Sheet with { Line = command.Line! });
-        if (await keeper.KeepAsync(command.BoxId, machine.DeviceId, sheet, access.Connection, stop) is { } refused) return refused;
-        (machine.BoxId, machine.Sheet) = (command.BoxId, sheet);
-        await db.SaveChangesAsync(stop);
+        var error = await keeper.KeepAsync(box.Id, machine.DeviceId, sheet, code, stop);
+        try
+        {
+            // La clé ne change qu'une fois la machine acceptée : d'ici là, l'ancien boîtier continue de la lire.
+            // Après, on va au bout, même si la personne a fermé la page.
+            if (error is null) error = (await keys.HandleAsync(new RenewDeviceKey(machine.DeviceId) { Given = key }, CancellationToken.None)).Error;
+        }
+        catch
+        {
+            await LeaveAsync(box);
+            throw;
+        }
+        if (error is not null)
+        {
+            // Sa réponse s'est peut-être perdue en route : il garderait une machine qui n'est pas la sienne.
+            await LeaveAsync(box);
+            return error;
+        }
+        (machine.BoxId, machine.Sheet) = (box.Id, sheet);
+        await db.SaveChangesAsync(CancellationToken.None);
         // L'ancien a perdu sa clé : ce message lui évite seulement de la lire pour rien.
-        if (before != command.BoxId && await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == before && d.Online, stop) is { } old)
-            await questions.ForgetAsync(old, machine.DeviceId, stop);
+        if (await db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == before && d.Online, CancellationToken.None) is { } old && old.Id != box.Id)
+            await questions.ForgetAsync(old, machine.DeviceId, CancellationToken.None);
         return new Done();
+
+        Task LeaveAsync(Device asked) => asked.Id == before ? Task.CompletedTask : questions.ForgetAsync(asked, machine.DeviceId, CancellationToken.None);
     }
 }
