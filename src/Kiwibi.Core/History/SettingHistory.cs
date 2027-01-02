@@ -9,7 +9,7 @@ using static Kiwibi.Core.Languages.Text;
 namespace Kiwibi.Core.History;
 
 /// <summary>Ce qui a changé. L'ordre est gardé en base : ajouter à la fin.</summary>
-public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene, Pass, Sensor }
+public enum ChangeSubject { Account, Place, Device, Member, Rule, Scenario, Schedule, Webhook, Wall, AiKey, Assistance, Room, Scene, Pass, Sensor, DataKey }
 
 /// <summary>Ce qui lui est arrivé. L'ordre est gardé en base : ajouter à la fin.</summary>
 public enum ChangeAction { Created, Updated, Trashed, Restored, Deleted }
@@ -151,6 +151,7 @@ public static class SettingHistory
             new("about-accepted", T("Descriptions montrées à l'assistant"), FieldKind.Hidden, "AboutAccepted"),
             new("abouts", T("Descriptions écrites dans Kiwibi"), FieldKind.Count, "Abouts"),
             new("live", T("Direct allumé"), FieldKind.Flag, "LiveAllowed") { OffByDefault = true },
+            new("surveillance", T("Surveillance"), FieldKind.Hidden, "Surveillance"),
             // Une machine Modbus : voir Machine.Sheet.
             new("machine-controls", T("Commandes de la machine permises"), FieldKind.Flag, "Sheet") { OffByDefault = true },
             new("machine-sheet", T("Description de la machine"), FieldKind.Hidden, "Sheet"),
@@ -202,6 +203,8 @@ public static class SettingHistory
             new("token", T("Jeton"), FieldKind.Hidden, "Token"),
             new("state", T("État"), FieldKind.Choice, "State", States),
         ],
+        // L'ordre des lieux et la fin ne changent pas après la création.
+        [ChangeSubject.DataKey] = [Name, Places, new("ends", T("Fin"), FieldKind.Hidden, "EndsAt")],
         [ChangeSubject.Wall] =
         [
             Name, Places,
@@ -262,6 +265,7 @@ public static class SettingHistory
         ChangeSubject.Room => T("Pièce"),
         ChangeSubject.Scene => T("Ambiance"),
         ChangeSubject.Webhook => T("Webhook"),
+        ChangeSubject.DataKey => T("Accès en lecture"),
         ChangeSubject.Wall => T("Écran mural"),
         ChangeSubject.Pass => T("Accès de passage"),
         ChangeSubject.Sensor => T("Capteur à qualifier"),

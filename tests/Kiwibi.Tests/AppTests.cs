@@ -144,7 +144,7 @@ public class AppTests(CloudFixture cloud)
         await using var app = await OpenAsync(tokens.Access_token);
         var tools = await app.ListToolsAsync();
         // note_unanswered écrit : il n'est pas ouvert aux applications reliées.
-        Assert.Equal(["count_alerts", "count_commands", "count_devices", "count_events", "count_faults", "count_sign_ins", "get_account", "get_ai_usage", "get_device", "get_notification_choices", "get_weather", "latest_by_place", "list_alerts", "list_devices", "list_events", "list_faults", "list_house_modes", "list_photos",
+        Assert.Equal(["count_alerts", "count_commands", "count_devices", "count_events", "count_faults", "count_sign_ins", "get_account", "get_ai_usage", "get_device", "get_notification_choices", "get_weather", "latest_by_place", "list_alerts", "list_data_accesses", "list_devices", "list_events", "list_faults", "list_house_modes", "list_photos",
             "list_places", "list_problems", "list_scenario_runs", "list_scenarios", "list_scenes", "list_schedules", "list_sessions", "list_setting_changes", "list_sign_ins", "list_users",
             "summarize_measure", "time_beyond"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations is { ReadOnlyHint: true, DestructiveHint: false } && t.ProtocolTool.Title is { Length: > 0 }));

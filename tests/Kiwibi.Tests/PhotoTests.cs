@@ -42,7 +42,7 @@ public class PhotoMessageTests
 public class PhotoTests(CloudFixture cloud)
 {
     /// <summary>Plus grande que la limite des autres messages.</summary>
-    private static byte[] NewJpeg()
+    internal static byte[] NewJpeg()
     {
         var jpeg = new byte[40_000];
         Random.Shared.NextBytes(jpeg);

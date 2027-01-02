@@ -23,7 +23,7 @@
               <a class="kb-health ms-2" [class]="h.state" routerLink="/fleet">{{ h.name }}</a>
             }
           </div>
-          <div><i class="bi bi-geo-alt text-secondary" aria-hidden="true"></i> {{ place() }}</div>
+          <button type="button" class="btn btn-link p-0 text-start" [title]="'Voir où il est' | translate" (click)="showPlace(d)"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ place() }}</button>
           <div class="small text-secondary">
             @if (contract() && unread() && session.canManage()) {
               <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="open('about')">{{ 'descriptions à lire' | translate }}</button>
@@ -101,6 +101,10 @@
       }
     } @else {
       <kiwibi-offline-help [device]="d" (link)="run(actions.renewKey(d))" (replace)="run(actions.replaceCard(d))" />
+    }
+
+    @if (kind().category === 'camera') {
+      <kiwibi-surveillance [device]="d" />
     }
 
     <!-- Tout le reste de la page tient dans des onglets : plus besoin de faire défiler pour commander l'appareil. -->

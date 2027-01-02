@@ -38,6 +38,8 @@ internal static class SilenceWatcher
         }
 
         var hours = new WatchHours(watch.From, watch.To, LocalTimes.Zone(watch.TimeZone));
+        // Ce qui pourrait voir quelqu'un est en pause, exprès : ni silence, ni panne. Le décompte repart à la reprise.
+        if (signs.Exists(s => s.Paused) && signs.TrueForAll(s => s.Paused || !s.Answers)) return open is null ? null : Close(db, open, now, told: false);
         var mute = signs.Where(s => !s.Answers).Select(s => s.Sign.Key).ToList();
         if (mute.Count == signs.Count)
         {
@@ -85,8 +87,9 @@ internal static class SilenceWatcher
 /// <param name="Name">Le nom de l'appareil, ou de la porte.</param>
 /// <param name="Answers">Il est en ligne : son silence veut dire quelque chose.</param>
 /// <param name="Present">Un détecteur de présence qui dit « oui » en ce moment.</param>
+/// <param name="Paused">Une caméra en pause : son silence est voulu.</param>
 /// <param name="Usual">Allumé d'office : pas une carte que l'on porte ou que l'on déplace.</param>
-internal sealed record KnownSign(Sign Sign, string Name, Guid? RoomId, bool Answers, bool Present, bool Usual);
+internal sealed record KnownSign(Sign Sign, string Name, Guid? RoomId, bool Answers, bool Present, bool Usual, bool Paused = false);
 
 internal sealed record SeenSign(Sign Sign, string Name, DateTimeOffset At);
 
@@ -119,7 +122,7 @@ internal static class SignReader
             var codes = (device.Contract?.Signals.Where(s => s.Kind == SignalKind.Event).Select(s => s.Code) ?? []).Concat(sent[device.Id])
                 .Select(c => c.Split('.', 2)[0]).ToHashSet();
             found.AddRange(Signs.Events.Where(codes.Contains).Select(code =>
-                new KnownSign(new(device.Id, code), device.Name, device.RoomId, device.Online, false, !Handled.Contains(kind.Category))));
+                new KnownSign(new(device.Id, code), device.Name, device.RoomId, device.Online, false, !Handled.Contains(kind.Category), device.PausedSince is not null)));
             foreach (var sort in device.Contract?.Kinds ?? [])
             {
                 if (Signs.Of(sort) is not { } state) continue;

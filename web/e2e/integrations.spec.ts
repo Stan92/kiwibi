@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, goTo, signUp } from './kiwibi';
+import { choose, goTo, password, signUp } from './kiwibi';
 
 test('un webhook se crée, montre son secret une fois, et son essai se lit dans le journal', async ({ page }, info) => {
   test.slow();
@@ -50,4 +50,57 @@ test('un webhook se crée, montre son secret une fois, et son essai se lit dans 
   await choose(hooks, 'Supprimer Mon n8n');
   await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
   await expect(page.getByText('Aucun webhook pour le moment.')).toBeVisible();
+});
+
+test('un accès en lecture se crée, montre sa clé une fois, et un tableur lit avec elle', async ({ page, request }, info) => {
+  const user = await signUp(page);
+  await user.addPlace('Garage');
+  await page.goto('/integrations');
+  const access = page.getByRole('region', { name: 'Accès en lecture' });
+  await expect(access).toContainText('Aucun accès pour le moment.');
+
+  await access.getByRole('button', { name: 'Créer un accès' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom').fill('Excel du garage');
+  await dialog.getByLabel('Garage').check();
+  await dialog.getByLabel('Votre mot de passe Kiwibi').fill('Pas-le-bon-1');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByLabel('Votre mot de passe Kiwibi').fill(password);
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+
+  const guide = page.getByRole('dialog', { name: 'Lire vos mesures depuis un autre outil' });
+  await expect(guide.getByLabel('Votre clé')).toHaveValue(/^kiwibi_/);
+  const key = await guide.getByLabel('Votre clé').inputValue();
+  // En français, un tableur ne comprend que « 21,5 ».
+  await expect(guide.getByLabel('Adresse à coller')).toHaveValue(/\/api\/data\/v1\/measures\?days=30&format=csv&decimal=comma$/);
+  if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/acces-cle-${info.project.name}.png` });
+  await guide.getByRole('button', { name: 'Appareils' }).click();
+  await expect(guide.getByLabel('Adresse à coller')).toHaveValue(/\/api\/data\/v1\/devices\?/);
+  const address = await guide.getByLabel('Adresse à coller').inputValue();
+  expect((await request.get(address)).status()).toBe(401);
+  const basic = { Authorization: `Basic ${Buffer.from(`kiwibi:${key}`).toString('base64')}` };
+  expect(await (await request.get(address, { headers: basic })).text()).toContain('deviceId;device;place;room;online;lastSeenAt');
+  await guide.getByRole('button', { name: 'Un programme' }).click();
+  await expect(guide.getByLabel('Une commande pour essayer')).toHaveValue(/^curl -H "Authorization: Bearer VOTRE_CLÉ"/);
+  await guide.getByRole('button', { name: 'Terminé' }).click();
+  await expect(guide).toBeHidden();
+
+  await page.reload();
+  await expect(access).toContainText('Excel du garage');
+  await expect(access).toContainText('Garage');
+  await expect(access).toContainText(`clé finissant par ${key.slice(-4)}`);
+  await expect(access).toContainText('Dernière lecture');
+  if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/acces-liste-${info.project.name}.png` });
+  // La marche à suivre se relit, pas la clé.
+  await choose(access, 'Marche à suivre pour Excel du garage');
+  await expect(guide.getByLabel('Adresse à coller')).toBeVisible();
+  await expect(guide.getByLabel('Votre clé')).toBeHidden();
+  await guide.getByRole('button', { name: 'Terminé' }).click();
+  await expect(guide).toBeHidden();
+
+  await choose(access, 'Retirer Excel du garage');
+  await page.getByRole('dialog').getByRole('button', { name: 'Retirer' }).click();
+  await expect(access).toContainText('Aucun accès pour le moment.');
+  expect((await request.get(address, { headers: basic })).status()).toBe(401);
 });

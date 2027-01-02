@@ -138,7 +138,7 @@ It tells you which equipment isn't working, since when and why, and keeps 12 mon
 
 A power cut that stops ten devices makes only **one line**: **Show the devices** unfolds it. "4 times in 7 days" points out a device that often fails.
 
-The filters choose a place, a device, a kind of fault and a period. **Export** turns it into an Excel or CSV file.
+The filters choose a place, a device, a kind of fault and a period. **Export** turns it into an Excel, CSV or JSON file.
 
 A temperature that is too high isn't a fault, it is an alert: the equipment itself is working. Nor does a device you said is off on purpose appear here.
 

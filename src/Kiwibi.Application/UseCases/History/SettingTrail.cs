@@ -186,6 +186,7 @@ public sealed class SettingTrail(CurrentAccount current, TimeProvider clock) : S
                 : s.SceneId is { } scene ? await names.SceneAsync(scene, stop) : await names.SiteAsync(s.Room!, stop),
             s.DeviceId is { } card ? await names.PlacesOfAsync(card, stop) : [s.PlaceId!.Value]),
         Webhook w => new(w.AccountId, ChangeSubject.Webhook, w.Id.ToString(), w.Name, w.PlaceIds),
+        DataKey k => new(k.AccountId, ChangeSubject.DataKey, k.Id.ToString(), k.Name, k.PlaceIds),
         WallScreen w => new(w.AccountId, ChangeSubject.Wall, w.Id.ToString(), w.Name, w.PlaceIds),
         Pass p => new(p.AccountId, ChangeSubject.Pass, p.Id.ToString(), p.Name, [p.PlaceId]),
         Sensor s => new(s.AccountId, ChangeSubject.Sensor, s.Id, s.Name, [s.PlaceId]),

@@ -272,5 +272,17 @@
   "{{text}} ({{level}})": "{{text}} ({{level}})",
   "Comptage des pannes…": "Counting faults…",
   "Lecture du journal des pannes…": "Reading the fault log…",
-  "Jamais connecté": "Never connected"
+  "Jamais connecté": "Never connected",
+  "Ce lieu ne se sert plus des modes : sans eux, elle surveille tout le temps.": "This place no longer uses modes: without them, it watches all the time.",
+  "Elle surveille tout le temps.": "It watches all the time.",
+  "En mode « {{mode}} », elle surveillerait.": "In “{{mode}}” mode, it would be watching.",
+  "Hors de ses heures de pause.": "Outside its pause hours.",
+  "Mode « {{mode}} » : elle surveille, quelle que soit l'heure.": "“{{mode}}” mode: it watches, whatever the time.",
+  "Ni mouvement ni personne n'est gardé tant que quelqu'un est là.": "Motion and people are not kept while someone is home.",
+  "Ni mouvement ni personne n'est gardé.": "Motion and people are not kept.",
+  "Surveille jusqu'à {{time}}": "Watching until {{time}}",
+  "Vous venez de partir : elle reprend dans un instant.": "You have just left: it resumes in a moment.",
+  "Surveillance en pause": "Monitoring paused",
+  "Surveillance reprise": "Monitoring resumed",
+  "@surveillance.watching": "Watching"
 }

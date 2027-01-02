@@ -115,6 +115,23 @@ Si votre Kiwibi propose le direct, la fiche de la caméra a un onglet **Direct**
 
 Vous hébergez Kiwibi vous-même ? L'installation du serveur vidéo est décrite dans [deploy/README.md](https://github.com/Stan92/kiwibi/blob/main/deploy/README.md), « Direct des caméras ».
 
+## 7. La mettre en pause
+
+Pour que la caméra ne note rien quand vous êtes chez vous, ou à certaines heures, choisissez **Régler** dans l'encadré de surveillance de sa fiche (administrateurs). Cela vaut pour toute caméra, pas seulement une caméra IP.
+
+1. **Elle surveille toujours en mode** : Absent, Vacances, Nuit. Le mode l'emporte sur les heures : en partant, vous la remettez en surveillance. Ce choix n'apparaît que si le lieu se sert des modes de la maison.
+2. **Le reste du temps** : elle surveille, elle est en pause, ou elle est **en pause à certaines heures**.
+3. Pour des heures, choisissez les jours, le début et la fin. Une plage peut finir le lendemain ; vous pouvez en ajouter jusqu'à six.
+4. **Quand vous partez, elle reprend** : 2 minutes après au départ, le temps de sortir sans être photographié.
+
+En pause :
+
+- Kiwibi ne garde ni mouvement, ni personne, ni leurs photos, et aucune alerte ni aucun scénario ne part ;
+- une photo demandée et le direct restent possibles ;
+- la caméra, elle, n'est pas éteinte : ses photos arrivent encore au serveur, qui les jette sans les garder.
+
+Le **Journal** note chaque pause et chaque reprise.
+
 ## Mettre à jour
 
 ```

@@ -7,7 +7,7 @@ Every device has its own page: open it from the **Devices** list, the Home page,
 The header stays visible whatever the tab:
 
 - the **status** (online or offline) and when the device was last seen;
-- its **room**, if it has one, and its **place**;
+- its **room**, if it has one, and its **place**: tap it to see where it is on a small map;
 - its **latest readings**, three at most;
 - the **Automate** and **⋮** (more actions) buttons.
 
@@ -29,6 +29,10 @@ The **⋮** menu gathers the rare actions. It is reserved for administrators and
 ### Why offline?
 
 When the device is not online, a **Why offline?** box shows under the header: the most likely cause, and what to do, in order. Details are in Why is my board offline?.
+
+### Camera monitoring
+
+On a camera's page, a box says whether it is watching right now, until when, and why. **Adjust** chooses when it is paused: see Pausing a camera.
 
 ## The tabs
 
@@ -88,8 +92,8 @@ A **very short spike** is not lost: for each minute, Kiwibi keeps the lowest and
 
 1. Check the readings, and add other devices if needed: ten at most in one file.
 2. Pick the period: **7 days**, **Last month** or **Two dates**, up to one year.
-3. Choose the file: **Excel**, **PDF report**, or **CSV** for other software.
-4. For Excel and CSV, pick **All readings** or **One row per hour** (the average, the lowest and the highest).
+3. Choose the file: **Excel**, **PDF report**, **CSV** for other software, or **JSON** for a program.
+4. For Excel, CSV and JSON, pick **All readings** or **One row per hour** (the average, the lowest and the highest).
 5. Tap **Download**.
 
 The **PDF report** is made to be read or printed. The first page gives the key points: the time spent within limits, the days to look at, what is missing. Each measurement then has its own page, with its charts and the list of its excursions. The limits are the thresholds of your alerts; without an alert on a threshold, the report only shows the readings. It holds forty measurements at most, and says so if it leaves some out. The super administrator can put their own logo on it. This report shows the readings received: it is not a certificate.

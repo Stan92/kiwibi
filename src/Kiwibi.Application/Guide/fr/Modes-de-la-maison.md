@@ -31,6 +31,7 @@ On peut aussi le changer depuis un écran mural, avec quelques secondes pour ann
 - **Une alerte** : dans sa règle, **Seulement quand la maison est en** choisit les modes où elle surveille. Un mouvement ne prévient alors que si la maison est vide.
 - **Un scénario** : il peut partir quand la maison change de mode, ne partir que dans certains modes (**Seulement si…**, puis **Le mode**), ou changer le mode lui-même.
 - **« Aucun signe »** : cette alerte se met en attente en « Absent » et « Vacances ». Au retour, son décompte repart de zéro.
+- **Une caméra** : elle peut être en pause quand vous êtes là et surveiller quand la maison est vide.
 
 La pause des automatismes reste à part : elle les arrête tous, un mode choisit lesquels partent.
 

@@ -16,13 +16,14 @@ import { Band } from '../../shared/band';
 import { Dialogs } from '../../shared/dialogs';
 import { MenuAction, MoreMenu } from '../../shared/more-menu';
 import { AttemptsDialog } from './attempts-dialog';
+import { DataAccess } from './data-access';
 import { IntegrationHelp } from './integration-help';
 import { SecretDialog } from './secret-dialog';
 import { WebhookDialog } from './webhook-dialog';
 
-/** Les intégrations : les webhooks qui préviennent les outils du client (n8n, Make, Zapier, Home Assistant…). */
+/** Les intégrations : ce qui vient lire les mesures, et les webhooks qui préviennent les outils du client (n8n, Make, Zapier, Home Assistant…). */
 @Component({
-  imports: [Band, IntegrationHelp, MoreMenu, TranslatePipe],
+  imports: [Band, DataAccess, IntegrationHelp, MoreMenu, TranslatePipe],
   template: `
     <kiwibi-band [heading]="'Intégrations' | translate" />
     <div class="kb-content">
@@ -33,6 +34,7 @@ import { WebhookDialog } from './webhook-dialog';
           <button type="button" class="btn btn-plain" (click)="hooks.reload()">{{ 'Réessayer' | translate }}</button>
         </div>
       }
+      <kiwibi-data-access />
       <section class="card mb-4" [attr.aria-label]="'Webhooks' | translate">
         <div class="card-header kb-head">
           <h2 class="h3 mb-0">{{ 'Webhooks' | translate }}</h2>
@@ -40,7 +42,7 @@ import { WebhookDialog } from './webhook-dialog';
             <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>{{ 'Ajouter un webhook' | translate }}
           </button>
         </div>
-        <p class="card-body small text-secondary mb-0 pb-0">
+        <p class="card-body small text-secondary mb-0" [class.pb-0]="!rows().length">
           {{ "Quand quelque chose arrive, Kiwibi appelle l'adresse de votre outil avec un message JSON signé. 10 webhooks au plus." | translate }}
         </p>
         @if (rows().length) {

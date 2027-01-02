@@ -77,6 +77,9 @@ public sealed class ExportDataHandler(
                 .Select(p => new { p.Weekly, p.Day, p.Time, p.TimeZone, p.NextAt }).SingleOrDefaultAsync(stop),
             Measures = await db.ReadingMails.Where(m => m.UserId == user.Id)
                 .Select(m => new { m.Rhythm, m.Format, m.Devices, m.TimeZone, m.NextAt }).ToListAsync(stop),
+            // Ceux qu'elle a créés, sans leur clé, que Kiwibi n'a pas.
+            ReadAccesses = await db.DataKeys.Where(k => k.CreatedBy == user.Id).OrderBy(k => k.CreatedAt)
+                .Select(k => new { k.Name, k.PlaceIds, k.TimeZone, k.CreatedAt, k.LastReadAt, k.EndsAt }).ToListAsync(stop),
             Browsers = await db.Sessions.Where(s => s.UserId == user.Id).OrderBy(s => s.CreatedAt)
                 .Select(s => new { s.Browser, s.App, s.CreatedAt, s.LastUsedAt, s.RevokedAt }).ToListAsync(stop),
             SignIns = await db.SignIns.Where(s => s.UserId == user.Id).OrderBy(s => s.At)
@@ -121,7 +124,7 @@ public sealed class ExportDataHandler(
                 .Select(s => new { s.Id, s.Name, s.PlaceId, s.UserName, s.Suspended, s.CreatedAt, s.LastMessageAt, s.MessageCount, s.QualifiedAt, s.Rule, s.SilentMinutes }), stop);
         await RowsAsync(zip, "appareils.json", db.Devices.OrderBy(d => d.Name).Select(d => new
         {
-            d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
+            d.Id, d.Name, d.PlaceId, d.RoomId, ElementRooms = d.ElementRooms.Select(r => new { r.Element, r.RoomId }), d.Category, d.Surveillance, d.Latitude, d.Longitude, d.CreatedAt, d.LastSeenAt, d.Version, d.Sdk, d.Capabilities, d.State,
         }), stop);
         await RowsAsync(zip, "machines-modbus.json", db.Machines.OrderBy(m => m.DeviceId).Select(m => new { m.DeviceId, m.BoxId, m.Sheet }), stop);
         await RowsAsync(zip, "evenements.json", db.Events.OrderBy(e => e.Id)
@@ -184,7 +187,7 @@ public sealed class ExportDataHandler(
     private static string ReadMe(string account, string name) => $"""
         Export Kiwibi du compte « {account} », demandé par {name}.
 
-        profil.json            vous : nom, adresse, rôle, réglages des alertes, navigateurs et applications connectés, journal de vos connexions
+        profil.json            vous : nom, adresse, rôle, réglages des alertes, accès en lecture créés, navigateurs et applications connectés, journal de vos connexions
         photo-de-profil.jpg    votre photo, si vous en avez choisi une
         assistant.json         vos conversations avec l'assistant
         demandes-d-aide.json   vos demandes au support, avec les réponses

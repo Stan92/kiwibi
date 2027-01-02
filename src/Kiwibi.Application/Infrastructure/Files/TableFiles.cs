@@ -193,15 +193,15 @@ public sealed class CsvFile : ITableFile
     {
         null => "",
         DateTime at => at.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-        string text => Safe(text),
+        string text => Safe(text, ';'),
         _ => Convert.ToString(cell, CultureInfo.InvariantCulture) ?? "",
     };
 
     /// <summary>Un tableur prend pour une formule un texte qui commence ainsi : une apostrophe l'en empêche.</summary>
-    private static string Safe(string text)
+    internal static string Safe(string text, char separator)
     {
         if (text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
-        return text.AsSpan().ContainsAny(";\"\r\n") ? $"\"{text.Replace("\"", "\"\"")}\"" : text;
+        return text.AsSpan().ContainsAny([separator, '"', '\r', '\n']) ? $"\"{text.Replace("\"", "\"\"")}\"" : text;
     }
 
     public async ValueTask DisposeAsync()

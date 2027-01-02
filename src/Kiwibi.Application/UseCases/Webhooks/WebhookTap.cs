@@ -79,7 +79,7 @@ public sealed class WebhookTap(IConfiguration configuration, TimeProvider clock,
 
     private static IEnumerable<Happened> Collect(ChangeTracker tracker)
     {
-        foreach (var entry in tracker.Entries<DeviceEvent>().Where(e => e.State == EntityState.Added && e.Entity.Type is not (EventType.LiveWatched or EventType.CardReplaced)))
+        foreach (var entry in tracker.Entries<DeviceEvent>().Where(e => e.State == EntityState.Added && e.Entity.Type is not (EventType.LiveWatched or EventType.CardReplaced or EventType.WatchPaused or EventType.WatchResumed)))
         {
             var e = entry.Entity;
             var kind = e.Type switch

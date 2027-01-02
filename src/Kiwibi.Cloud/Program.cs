@@ -102,6 +102,7 @@ api.MapApps();
 api.MapAssistance();
 api.MapTrash();
 api.MapWebhooks();
+api.MapDataKeys();
 api.MapSensors();
 api.MapMachines();
 api.MapCompatible();
@@ -114,6 +115,7 @@ api.MapSearch();
 app.MapSandbox();
 app.MapPlatform();
 app.MapVideoAccess();
+app.MapData();
 
 // La liaison se ferme quand le jeton expire ; la page revient avec un jeton neuf, si sa session est encore valable.
 app.MapHub<LiveHub>(LiveHub.Path, options => options.CloseOnAuthenticationExpiration = true)

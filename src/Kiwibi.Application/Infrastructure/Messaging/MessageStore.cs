@@ -5,6 +5,7 @@ using Kiwibi.Application.Infrastructure.Persistence;
 using Kiwibi.Application.Infrastructure.Security;
 using Kiwibi.Application.Infrastructure.Vision;
 using Kiwibi.Application.Alerts;
+using Kiwibi.Application.Cameras;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Machines;
 using Kiwibi.Application.Scenarios;
@@ -254,6 +255,13 @@ public sealed class MessageStore(
                 }
                 Acks.Add((device, report.Id, Ack.Stored));
                 if (!known.Add((device.Id, report.Id))) continue;
+                var at = DeviceClock.Resolve(report.At, message.ReceivedAt);
+                // En pause, rien n'est gardé, photo comprise. C'est l'heure de l'événement qui compte : il a pu attendre une coupure.
+                if (device.Surveillance is not null && Signs.Events.Contains(report.Type.Split('.', 2)[0]) && await CameraPauses.IsPausedAsync(db, device, at, stop))
+                {
+                    Seen(device, message);
+                    continue;
+                }
                 var (signal, data) = (report.Type, new Dictionary<string, string>(report.Data));
                 // Second avis : l'IA d'une carte voit parfois quelqu'un dans une pièce vide.
                 if (signal == SecondOpinion.Person && !report.Jpeg.IsEmpty && detector?.Score(report.Jpeg) is { } score)
@@ -261,7 +269,7 @@ public sealed class MessageStore(
                 var reported = new DeviceEvent
                 {
                     DeviceId = device.Id, Type = EventType.Reported, Signal = signal, MessageId = report.Id,
-                    Data = data, At = DeviceClock.Resolve(report.At, message.ReceivedAt),
+                    Data = data, At = at,
                 };
                 db.Events.Add(reported);
                 if (!report.Jpeg.IsEmpty)
