@@ -91,13 +91,16 @@ public static class ServiceRegistration
         services.AddSingleton<WebhookSafe>();
         services.AddScoped<WebhookOutbox>();
         services.AddScoped<WebhookMails>();
-        services.AddHttpClient(WebhookClient.Name).ConfigurePrimaryHttpMessageHandler(WebhookClient.Handler).RemoveAllLoggers();
+        services.AddHttpClient(WebhookClient.Name).ConfigurePrimaryHttpMessageHandler(() => WebhookClient.Handler()).RemoveAllLoggers();
         services.AddSingleton<WebhookDispatcher>();
         services.AddHostedService(provider => provider.GetRequiredService<WebhookDispatcher>());
         services.AddSingleton(configuration.GetSection("Kiwibi:Ai").Get<AiSettings>() ?? new AiSettings());
         // Sans journal : rien de ce qui touche à une clé d'IA ne doit s'écrire, même par accident.
         services.AddHttpClient<IAiKeyChecker, AiKeyChecker>(http => http.Timeout = TimeSpan.FromSeconds(15)).RemoveAllLoggers();
         services.AddHttpClient<IAiClients, AiClients>(http => http.Timeout = TimeSpan.FromMinutes(2)).RemoveAllLoggers();
+        services.AddHttpClient(OwnAiChat.Name, http => http.Timeout = TimeSpan.FromMinutes(2))
+            .ConfigurePrimaryHttpMessageHandler(provider => WebhookClient.Handler(provider.GetRequiredService<AiSettings>().PrivateAddresses)).RemoveAllLoggers();
+        services.AddSingleton<IOwnAiProbe, OwnAiProbe>();
         services.AddScoped<AccountAiKeys>();
         services.AddScoped<PlatformKeys>();
         services.AddScoped<PlatformKeyDesk>();

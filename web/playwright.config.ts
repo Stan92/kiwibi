@@ -73,6 +73,8 @@ export const adminSettings = {
 };
 const settings = {
   urls: kiwibiUrl,
+  // L'IA d'un compte peut être sur ce PC : le faux service.
+  'Kiwibi:Ai:PrivateAddresses': 'true',
   webroot: resolve('dist/kiwibi-web/browser'),
   'ConnectionStrings:Kiwibi': `${e2eDatabase};Username=kiwibi`,
   // Kiwibi donne ce mot de passe au rôle de l'administration, qui démarre après lui.

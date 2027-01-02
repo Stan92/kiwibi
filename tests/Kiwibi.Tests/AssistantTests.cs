@@ -74,6 +74,15 @@ public sealed class Brain : IAiClients
 
     public IChatClient Open(AiProvider provider, string key, string model) => new Client(this, provider, key, model);
 
+    /// <summary>L'IA d'un compte : son adresse choisit le scénario, et sa clé se lit dans <see cref="OwnKeys"/>.</summary>
+    public IChatClient OpenOwn(string url, string? key, string model)
+    {
+        OwnKeys[url] = key;
+        return new Client(this, AiProvider.Own, url, model);
+    }
+
+    public ConcurrentDictionary<string, string?> OwnKeys { get; } = [];
+
     private sealed class Client(Brain brain, AiProvider provider, string key, string model) : IChatClient
     {
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -574,9 +583,14 @@ public class AiClientsTests
         }
     }
 
+    internal sealed class OneClient(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
     private static async Task<(Exception Error, List<string> Sent)> AskAsync(AiProvider provider, HttpMessageHandler handler, List<string> sent)
     {
-        using var client = new AiClients(new HttpClient(handler), new AiSettings()).Open(provider, "sk-essai", "modele");
+        using var client = new AiClients(new HttpClient(handler), new OneClient(handler), new AiSettings()).Open(provider, "sk-essai", "modele");
         var error = await Assert.ThrowsAnyAsync<Exception>(async () =>
         {
             await foreach (var _ in client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "Bonjour")],

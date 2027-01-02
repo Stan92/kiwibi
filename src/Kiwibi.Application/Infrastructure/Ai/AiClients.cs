@@ -17,10 +17,12 @@ namespace Kiwibi.Application.Infrastructure.Ai;
 /// Les deux services d'IA, par leurs programmes officiels, derrière la même interface. Aucun n'essaie deux fois de
 /// lui-même : un appel sans réponse a pu être facturé, c'est à Kiwibi de décider de la suite.
 /// </summary>
-public sealed class AiClients(HttpClient http, AiSettings settings) : IAiClients
+public sealed class AiClients(HttpClient http, IHttpClientFactory factory, AiSettings settings) : IAiClients
 {
     public IChatClient Open(AiProvider provider, string key, string model) =>
         provider == AiProvider.Anthropic ? Claude(key, model) : OpenAi(key, model);
+
+    public IChatClient OpenOwn(string url, string? key, string model) => OwnAiChat.Open(factory.CreateClient(OwnAiChat.Name), url, key, model);
 
     private IChatClient Claude(string key, string model) =>
         new AnthropicClient { ApiKey = key, HttpClient = http, BaseUrl = settings.AnthropicUrl, MaxRetries = 0 }.AsIChatClient(model);

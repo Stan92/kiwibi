@@ -88,7 +88,11 @@ interface Conversation {
                 <p>{{ "Elle n'envoie jamais les noms des lieux ni des appareils des clients, leurs positions, leurs mesures ni leurs adresses." | translate }}</p>
               } @else {
                 <p>
+                  @if (assistant.status.hasValue() && assistant.status.value().ownHost; as host) {
+                    {{ "Pour répondre, Kiwibi envoie à l'IA choisie pour votre compte ({{host}}) votre question, les noms de vos lieux et de vos appareils, et les valeurs qu'il lit." | translate: { host } }}
+                  } @else {
                   {{ "Pour répondre, Kiwibi envoie à un service d'IA (Claude ou OpenAI, selon la clé de votre compte) votre question, les noms de vos lieux et de vos appareils, et les valeurs qu'il lit." | translate }}
+                  }
                 </p>
                 <p>{{ "Il n'envoie jamais vos photos, vos positions, vos adresses ni vos clés." | translate }}</p>
               }

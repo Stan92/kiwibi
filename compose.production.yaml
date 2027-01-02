@@ -47,6 +47,8 @@ services:
       # Le direct des caméras : proposé seulement si le serveur vidéo est installé (voir deploy/README.md).
       Kiwibi__Live__VideoUrl: ${VIDEO_PUBLIC_IP:+http://video:8889}
       Kiwibi__Ai__MonthlyCalls: ${AI_MONTHLY_CALLS:-2000}
+      # L'IA d'un compte peut être sur le réseau d'ici : seulement si Kiwibi n'y a qu'un seul client, le vôtre.
+      Kiwibi__Ai__PrivateAddresses: ${KIWIBI_AI_PRIVATE_ADDRESSES:-false}
       # Le mot de passe du rôle de la base réservé à l'administration : Kiwibi le lui donne au démarrage.
       Kiwibi__AdminDatabasePassword: ${KIWIBI_ADMIN_DB_PASSWORD:-}
       # Le compte de démonstration : rien sans ces deux réglages (voir deploy/README.md).

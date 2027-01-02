@@ -71,6 +71,8 @@ const providers = [
         <div class="form-text" [id]="'ai-key-help-' + row.code" >{{ 'Elle se crée sur {{site}}. Kiwibi la vérifie, la chiffre et ne la montre plus.' | translate: { site: row.where } }}</div>
       </div>
     }
+    <!-- D'autres façons de répondre : l'IA d'un compte. -->
+    <ng-content />
     @if (usage.hasValue() && usage.value(); as month) {
       @if (month.calls || rows()[0].key || rows()[1].key) {
         <div class="kb-ai-key">
@@ -126,7 +128,7 @@ export class AiKeyList {
   }
 
   protected providerLine(row: AiUsage['providers'][number]): string {
-    return t('{{provider}} : {{calls}}, {{read}} jetons lus, {{written}} écrits', { provider: providerNames[row.provider], calls: this.callCount(row.calls), read: this.count(row.inputTokens), written: this.count(row.outputTokens) });
+    return t('{{provider}} : {{calls}}, {{read}} jetons lus, {{written}} écrits', { provider: row.provider === 'own' ? t('Votre propre IA') : providerNames[row.provider], calls: this.callCount(row.calls), read: this.count(row.inputTokens), written: this.count(row.outputTokens) });
   }
 
   private callCount(calls: number): string {

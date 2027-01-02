@@ -98,7 +98,29 @@ async function answer(body, response) {
 // La fiche du XY-MD02, telle que la bibliothèque des machines la publie : son empreinte est vérifiée.
 const machine = readFileSync(new URL('../../tests/Kiwibi.Tests/Machines/xy-md02.mbmap.json', import.meta.url));
 
+/**
+ * L'IA d'un compte, qui parle comme OpenAI : elle répond à l'essai de Kiwibi, puis à toute question. Son modèle « petit »
+ * oublie le début des longs textes.
+ */
+async function own(request, response) {
+  const key = String(request.headers['authorization'] ?? '');
+  if (key.includes('refusee')) return response.writeHead(401, json).end(refusal);
+  if (request.url === '/own/v1/models') return response.writeHead(200, json).end(JSON.stringify({ object: 'list', data: [{ id: 'petit' }, { id: 'granite' }] }));
+  if (request.url !== '/own/v1/chat/completions') return response.writeHead(404, json).end('{}');
+  let body = '';
+  for await (const piece of request) body += piece;
+  const { model, messages, tools } = JSON.parse(body);
+  const word = /code word is (\w+)/.exec(JSON.stringify(messages[0]))?.[1];
+  const delta = tools?.some((tool) => tool.function.name === 'give_word')
+    ? { tool_calls: [{ index: 0, id: 'appel', type: 'function', function: { name: 'give_word', arguments: JSON.stringify({ word: model === 'petit' ? 'rien' : word }) } }] }
+    : { content: "Réponse de l'IA du compte." };
+  response.writeHead(200, { 'content-type': 'text/event-stream' });
+  response.write(`data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', created: 1, model, choices: [{ index: 0, delta: { role: 'assistant', ...delta }, finish_reason: delta.content ? 'stop' : 'tool_calls' }] })}\n\n`);
+  response.end('data: [DONE]\n\n');
+}
+
 createServer(async (request, response) => {
+  if (request.url.startsWith('/own')) return own(request, response);
   if (request.url.startsWith('/mbmap/')) return request.url.includes('xy-md02') ? response.writeHead(200, json).end(machine) : response.writeHead(404).end();
   const key = String(request.headers['x-api-key'] ?? request.headers['authorization'] ?? '');
   const asking = request.url.startsWith('/v1/messages');

@@ -247,6 +247,8 @@ export interface AiStatus {
   autoSend: boolean;
   /** Le super administrateur le permet dans ce compte. */
   autoSendAllowed: boolean;
+  /** Le serveur de l'IA du compte, s'il en a une. */
+  ownHost?: string | null;
 }
 
 @Injectable()

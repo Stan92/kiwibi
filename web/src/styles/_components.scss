@@ -1455,7 +1455,7 @@ html.kb-map-over {
 // Mon compte : une clé d'IA par service, l'une sous l'autre.
 .kb-ai-key {
   & + &,
-  kiwibi-ai-key-list + & { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--kb-border); }
+  kiwibi-ai-key-list + &, kiwibi-own-ai + &, kiwibi-own-ai > & { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--kb-border); }
   .kb-ai-key-field { flex: 1 1 12rem; width: auto; min-width: 0; }
 }
 

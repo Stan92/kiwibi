@@ -20,6 +20,9 @@ public enum AiRefusal
 public interface IAiClients
 {
     IChatClient Open(AiProvider provider, string key, string model);
+
+    /// <summary>L'IA d'un compte, à l'adresse qu'il a donnée.</summary>
+    IChatClient OpenOwn(string url, string? key, string model);
 }
 
 /// <summary>Un modèle que ce compte, ou l'administration, peut employer.</summary>
@@ -31,6 +34,9 @@ public interface IAiKeySource
     /// <summary>Les clés que le service n'a pas refusées, encore chiffrées.</summary>
     Task<Dictionary<AiProvider, byte[]>> UsableAsync(CancellationToken stop);
 
+    /// <summary>L'IA du compte. Présente, même refusée, elle exclut toutes les clés.</summary>
+    Task<OwnAiAccess?> OwnAsync(CancellationToken stop) => Task.FromResult<OwnAiAccess?>(null);
+
     /// <summary>Elle ne sert plus, et le super administrateur le voit. Sauf si elle vient d'être remplacée.</summary>
     Task RefusedAsync(AiProvider provider, DateTimeOffset askedAt, CancellationToken stop);
 }
@@ -41,9 +47,17 @@ public sealed class AccountAiKeys(KiwibiDbContext db, TimeProvider clock) : IAiK
     public Task<Dictionary<AiProvider, byte[]>> UsableAsync(CancellationToken stop) =>
         db.AiKeys.AsNoTracking().Where(k => k.RefusedAt == null).ToDictionaryAsync(k => k.Provider, k => k.Content, stop);
 
+    public Task<OwnAiAccess?> OwnAsync(CancellationToken stop) =>
+        db.AccountAis.AsNoTracking().Select(a => new OwnAiAccess(a.Url, a.Model, a.Key, a.RefusedAt == null)).SingleOrDefaultAsync(stop);
+
     public async Task RefusedAsync(AiProvider provider, DateTimeOffset askedAt, CancellationToken stop)
     {
         var now = clock.GetUtcNow();
+        if (provider == AiProvider.Own)
+        {
+            await db.AccountAis.Where(a => a.SetAt < askedAt).ExecuteUpdateAsync(s => s.SetProperty(a => a.RefusedAt, now), stop);
+            return;
+        }
         await db.AiKeys.Where(k => k.Provider == provider && k.SetAt < askedAt)
             .ExecuteUpdateAsync(s => s.SetProperty(k => k.RefusedAt, now), stop);
     }
@@ -55,6 +69,13 @@ public sealed class AiRouter(IAiKeySource keys, AiSettings settings, AiKeySafe s
     /// <summary>Le préféré d'abord. Vide : ce besoin n'est couvert par aucune clé valable.</summary>
     public async Task<List<AiModel>> ModelsAsync(AiNeed need, CancellationToken stop)
     {
+        if (await keys.OwnAsync(stop) is { } own)
+        {
+            // Une clé devenue illisible ferme l'IA, au lieu d'appeler ce serveur sans elle.
+            var secret = own.Key is null ? null : safe.Open(own.Key);
+            return !own.Usable || own.Key is not null && secret is null ? []
+                : [new AiModel(AiProvider.Own, own.Model, clients.OpenOwn(own.Url, secret, own.Model))];
+        }
         var usable = await keys.UsableAsync(stop);
         return
         [
