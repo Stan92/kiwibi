@@ -8,7 +8,7 @@ flowchart LR
   box -- "liaison chiffrée" --> kiwibi["Kiwibi"]
 ```
 
-**Kiwibi ne fait que lire la machine** : il ne peut rien y dérégler. Aucun port n'est à ouvrir sur votre box.
+**Au départ, Kiwibi ne fait que lire la machine** : il ne peut rien y dérégler. Vous pouvez ensuite permettre de la commander, réglage par réglage. Aucun port n'est à ouvrir sur votre box.
 
 Il faut être administrateur.
 
@@ -42,6 +42,32 @@ Touchez **Elle n'est pas dans la liste**. Deux chemins, qui peuvent se mélanger
 - **J'ai la notice** : tapez le numéro d'une valeur. Kiwibi montre les lectures possibles ; choisissez celle qui ressemble à la réalité.
 
 Une fois enregistrée, la machine est un appareil comme un autre : courbes, alertes, scénarios et Kiwa.
+
+## Commander la machine
+
+Changer la température voulue d'une chambre froide, arrêter une pompe : Kiwibi peut aussi écrire dans la machine, si vous le permettez.
+
+> **Un mauvais ordre peut abîmer une machine, ou blesser.** Kiwibi n'est pas une sécurité : l'arrêt d'urgence et les protections restent dans la machine.
+
+Trois accords sont nécessaires :
+
+1. **Le boîtier**, sur place : ajoutez la ligne `MACHINE_WRITES=true` à son fichier `.env`, puis relancez-le avec `docker compose up -d`. Kiwibi ne peut pas le faire à votre place, c'est voulu.
+2. **Cette machine**, dans Kiwibi : sur sa fiche, ouvrez **Autres actions**, puis **La commander**, et donnez votre mot de passe.
+3. **Chaque commande**, une par une : son nom, le numéro écrit dans la notice, et ses **limites**. Personne ne pourra les dépasser, et le boîtier les revérifie.
+
+Les commandes sont ensuite sur la fiche de la machine. **Fait** veut dire que le boîtier a relu la machine, et qu'elle a bien gardé la valeur.
+
+Les automatismes et Kiwa n'y ont pas droit au départ : cochez-les commande par commande. Un automatisme change un même réglage une fois par minute au plus, et Kiwa demande toujours votre accord.
+
+Pour tout arrêter : **Ne plus commander**, sur la même page.
+
+## Pendant une coupure d'Internet
+
+Le boîtier garde les mesures et les envoie au retour de la liaison, même s'il a redémarré entre-temps.
+
+## S'exercer sans machine
+
+Trois machines simulées, une chambre froide, un compteur et une pompe, se lancent avec Docker : [mode d'emploi](https://github.com/Stan92/kiwibi/tree/main/deploy/modbus-demo).
 
 ## Si elle ne répond plus
 

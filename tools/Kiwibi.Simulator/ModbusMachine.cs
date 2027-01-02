@@ -17,7 +17,7 @@ public sealed class ModbusMachine : IAsyncDisposable
     private readonly Task _running;
 
     /// <summary>Ses cases, par table (1 : contacts écrits, 2 : contacts, 3 : réglages, 4 : mesures) et par numéro. Les autres sont refusées.</summary>
-    public ConcurrentDictionary<(byte Table, int Address), ushort> Cells { get; } = new()
+    public ConcurrentDictionary<(byte Table, int Address), ushort> Cells { get; init; } = new()
     {
         [(4, 1)] = 213, [(4, 2)] = 481, [(3, 257)] = 1, [(3, 258)] = 9600, [(3, 259)] = 0, [(3, 260)] = 0, [(2, 0)] = 0, [(1, 0)] = 0,
     };
@@ -34,9 +34,10 @@ public sealed class ModbusMachine : IAsyncDisposable
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
     /// <param name="port">Zéro : le premier libre.</param>
-    public ModbusMachine(int port = 0)
+    /// <param name="from">Qui peut lui parler. Null : ce PC seulement.</param>
+    public ModbusMachine(int port = 0, IPAddress? from = null)
     {
-        _listener = new TcpListener(IPAddress.Loopback, port);
+        _listener = new TcpListener(from ?? IPAddress.Loopback, port);
         _listener.Start();
         _running = AcceptAsync();
     }

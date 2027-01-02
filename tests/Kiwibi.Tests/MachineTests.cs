@@ -9,6 +9,7 @@ using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure.Machines;
 using Kiwibi.Application.Machines;
 using Kiwibi.Application.Places;
+using Kiwibi.Application.Schedules;
 using Kiwibi.Cloud.Api;
 using Kiwibi.Core.Catalog;
 using Kiwibi.Core.Messages;
@@ -18,6 +19,7 @@ using Kiwibi.Gateway.Link;
 using Kiwibi.Gateway.Machines;
 using Kiwibi.Simulator;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kiwibi.Tests;
 
@@ -224,6 +226,18 @@ public class MachineTests(CloudFixture cloud)
                 new { type, data = new Dictionary<string, string> { ["value"] = value }, days = "1", time = "08:00", timeZone = "Europe/Paris" });
             Assert.Contains("pas permise aux automatismes", await (await PlanAsync("set_pompe", "off")).Content.ReadAsStringAsync());
             await DoneAsync(PlanAsync("set_temperature_voulue", "5"));
+            // Et une fois par minute au plus : sa mémoire s'use. Deux semaines passent ici en quelques secondes.
+            async Task RunAsync()
+            {
+                var at = Assert.Single(await ReadAsync<List<ScheduleView>>(user.GetAsync($"/api/devices/{id}/schedules"))).NextAt!.Value;
+                await cloud.Services.GetRequiredService<ScheduleRunner>().RunAsync(at.AddSeconds(5), CancellationToken.None);
+            }
+            async Task<int> ScheduledAsync() => (await ReadAsync<Page<DeviceCommandView>>(user.GetAsync($"/api/devices/{id}/commands"))).Items.Count(c => c.Scheduled);
+            await RunAsync();
+            Assert.Equal(1, await ScheduledAsync());
+            await CloudFixture.UntilAsync(() => Task.FromResult(machine.Cells[(3, 10)] == 50), "la programmation");
+            await RunAsync();
+            Assert.Equal(1, await ScheduledAsync());
 
             // L'accord retiré, plus rien ne part.
             await DoneAsync(AllowAsync(false, null));
@@ -264,7 +278,12 @@ public class MachineTests(CloudFixture cloud)
             Assert.Contains("waiting", Assert.Single(Directory.GetFiles(folder)));
             await LiveAsync(code, _ => CloudFixture.UntilAsync(async () =>
                 (await ReadAsync<DeviceView>(user.GetAsync($"/api/devices/{card.DeviceId}"))).Latest.Any(l => l.Value == 12.5), "la mesure gardée"));
-            Assert.Empty(Directory.GetFiles(folder));
+            // Arrêté juste avant l'accusé de Kiwibi, il la garde encore, et la renvoie sous le même numéro.
+            await CloudFixture.UntilAsync(async () =>
+            {
+                if (Directory.GetFiles(folder).Length > 0) await LiveAsync(code, _ => Task.Delay(1000));
+                return Directory.GetFiles(folder).Length == 0;
+            }, "le fichier effacé");
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
     }

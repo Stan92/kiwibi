@@ -401,7 +401,7 @@ public sealed class SendDeviceCommandHandler(
             if (current.Assistance is not null) return Error.Forbidden;
             // Beaucoup gardent leurs réglages dans une mémoire qui s'use : un automatisme qui s'emballe ne doit pas l'épuiser.
             var since = clock.GetUtcNow() - MachineRest;
-            if (command is { Scheduled: true, Ending: false } && await db.Commands.AnyAsync(c => c.DeviceId == device.Id && c.Type == kind.Code && c.CreatedAt > since, stop)) return TooSoon;
+            if (command is { Scheduled: true, Ending: false } && await db.Commands.AnyAsync(c => c.DeviceId == device.Id && c.Type == kind.Code && c.Scheduled && c.CreatedAt > since, stop)) return TooSoon;
         }
         // Personne n'attend devant un écran qu'une carte revienne : mieux vaut le dire tout de suite.
         if (!device.Online) return Offline;
