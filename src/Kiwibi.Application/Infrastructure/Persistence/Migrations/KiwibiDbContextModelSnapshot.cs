@@ -2947,6 +2947,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("KeptDay")
                         .HasColumnType("date");
 
+                    b.Property<byte[]>("KeyHash")
+                        .HasColumnType("bytea");
+
                     b.Property<DateTimeOffset?>("LastMessageAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3014,6 +3017,9 @@ namespace Kiwibi.Application.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
 
                     b.HasIndex("PlaceId");
 

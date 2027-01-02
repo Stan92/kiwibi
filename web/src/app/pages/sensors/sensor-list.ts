@@ -98,6 +98,7 @@ export class SensorList {
       ...(own ? [{ icon: 'bi-clipboard-plus', name: t('Coller un exemple'), label: t('Coller un exemple pour {{name}}', { name }), run: () => this.actions.paste(sensor) }] : []),
       { icon: 'bi-pencil', name: t('Modifier'), label: t('Modifier {{name}}', { name }), run: () => this.actions.edit(sensor) },
       ...(own ? [{ icon: 'bi-key', name: t('Changer le mot de passe'), label: t('Changer le mot de passe de {{name}}', { name }), run: () => this.actions.renew(sensor) }] : []),
+      ...(own && this.sensors.web() ? [{ icon: 'bi-link-45deg', name: t('Adresse avec clé'), label: t('Adresse avec clé de {{name}}', { name }), run: () => this.actions.key(sensor) }] : []),
       own ? {
         icon: suspended ? 'bi-play-circle' : 'bi-pause-circle', name: suspended ? t("Rétablir l'accès") : t("Suspendre l'accès"),
         label: suspended ? t("Rétablir l'accès de {{name}}", { name }) : t("Suspendre l'accès de {{name}}", { name }), run: () => this.actions.suspend(sensor),

@@ -601,7 +601,7 @@ const sensorWays: GuideWay[] = [
     ],
   },
   {
-    code: 'web', icon: 'bi-globe2', name: mark('À une adresse web'), detail: mark('HTTP ou « webhook » : un capteur, un script, Home Assistant, Node-RED'), film: { code: 'sensor-web', seconds: 27 },
+    code: 'web', icon: 'bi-globe2', name: mark('À une adresse web'), detail: mark('HTTP ou « webhook » : un capteur, un script, Home Assistant, Node-RED'), film: { code: 'sensor-web', seconds: 32 },
     needs: [
       { name: mark('Un appareil qui envoie à une adresse web (HTTPS)'), detail: mark('Sa page parle de « HTTP », « webhook », « URL » ou « POST »') },
       { name: mark('Sa page de réglages'), detail: mark("Pour y recopier une adresse, un nom et un mot de passe") },
@@ -621,8 +621,8 @@ const sensorWays: GuideWay[] = [
           },
         ],
         troubles: [
-          { seen: mark("Il ne demande ni nom ni mot de passe"), answer: mark("Kiwibi refuse un envoi sans identification. Cherchez « en-tête » ou « header » : une ligne « Authorization » suffit.") },
-          { seen: mark('Il ne connaît que la méthode GET'), answer: mark("Il ne pourra pas envoyer à Kiwibi de cette façon. Regardez s'il sait parler en MQTT.") },
+          { seen: mark("Il ne demande ni nom ni mot de passe"), answer: mark("Ouvrez « Il ne demande qu'une adresse ? », plus haut : Kiwibi vous donne une adresse qui contient une clé. Ajoutez vos valeurs à la fin.") },
+          { seen: mark('Il ne connaît que la méthode GET'), answer: mark("Prenez aussi l'adresse avec clé : elle accepte GET, avec vos valeurs écrites à la fin.") },
           { seen: mark('Kiwibi attend toujours son premier message'), answer: mark("Recopiez le mot de passe sans espace, et vérifiez que l'adresse commence par « https ».") },
         ],
       },

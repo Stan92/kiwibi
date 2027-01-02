@@ -21,6 +21,10 @@ Il faut être administrateur, et que votre Kiwibi reçoive les capteurs du comme
 
 **Il envoie plutôt à une adresse web ?** Choisissez **Adresse web (HTTPS)** en haut de la fenêtre. Le nom et le mot de passe sont les mêmes. Recopiez l'adresse, choisissez la méthode **POST** et l'identification **Basic**. Cela sert aussi à un script, à Home Assistant ou à Node-RED. La fenêtre donne une ligne à coller dans un ordinateur, pour essayer.
 
+**Il n'a qu'un seul champ, pour une adresse ?** C'est le cas des Shelly, par leurs « actions ». Dans la même fenêtre, ouvrez **Il ne demande qu'une adresse ?**, puis **Créer l'adresse**. Kiwibi donne une adresse qui contient une clé : recopiez-la, et ajoutez vos valeurs à la fin, par exemple `?temperature=21.4&humidity=48`. Un exemple est donné pour un Shelly Plus H&T.
+
+> Cette adresse est un secret, montré une seule fois. Qui la connaît peut envoyer des mesures à la place de ce capteur, et rien d'autre. Pour la changer ou la retirer : menu ⋮ du capteur, **Adresse avec clé**. Le mot de passe, lui, ne change pas.
+
 Ce choix n'apparaît pas ? Votre Kiwibi ne reçoit qu'en MQTT.
 
 Un capteur sur pile peut mettre plusieurs minutes à parler. Appuyez sur son bouton pour le réveiller. Inutile d'attendre devant l'écran : ses messages sont gardés 7 jours.

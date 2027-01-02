@@ -27,6 +27,14 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
         return new SensorAccess(row.GetString(0), home ? 1 : 3, Stamp(hash, commanded), home, commanded, row.GetBoolean(4));
     }
 
+    /// <summary>Cherchée par son empreinte : rien de la clé ne se devine au temps de réponse.</summary>
+    public async Task<SensorAccess?> FindByKeyAsync(string key, CancellationToken stop)
+    {
+        await using var find = database.CreateCommand("""SELECT "Id" FROM intake."SensorAccess" WHERE "KeyHash" = $1 AND NOT "Home" AND NOT "Relay" """);
+        find.Parameters.AddWithValue(SensorCredentials.Hash(key));
+        return await find.ExecuteScalarAsync(stop) is string id ? new SensorAccess(id) : null;
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop)
     {
         await using var read = database.CreateCommand("""SELECT "Id", "PasswordHash", "Commanded" FROM intake."SensorAccess" WHERE "Id" = ANY($1)""");

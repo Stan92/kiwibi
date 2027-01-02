@@ -53,6 +53,9 @@ public interface ISensorAccesses
     /// <summary>Null si le nom ou le mot de passe est faux, ou si l'accès est suspendu.</summary>
     Task<SensorAccess?> FindAsync(string name, byte[] password, CancellationToken stop);
 
+    /// <summary>Par la clé écrite dans son adresse. Null si aucun accès ne l'a, ou s'il est suspendu.</summary>
+    Task<SensorAccess?> FindByKeyAsync(string key, CancellationToken stop);
+
     /// <summary>Le <c>Stamp</c> actuel de ces accès. Ceux qui manquent n'existent plus, ou sont suspendus.</summary>
     Task<IReadOnlyDictionary<string, string>> StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop);
 }

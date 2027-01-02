@@ -45,6 +45,10 @@ public static class SensorEndpoints
             (await handler.HandleAsync(new DeleteSensor(id), stop)).ToHttp());
         api.MapPost("/sensors/{id}/password", async (string id, ICommandHandler<RenewSensorPassword, SensorAccessView> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new RenewSensorPassword(id), stop)).ToHttp());
+        api.MapPost("/sensors/{id}/key", async (string id, ICommandHandler<NewSensorKey, SensorKeyView> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new NewSensorKey(id), stop)).ToHttp());
+        api.MapDelete("/sensors/{id}/key", async (string id, ICommandHandler<RemoveSensorKey, Done> handler, CancellationToken stop) =>
+            (await handler.HandleAsync(new RemoveSensorKey(id), stop)).ToHttp());
         api.MapPost("/sensors/{id}/suspend", async (string id, SensorSuspendRequest r, ICommandHandler<SuspendSensor, Done> handler, CancellationToken stop) =>
             (await handler.HandleAsync(new SuspendSensor(id, r.Suspended), stop)).ToHttp());
         api.MapGet("/sensors/{id}/messages", async (string id, int? page, IQueryHandler<ListSensorMessages, Page<SensorMessageView>?> handler, CancellationToken stop) =>

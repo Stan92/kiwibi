@@ -21,6 +21,10 @@ You need to be an administrator, and your Kiwibi must accept off-the-shelf senso
 
 **Does it send to a web address instead?** Choose **Web address (HTTPS)** at the top of the window. The username and password are the same. Copy the address, and choose the **POST** method and **Basic** authentication. This also works for a script, Home Assistant or Node-RED. The window gives you a line to paste into a computer, to try it.
 
+**Does it only have one field, for an address?** That is the case for Shelly devices, with their “actions”. In the same window, open **Does it only ask for an address?**, then **Create the address**. Kiwibi gives you an address that contains a key: copy it, and add your values at the end, for example `?temperature=21.4&humidity=48`. An example is given for a Shelly Plus H&T.
+
+> This address is a secret, shown only once. Anyone who knows it can send readings in place of this sensor, and nothing else. To change or remove it: the sensor's ⋮ menu, **Address with a key**. The password itself doesn't change.
+
 Don't see this choice? Your Kiwibi only accepts MQTT.
 
 A battery-powered sensor can take several minutes to speak. Press its button to wake it up. No need to wait in front of the screen: its messages are kept for 7 days.

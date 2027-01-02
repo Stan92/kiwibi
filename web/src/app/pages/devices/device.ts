@@ -35,7 +35,7 @@ import { TabBar } from '../../shared/tab-bar';
 import { Dialogs } from '../../shared/dialogs';
 import { Homes } from '../../core/homes';
 import { MachineView } from '../../core/machines';
-import { Sensor, SensorValues } from '../../core/sensors';
+import { Sensor, SensorValues, Sensors } from '../../core/sensors';
 import { SensorActions } from '../sensors/sensor-actions';
 import { DeviceRules } from '../alerts/device-rules';
 import { RuleActions } from '../alerts/rule-actions';
@@ -418,6 +418,7 @@ export class DevicePage {
   // Un capteur du commerce : son accès, et ce que veulent dire ses messages. Jamais pendant une assistance.
   private readonly ruleActions = inject(RuleActions);
   private readonly sensorActions = inject(SensorActions);
+  private readonly sensors = inject(Sensors);
   private readonly homes = inject(Homes);
   /** Son Zigbee2MQTT, s'il en vient ou s'il en est un. Pour qui gère seulement. */
   protected readonly zigbee = computed(() => this.homes.of(this.id()));
@@ -490,8 +491,14 @@ export class DevicePage {
       { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
       // Relayé, il n'a pas de mot de passe à lui.
       ...(sensor.source ? [] : [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) }]),
+      ...(sensor.source || !this.sensors.web() ? [] : [{ icon: 'bi-link-45deg', name: t('Adresse avec clé'), run: () => this.key(sensor) }]),
       access,
     ];
+  }
+
+  private async key(sensor: Sensor): Promise<void> {
+    await this.sensorActions.key(sensor);
+    this.sensorResource.reload();
   }
 
   protected async requalify(): Promise<void> {

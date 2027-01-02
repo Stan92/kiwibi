@@ -209,6 +209,46 @@ public sealed class RelayTests(CloudFixture cloud) : IAsyncLifetime
         Assert.Equal("full", await SayAsync(access, "1"));
     }
 
+    [Fact]
+    public async Task Une_adresse_avec_cle_se_permet_se_change_et_se_retire_sans_toucher_au_mot_de_passe()
+    {
+        var (user, place) = await NewPlaceAsync();
+        var access = await ReadAsync<SensorAccessView>(user.PostAsJsonAsync("/api/sensors", new SensorRequest("Shelly", place)));
+        Assert.False((await user.GetFromJsonAsync<SensorView>($"/api/sensors/{access.Id}", Json))!.Keyed);
+
+        var first = await KeyAsync(user, access.Id);
+        Assert.StartsWith("https://capteurs.kiwibi.example/v1/k/", first);
+        Assert.Equal(HttpStatusCode.Accepted, await CallAsync(first, "?hum=48&temp=21.4"));
+        Assert.True((await DeskAsync(user)).Sensors.Single().Keyed);
+        await QualifyAsync(user, access.Id, Temperature with { Topic = "", Path = "temp" });
+        await ReadMessagesAsync();
+        Assert.Equal(21.4, (await DeviceAsync(user, access.Id)).Latest.Single().Value);
+
+        // Devenu un appareil, sa clé se change encore ; l'ancienne ne marche plus.
+        var second = await KeyAsync(user, access.Id);
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Accepted), (await CallAsync(first, "?temp=1"), await CallAsync(second, "?temp=22")));
+        await DoneAsync(user.PostAsJsonAsync($"/api/sensors/{access.Id}/suspend", new SensorSuspendRequest(true)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await CallAsync(second, "?temp=1"));
+        await DoneAsync(user.PostAsJsonAsync($"/api/sensors/{access.Id}/suspend", new SensorSuspendRequest(false)));
+
+        await DoneAsync(user.DeleteAsync($"/api/sensors/{access.Id}/key"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await CallAsync(second, "?temp=1"));
+        Assert.Equal("accepted", await SayAsync(access, "5"));
+
+        // Un serveur LoRaWAN sait s'identifier. Et personne d'autre que les responsables de ce capteur.
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/sensors/{(await RelayAsync(user, place)).Id}/key", null)).StatusCode);
+        var (stranger, _) = await NewPlaceAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"/api/sensors/{access.Id}/key", null)).StatusCode);
+    }
+
+    private static async Task<string> KeyAsync(HttpClient user, string id) => (await ReadAsync<SensorKeyView>(user.PostAsync($"/api/sensors/{id}/key", null))).Address;
+
+    private async Task<HttpStatusCode> CallAsync(string address, string values)
+    {
+        using var answer = await _http.GetAsync(new Uri(_door.Address, new Uri(address).AbsolutePath + values));
+        return answer.StatusCode;
+    }
+
     private static string Now(int minutes) => DateTimeOffset.UtcNow.AddMinutes(minutes).ToString("yyyy-MM-ddTHH:mm:ss.fffzzz");
 
     private async Task<(HttpClient User, Guid Place)> NewPlaceAsync()

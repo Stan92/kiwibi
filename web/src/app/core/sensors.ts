@@ -30,6 +30,8 @@ export interface Sensor {
   source: string | null;
   /** Son numéro chez ce serveur (DevEUI). */
   serial: string | null;
+  /** Il peut envoyer par une adresse qui contient une clé. */
+  keyed: boolean;
 }
 
 interface SensorDesk {

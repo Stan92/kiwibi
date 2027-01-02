@@ -19,6 +19,8 @@ public sealed class Sensor : IAccountOwned
     /// <summary>Ce qui le désigne quand il se connecte. Ni son adresse MQTT ni le nom qu'il se donne ne comptent.</summary>
     public required string UserName { get; set; }
     public required byte[] PasswordHash { get; set; }
+    /// <summary>L'empreinte de la clé écrite dans son adresse web, pour un appareil qui ne sait pas s'identifier. Null : pas permis.</summary>
+    public byte[]? KeyHash { get; set; }
     /// <summary>Un Zigbee2MQTT : il parle pour toute une maison (<see cref="ZigbeeThing"/>), et peut recevoir ses commandes.</summary>
     public bool Home { get; set; }
     /// <summary>Le début d'adresse choisi dans ce Zigbee2MQTT (« zigbee2mqtt »), lu dans ses messages. Une commande s'écrit dessous.</summary>

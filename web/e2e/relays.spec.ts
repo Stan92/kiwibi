@@ -73,6 +73,61 @@ test('un serveur LoRaWAN se relie une fois et ses capteurs arrivent seuls', asyn
   await expect(access).toBeHidden();
 });
 
+test("un appareil qui n'a qu'un champ « adresse » envoie par une adresse avec clé", async ({ page, request }, info) => {
+  test.slow();
+  const shot = async (name: string) => {
+    if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/cle-${name}-${info.project.name}.png` });
+  };
+  const call = (address: string, values: string) => request.get(`http://127.0.0.1:${intakeWebPort}${new URL(address).pathname}${values}`);
+  const user = await signUp(page);
+  await user.addPlace('Atelier');
+  await page.goto('/devices');
+  await addThing(page, 'Un capteur du commerce');
+  const add = page.getByRole('dialog', { name: 'Ajouter un capteur du commerce' });
+  await add.getByLabel('Son nom').fill('Shelly');
+  await add.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  const access = page.getByRole('dialog', { name: 'Shelly' });
+  await access.getByRole('button', { name: 'Adresse web (HTTPS)' }).click();
+  await access.getByText("Il ne demande qu'une adresse ?").click();
+  await access.getByRole('button', { name: "Créer l'adresse" }).scrollIntoViewIfNeeded();
+  await shot('avant');
+  await access.getByRole('button', { name: "Créer l'adresse" }).click();
+  await expect(access.getByLabel('Adresse avec clé')).toHaveValue(/^https:\/\/capteurs\.example\/v1\/k\/[a-z2-9]{24}$/);
+  const first = await access.getByLabel('Adresse avec clé').inputValue();
+  await access.getByText('Exemple pour un Shelly Plus H&T').click();
+  await expect(access.getByLabel('À recopier').last()).toHaveValue(`${first}?hum=\${ev.rh}&temp=\${status["temperature:0"].tC}`);
+  // Sur téléphone, rien ne dépasse de la fenêtre.
+  expect(await access.locator('.modal-body').evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0);
+  await access.getByLabel('Adresse avec clé').scrollIntoViewIfNeeded();
+  await shot('adresse');
+  expect((await call(first, '?hum=48&temp=21.4')).status()).toBe(202);
+  await expect(access.getByRole('status').filter({ hasText: 'Premier message reçu' })).toBeVisible({ timeout: 15_000 });
+  await access.getByRole('button', { name: 'Voir ses messages' }).click();
+  await page.getByRole('dialog', { name: 'Messages de Shelly' }).getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('button', { name: 'Qualifier Shelly' }).click();
+  const qualify = page.getByRole('dialog', { name: 'Qualifier Shelly' });
+  await expect(qualify.getByLabel('Ce que veut dire temp')).toHaveValue('m:temperature');
+  await qualify.getByRole('button', { name: "C'est bon" }).click();
+  await expect(page.getByRole('heading', { name: 'Shelly', level: 1 })).toBeVisible();
+
+  // Devenu un appareil : l'adresse se change, puis se retire.
+  await choose(page.locator('main'), 'Adresse avec clé');
+  const dialog = page.getByRole('dialog', { name: 'Adresse avec clé de Shelly' });
+  await expect(dialog).toContainText('est en service');
+  await expect(dialog.getByRole('button', { name: "Retirer l'adresse" })).toBeInViewport({ ratio: 1 });
+  await shot('en-service');
+  await dialog.getByRole('button', { name: "Changer l'adresse" }).click();
+  await expect(dialog.getByLabel('Adresse avec clé')).not.toHaveValue(first);
+  const second = await dialog.getByLabel('Adresse avec clé').inputValue();
+  expect([(await call(first, '?temp=1')).status(), (await call(second, '?temp=22')).status()]).toEqual([401, 202]);
+  await dialog.getByRole('button', { name: 'Terminé' }).click();
+  await expect(dialog).toBeHidden();
+  await choose(page.locator('main'), 'Adresse avec clé');
+  await dialog.getByRole('button', { name: "Retirer l'adresse" }).click();
+  await expect(dialog.getByRole('button', { name: "Créer l'adresse" })).toBeVisible();
+  expect((await call(second, '?temp=1')).status()).toBe(401);
+});
+
 test("un capteur envoie aussi à une adresse web, avec l'heure de sa mesure", async ({ page, request }, info) => {
   test.slow();
   const user = await signUp(page);

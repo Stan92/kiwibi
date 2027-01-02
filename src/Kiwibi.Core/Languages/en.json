@@ -970,6 +970,8 @@
   "Vous avez demandé cet essai depuis « État du service ».": "You asked for this test from “Service status”.",
   "Aucun serveur d'envoi d'e-mails n'est réglé.": "No mail server is set up.",
   "L'e-mail d'essai n'est pas parti : le serveur d'envoi ne l'a pas accepté.": "The test email was not sent: the mail server did not accept it.",
+  "Cette installation de Kiwibi ne reçoit rien par une adresse web.": "This Kiwibi installation doesn't receive anything at a web address.",
+  "Adresse avec clé": "Address with a key",
   "Cette installation de Kiwibi ne reçoit pas les capteurs du commerce.": "This Kiwibi installation doesn't accept off-the-shelf sensors.",
   "Kiwibi ne sait pas commander ce modèle.": "Kiwibi can't control this model.",
   "{0} capteurs à qualifier au plus : qualifiez-en ou supprimez-en d'abord.": "No more than {0} sensors to identify: identify or delete some first.",

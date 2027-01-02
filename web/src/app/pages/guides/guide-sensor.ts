@@ -7,6 +7,7 @@ import { refreshOnChange, reloader } from '../../core/refresh';
 import { Sensor, SensorAccess, Sensors, messagesUrl } from '../../core/sensors';
 import { mark } from '../../core/translation';
 import { CopyField } from '../../shared/copy-field';
+import { KeyAddress } from '../sensors/key-address';
 import { SensorActions } from '../sensors/sensor-actions';
 
 /**
@@ -15,7 +16,7 @@ import { SensorActions } from '../sensors/sensor-actions';
  */
 @Component({
   selector: 'kiwibi-guide-sensor',
-  imports: [CopyField, RouterLink, TranslatePipe],
+  imports: [CopyField, KeyAddress, RouterLink, TranslatePipe],
   host: { class: 'd-grid gap-3' },
   template: `
     @switch (work()) {
@@ -41,6 +42,12 @@ import { SensorActions } from '../sensors/sensor-actions';
           }
           <kiwibi-copy fieldId="guide-user" [label]="user | translate" [value]="given.userName" />
           <kiwibi-copy fieldId="guide-password" [label]="'Mot de passe' | translate" [value]="given.password" />
+          @if (web()) {
+            <details>
+              <summary>{{ "Il ne demande qu'une adresse ?" | translate }}</summary>
+              <kiwibi-key-address class="my-2" [sensorId]="given.id" [keyed]="!!sensor()?.keyed" />
+            </details>
+          }
           <p class="kb-hint mb-0" role="status">
             @if (heard()) {
               <i class="bi bi-check-circle" aria-hidden="true"></i><span>{{ 'Premier message reçu' | translate }}</span>

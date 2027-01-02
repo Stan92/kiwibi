@@ -36,6 +36,8 @@ public sealed class SensorDoorTests : ISensorAccesses, IRawMessages, IAsyncLifet
     Task<SensorAccess?> ISensorAccesses.FindAsync(string name, byte[] password, CancellationToken stop) =>
         Task.FromResult(Encoding.UTF8.GetString(password) == "bon-" + name ? _accesses.GetValueOrDefault(name) : null);
 
+    Task<SensorAccess?> ISensorAccesses.FindByKeyAsync(string key, CancellationToken stop) => throw new NotSupportedException();
+
     Task<IReadOnlyDictionary<string, string>> ISensorAccesses.StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(
             _accesses.Where(a => ids.Contains(a.Value.Id)).ToDictionary(a => a.Value.Id, a => a.Value.Stamp));

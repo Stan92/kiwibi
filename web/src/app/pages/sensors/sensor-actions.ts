@@ -12,6 +12,7 @@ import { t } from '../../core/translation';
 import { Dialogs } from '../../shared/dialogs';
 import { AddChoice } from './add-choice';
 import { HomeAccessDialog, HomeDevicesDialog, HomeDialog } from './home-dialogs';
+import { KeyDialog } from './key-address';
 import { MessagesDialog } from './messages-dialog';
 import { QualifyDialog } from './qualify-dialog';
 import { RelayAccessDialog } from './relay-dialogs';
@@ -135,6 +136,12 @@ export class SensorActions {
     if (!access) return;
     if (zigbee) await this.dialogs.open(HomeAccessDialog, { access, way, renewed: true });
     else await this.dialogs.open(SensorAccessDialog, { access, renewed: true });
+  }
+
+  /** Une adresse qui contient une clé, pour un appareil qui ne sait pas s'identifier. */
+  async key(sensor: Pick<Sensor, 'id' | 'name' | 'keyed'>): Promise<void> {
+    await this.dialogs.open(KeyDialog, { sensor });
+    this.sensors.reload();
   }
 
   /** « warning » : ce qui s'arrête en attendant, si ce n'est pas un simple capteur. Null : abandonné. */

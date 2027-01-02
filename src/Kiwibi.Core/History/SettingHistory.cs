@@ -226,6 +226,7 @@ public static class SettingHistory
         [
             Name, new("place", T("Lieu"), FieldKind.Place, "PlaceId"),
             new("password", T("Mot de passe"), FieldKind.Hidden, "PasswordHash"),
+            new("address-key", T("Adresse avec clé"), FieldKind.Hidden, "KeyHash"),
             new("suspended", T("Suspendu"), FieldKind.Flag, "Suspended"),
             new("rule", T("Sens de ses valeurs"), FieldKind.Hidden, "QualifiedAt"),
             new("silent", T("Silence avant d'être signalé"), FieldKind.Minutes, "SilentMinutes"),
