@@ -74,6 +74,16 @@ public sealed class HomeTests(CloudFixture cloud) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Present_mais_sans_sa_liste_il_n_est_pas_encore_relie()
+    {
+        var home = await NewHomeAsync();
+        await home.SayAsync("bridge/state", """{"state":"online"}""");
+        Assert.False((await UntilAsync(home.ViewAsync, h => h.Online)).Listed);
+        await home.SayAsync("bridge/devices", Listed);
+        Assert.Equal(12, (await UntilAsync(home.ViewAsync, h => h.Listed)).Devices.Count);
+    }
+
+    [Fact]
     public async Task Une_mesure_et_une_porte_arrivent_meme_dites_avant_l_ajout_et_apres_un_changement_de_nom()
     {
         var home = await ReadyAsync();
