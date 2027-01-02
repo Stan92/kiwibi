@@ -104,6 +104,17 @@
           <h2 #title id="how" class="h3 mb-0" tabindex="-1">{{ 'Comment ça marche' | translate }}</h2>
           <p class="mb-0">{{ g.intro | translate }}</p>
           <kiwibi-scheme [code]="g.scheme" />
+          @if (g.film; as seconds) {
+            @if (watching()) {
+              <video class="kb-film" controls autoplay playsinline [muted]="true" [src]="film()" [attr.aria-label]="g.name | translate"></video>
+            } @else {
+              <div>
+                <button type="button" class="btn btn-plain" (click)="watching.set(true)">
+                  <i class="bi bi-play-circle me-2" aria-hidden="true"></i>{{ 'Voir en vidéo ({{seconds}} secondes, sans son)' | translate: { seconds } }}
+                </button>
+              </div>
+            }
+          }
         </div>
       </section>
       @if (g.question; as question) {

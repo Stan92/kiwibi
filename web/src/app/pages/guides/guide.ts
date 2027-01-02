@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Assistant } from '../../core/assistant';
 import { HomeWay, Passage, SensorWork, WayCode, guides, readProgress, saveProgress } from '../../core/guides';
 import { Home, Homes, addable } from '../../core/homes';
+import { language } from '../../core/locale';
 import { refreshOnChange } from '../../core/refresh';
 import { SensorAccess, Sensors } from '../../core/sensors';
 import { Session } from '../../core/session';
@@ -44,6 +45,9 @@ export class GuidePage {
     const ways = this.guide()?.ways ?? [];
     return ways.length === 1 ? ways[0] : ways.find((way) => way.code === this.way());
   });
+  /** Le film ne se charge qu'à la demande, sans passer par le programme de fond : Safari le lit par morceaux. */
+  protected readonly watching = linkedSignal<string, boolean>({ source: this.guideCode, computation: () => false });
+  protected readonly film = computed(() => `films/${this.guideCode()}-${language()}.mp4?ngsw-bypass`);
   /** L'accès créé dans ce guide, gardé d'une étape à l'autre : le serveur ne le redonne pas. */
   protected readonly access = linkedSignal<string, SensorAccess | null>({ source: this.guideCode, computation: () => null });
   protected readonly current = computed(() => {

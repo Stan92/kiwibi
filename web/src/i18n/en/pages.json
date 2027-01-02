@@ -1867,5 +1867,6 @@
   "« Started ». Dans Kiwibi, le boîtier passe en ligne.": "“Started”. In Kiwibi, the box goes online.",
   "« YAMLException » ou « configuration.yaml is invalid »": "“YAMLException” or “configuration.yaml is invalid”",
   "« no such device »": "“no such device”",
-  "À ouvrir dans votre navigateur, sur ce même ordinateur": "Open it in your browser, on this same computer"
+  "À ouvrir dans votre navigateur, sur ce même ordinateur": "Open it in your browser, on this same computer",
+  "Voir en vidéo ({{seconds}} secondes, sans son)": "Watch the video ({{seconds}} seconds, no sound)"
 }

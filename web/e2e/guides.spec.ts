@@ -156,6 +156,15 @@ test('un guide à un seul chemin ne pose pas de question', async ({ page }, info
   await page.goto('/help');
   await page.getByRole('link', { name: 'Carte ESP32 avec Kiwibi' }).click();
   await shot('carte-depart');
+  // Le film ne se charge qu'à la demande, et se lit par morceaux, comme Safari l'exige. Le navigateur des essais ne sait pas le décoder.
+  await expect(page.locator('video')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Voir en vidéo/ }).click();
+  await expect(page.locator('video')).toHaveAttribute('src', 'films/card-fr.mp4?ngsw-bypass');
+  for (const code of ['zigbee', 'plug', 'sensor', 'card', 'machine', 'wall'])
+    for (const language of ['fr', 'en']) {
+      const film = await page.request.get(`/films/${code}-${language}.mp4`, { headers: { Range: 'bytes=0-99' } });
+      expect([film.status(), film.headers()['content-type']]).toEqual([206, 'video/mp4']);
+    }
   await page.getByRole('link', { name: 'Commencer' }).click();
   await page.getByRole('link', { name: "C'est fait, suivant" }).click();
   await shot('carte-code');

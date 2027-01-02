@@ -288,6 +288,8 @@ export interface Guide {
   name: string;
   intro: string;
   scheme: SchemeCode;
+  /** La durée de son film, en secondes : « public/films/<code>-<langue>.mp4 ». */
+  film?: number;
   /** La question qui choisit le chemin, et de quoi aider qui ne sait pas y répondre. Sans elle, il n'y a qu'un chemin. */
   question?: string;
   /** Où l'on va une fois fini, si ce n'est pas vers les appareils. */
@@ -568,7 +570,7 @@ const wallWays: GuideWay[] = [
 
 export const guides: Guide[] = [
   {
-    code: 'zigbee', name: mark('Ampoule, prise ou capteur Zigbee'), scheme: 'zigbee', ways: zigbeeWays,
+    code: 'zigbee', name: mark('Ampoule, prise ou capteur Zigbee'), scheme: 'zigbee', film: 27, ways: zigbeeWays,
     intro: mark("Un appareil Zigbee ne connaît pas le Wi-Fi. Une petite antenne l'écoute, et un petit ordinateur toujours allumé transmet à Kiwibi. Le programme qui fait ce travail s'appelle Zigbee2MQTT."),
     question: mark('Avez-vous déjà Zigbee2MQTT ?'),
     unsure: [
@@ -578,7 +580,7 @@ export const guides: Guide[] = [
     ],
   },
   {
-    code: 'plug', name: mark('Prise Wi-Fi Shelly ou Tasmota'), scheme: 'plug', ways: plugWays,
+    code: 'plug', name: mark('Prise Wi-Fi Shelly ou Tasmota'), scheme: 'plug', film: 29, ways: plugWays,
     intro: mark("La prise est sur votre Wi-Fi, et parle directement à Kiwibi par une liaison chiffrée. Rien d'autre à acheter, rien à ouvrir sur votre box."),
     question: mark('Quelle prise avez-vous ?'),
     unsure: [
@@ -587,20 +589,20 @@ export const guides: Guide[] = [
     ],
   },
   {
-    code: 'sensor', name: mark('Capteur Wi-Fi du commerce'), scheme: 'wifi', ways: sensorWays,
+    code: 'sensor', name: mark('Capteur Wi-Fi du commerce'), scheme: 'wifi', film: 24, ways: sensorWays,
     intro: mark('Le capteur est sur votre Wi-Fi, et envoie ses mesures directement à Kiwibi. Vous lui donnez un accès, puis vous dites une seule fois ce que ses valeurs veulent dire.'),
   },
   {
-    code: 'card', name: mark('Carte ESP32 avec Kiwibi'), scheme: 'wifi', ways: cardWays,
+    code: 'card', name: mark('Carte ESP32 avec Kiwibi'), scheme: 'wifi', film: 23, ways: cardWays,
     intro: mark("Une carte ESP32 mesure ou commande quelque chose, et parle à Kiwibi par votre Wi-Fi. Elle se présente toute seule : ses mesures et ses réglages apparaissent sans rien à décrire."),
   },
   {
-    code: 'machine', name: mark('Machine Modbus'), scheme: 'computer', ways: machineWays,
+    code: 'machine', name: mark('Machine Modbus'), scheme: 'computer', film: 23, ways: machineWays,
     intro: mark("Chambre froide, pompe, compteur, onduleur : beaucoup de machines parlent Modbus. Un petit ordinateur branché à côté lit leurs valeurs et les envoie à Kiwibi. Si vous le permettez, il peut aussi changer leurs réglages."),
     question: mark('Avez-vous déjà un petit ordinateur toujours allumé ?'),
   },
   {
-    code: 'wall', name: mark('Tablette au mur'), scheme: 'wall', ways: wallWays,
+    code: 'wall', name: mark('Tablette au mur'), scheme: 'wall', film: 23, ways: wallWays,
     end: '/walls',
     intro: mark("La tablette montre un tableau de bord que vous composez. Elle a son propre accès : depuis elle, rien d'autre de votre compte ne s'ouvre."),
   },
