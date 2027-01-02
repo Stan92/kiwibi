@@ -58,9 +58,10 @@ export function mapOptions({ tileUrl, attribution }: MapTiles, view: Partial<L.M
   };
 }
 
-/** Les boutons en français, et une carte qui suit la taille de son cadre (menu réduit, fenêtre qui s'ouvre). */
+/** Les boutons en français, le plein écran, et une carte qui suit la taille de son cadre (menu réduit, fenêtre qui s'ouvre). */
 export function prepareMap(map: L.Map, destroyed: DestroyRef): void {
   L.control.zoom({ zoomInTitle: t('Zoomer'), zoomOutTitle: t('Dézoomer') }).addTo(map);
+  fullScreen(map, destroyed);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   const observer = new ResizeObserver(() => map.invalidateSize());
   observer.observe(map.getContainer());
@@ -69,6 +70,84 @@ export function prepareMap(map: L.Map, destroyed: DestroyRef): void {
     observer.disconnect();
     // Leaflet 1.9 termine sinon un zoom en cours sur une carte qui n'existe plus.
     (map as unknown as { _animatingZoom: boolean })._animatingZoom = false;
+  });
+}
+
+/** Annoncé par la carte quand elle prend tout l'écran ou le rend. */
+export const fullScreenChange = 'kiwibi:full';
+export const isFullScreen = (map: L.Map): boolean => !!map.getContainer().closest('.kb-map-full');
+/** Rend l'écran : une fenêtre ne se verrait pas par-dessus. */
+export const leaveFullScreen = (map: L.Map): void => void map.fire('kiwibi:leave');
+
+/** Safari a longtemps gardé ses propres noms. */
+type OldSafari = { webkitRequestFullscreen?: () => void; webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+
+/**
+ * Le bouton « Plein écran », le même sur toutes les cartes. Le navigateur donne tout l'écran ; à défaut (Safari sur iPhone
+ * ne le permet que pour une vidéo), la carte couvre toute la page.
+ */
+function fullScreen(map: L.Map, destroyed: DestroyRef): void {
+  // Avec sa liste d'appareils, si elle en a une.
+  const box = (map.getContainer().closest('.kb-map-frame') ?? map.getContainer()) as HTMLElement & OldSafari;
+  const page = document as Document & OldSafari;
+  const given = () => (page.fullscreenElement ?? page.webkitFullscreenElement) === box;
+  const button = L.DomUtil.create('a') as HTMLAnchorElement;
+  button.href = '#';
+  button.setAttribute('role', 'button');
+
+  const show = (full: boolean) => {
+    box.classList.toggle('kb-map-full', full);
+    document.documentElement.classList.toggle('kb-map-over', full);
+    button.title = full ? t('Quitter le plein écran') : t('Plein écran');
+    button.setAttribute('aria-label', button.title);
+    button.innerHTML = `<i class="bi ${full ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}" aria-hidden="true"></i>`;
+    map.fire(fullScreenChange);
+  };
+  const enter = async () => {
+    try {
+      if (box.requestFullscreen) await box.requestFullscreen();
+      else box.webkitRequestFullscreen?.();
+    } catch {
+      // Refusé : la carte couvre la page.
+    }
+    show(true);
+  };
+  const leave = () => {
+    if (given()) void (page.exitFullscreen ? page.exitFullscreen() : page.webkitExitFullscreen?.());
+    show(false);
+  };
+  // « Échap » rend l'écran sans passer par le bouton.
+  const changed = () => { if (!given() && isFullScreen(map)) show(false); };
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !isFullScreen(map)) return;
+    // La fenêtre qui contient la carte, elle, reste ouverte.
+    e.stopImmediatePropagation();
+    leave();
+  };
+
+  const control = new L.Control({ position: 'topright' });
+  control.onAdd = () => {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.append(button);
+    L.DomEvent.disableClickPropagation(bar);
+    L.DomEvent.on(button, 'click', (e) => {
+      L.DomEvent.preventDefault(e);
+      if (isFullScreen(map)) leave();
+      else void enter();
+    });
+    return bar;
+  };
+  show(false);
+  control.addTo(map);
+  map.on('kiwibi:leave', () => { if (isFullScreen(map)) leave(); });
+  document.addEventListener('fullscreenchange', changed);
+  document.addEventListener('webkitfullscreenchange', changed);
+  document.addEventListener('keydown', escape, true);
+  destroyed.onDestroy(() => {
+    document.removeEventListener('fullscreenchange', changed);
+    document.removeEventListener('webkitfullscreenchange', changed);
+    document.removeEventListener('keydown', escape, true);
+    if (isFullScreen(map)) leave();
   });
 }
 

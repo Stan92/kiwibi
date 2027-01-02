@@ -20,7 +20,7 @@ export class Park {
   readonly failed = computed(() => !!this.resource.error());
   readonly deviceCount = computed(() => this.places()?.reduce((sum, p) => sum + p.devices, 0));
 
-  private readonly names = computed(() => new Map(this.places()?.map((p) => [p.id, p.name])));
+  private readonly byId = computed(() => new Map(this.places()?.map((p) => [p.id, p])));
 
   constructor() {
     effect(() => {
@@ -29,12 +29,12 @@ export class Park {
   }
 
   placeName(id: string): string {
-    return this.names().get(id) ?? '';
+    return this.byId().get(id)?.name ?? '';
   }
 
   /** La position d'un appareil, à défaut celle de son lieu. */
-  positionOf(device: Device): Position | null {
-    return device.position ?? this.places()?.find((p) => p.id === device.placeId)?.position ?? null;
+  positionOf(device: Pick<Device, 'position' | 'placeId'>): Position | null {
+    return device.position ?? this.byId().get(device.placeId)?.position ?? null;
   }
 
   reload(): void {

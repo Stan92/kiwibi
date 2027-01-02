@@ -29,7 +29,7 @@ interface Line {
 /** Au-delà, « Voir tout » déplie le reste. */
 const shown = 5;
 
-/** « Tout va bien », ou « 2 choses à regarder », chacune avec son bouton. */
+/** « Tout va bien », « Rien d'urgent » (une panne récente), ou « 2 choses à regarder », chacune avec son bouton. */
 @Component({
   selector: 'kiwibi-watch',
   imports: [RouterLink, TranslatePipe],
@@ -66,13 +66,23 @@ const shown = 5;
         }
       </section>
     } @else if (home().expected) {
-      <section class="card kb-state-card" aria-labelledby="watch-title">
+      <section class="card kb-state-card" [class.calm]="home().faults.count" aria-labelledby="watch-title">
         <div class="kb-state-head">
-          <i class="bi bi-check-circle" aria-hidden="true"></i>
-          <div>
-            <h2 class="h3 mb-0" id="watch-title">{{ 'Tout va bien' | translate }}</h2>
-            <span class="small text-secondary">{{ quiet() }}</span>
-          </div>
+          @if (home().faults.count; as faults) {
+            <!-- Rien ne demande d'agir, mais tout ne marche pas : le dire sans inquiéter. -->
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <div>
+              <h2 class="h3 mb-0" id="watch-title">{{ "Rien d'urgent" | translate }}</h2>
+              <span class="small text-secondary">{{ quiet() }}</span>
+              <a class="small d-block" routerLink="/problems">{{ faults === 1 ? ('1 panne en cours' | translate) : ('{{count}} pannes en cours' | translate: { count: faults }) }}</a>
+            </div>
+          } @else {
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <div>
+              <h2 class="h3 mb-0" id="watch-title">{{ 'Tout va bien' | translate }}</h2>
+              <span class="small text-secondary">{{ quiet() }}</span>
+            </div>
+          }
         </div>
       </section>
     }

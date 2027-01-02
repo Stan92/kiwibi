@@ -1703,7 +1703,6 @@
   "Faites glisser un widget par sa poignée. Ce choix n'est que pour vous.": "Drag a widget by its handle. This layout is only for you.",
   "Informations": "Information",
   "La carte de mes lieux. {{places}}": "Map of my places. {{places}}",
-  "Ouvrir en grand": "Open full size",
   "La courbe, sur 24 heures": "Chart, last 24 hours",
   "La maison": "Home",
   "La météo n'est pas disponible pour le moment.": "The weather is not available right now.",
@@ -1983,5 +1982,19 @@
   "et {{count}} de plus": "and {{count}} more",
   "pannes": "faults",
   "{{count}}e fois en 7 jours": "{{count}} times in 7 days",
-  "Quoi faire": "What to do"
+  "Quoi faire": "What to do",
+  "Rien d'urgent": "Nothing urgent",
+  "1 panne en cours": "1 ongoing fault",
+  "{{count}} pannes en cours": "{{count}} ongoing faults",
+  "Liste des appareils": "Device list",
+  "Nom, lieu ou pièce": "Name, place or room",
+  "Chercher un appareil": "Search for a device",
+  "Replier la liste": "Collapse the list",
+  "Placer": "Set location",
+  "Aucun appareil ne porte ce nom.": "No device has this name.",
+  "Aucun appareil ici.": "No devices here.",
+  "Sans position": "No location",
+  "sur {{name}}": "on {{name}}",
+  "1 résultat": "1 result",
+  "{{count}} résultats": "{{count}} results"
 }

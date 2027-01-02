@@ -149,7 +149,6 @@ a.kb-tile-title, .kb-tile-photo { text-decoration: none; &:hover { text-decorati
   // Un doigt fait défiler la page, deux déplacent la carte : même après l'avoir déplacée à la souris.
   .kb-map { flex: 1; height: auto; min-height: 11rem; border-radius: 0; }
   .leaflet-container.leaflet-touch-drag.leaflet-touch-zoom { touch-action: pan-x pan-y; }
-  > .btn { position: absolute; top: .625rem; right: .625rem; }
 }
 
 .kb-board-legend {

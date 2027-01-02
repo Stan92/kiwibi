@@ -133,6 +133,30 @@ export interface Device {
   row: string | null;
 }
 
+/** Un objet derrière une carte : il n'a pas d'autre position qu'elle. */
+export interface MapObject {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  roomId: string | null;
+}
+
+/** Ce que la carte et sa liste montrent d'un appareil, et rien de plus : un compte peut en avoir des milliers. */
+export interface MapDevice {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  placeId: string;
+  roomId: string | null;
+  position: Position | null;
+  online: boolean;
+  /** Seulement s'il est hors ligne. */
+  lastSeenAt: string | null;
+  /** Sa mesure la plus parlante. */
+  value: Latest | null;
+  objects: MapObject[];
+}
+
 export interface User extends Person {
   email: string;
   role: Role;

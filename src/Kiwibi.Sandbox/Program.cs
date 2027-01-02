@@ -1,3 +1,4 @@
+using Kiwibi.Application.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kiwibi.Application.Infrastructure.Monitoring;
@@ -70,10 +71,12 @@ public class Program
         services.AddSignalR();
         services.AddProblemDetails();
         services.AddKiwibiProtection(configuration);
+        services.AddKiwibiCompression();
         services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
         var app = builder.Build();
         app.UseKiwibiRequestLogging("/-");
+        app.UseResponseCompression();
         app.UseExceptionHandler();
         app.UseKiwibiProtection();
         app.UseRequestLanguage();

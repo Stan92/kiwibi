@@ -112,6 +112,12 @@ describe('accueil', () => {
     expect(page.querySelector('.kb-arrange')).toBeNull();
   });
 
+  it("ne dit pas que tout va bien quand une panne vient de commencer", async () => {
+    await answer([place('p1', 'Maison')], { expected: 1, answering: 0, faults: { count: 1, first: [] } });
+    expect(texts('#watch-title')).toEqual(["Rien d'urgent"]);
+    expect(texts('.kb-state-card a')).toEqual(['1 panne en cours']);
+  });
+
   it('montre d\'avance ce que l\'on allume, et revient en arrière si rien ne part', async () => {
     const lamp = { deviceId: 'd1', name: 'Lampe', kind: { category: 'light', icon: 'bi-lightbulb', color: 'switch' }, online: true, contractAt: null, switches: true, on: false, element: null };
     await answer([place('p1', 'Maison')], { expected: 1, answering: 1, rooms: [{ placeId: 'p1', roomId: null, readings: [], things: [lamp], others: 0, offline: 0, lights: 1, lit: 0 }] });
@@ -178,7 +184,7 @@ describe('accueil', () => {
     const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent!.includes(text))!;
     button('Personnaliser').click();
     await tick();
-    for (const request of http.match('/api/map/devices')) request.flush([]);
+    for (const request of http.match((r) => r.url === '/api/map/devices' || r.url === '/api/map/things')) request.flush([]);
     await tick();
     page.querySelectorAll('.kb-board.editing .kb-grip')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await tick();

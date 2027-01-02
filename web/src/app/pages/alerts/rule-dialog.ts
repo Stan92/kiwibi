@@ -539,6 +539,7 @@ export class RuleDialog extends DialogBase implements OnInit {
   protected save(): Promise<void> {
     return this.run(async () => {
       if (!this.fixed && this.aim() === 'room' && !this.roomId()) throw new PageError(t('Choisissez une pièce.'));
+      await this.fields()?.settled();
       const body = { ...this.current() };
       // Les détecteurs tels qu'ils sont montrés, même si personne n'y a touché.
       if (body.kind === 'silence') body.silence = this.fields()!.draft();

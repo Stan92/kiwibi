@@ -18,12 +18,30 @@ Quand plusieurs appareils sont proches, ils se réunissent en un rond qui porte 
 
 Chaque appareil a l'icône de sa catégorie. Un appareil hors ligne se distingue des autres, et un groupe qui en contient un porte un repère.
 
+## En plein écran
+
+Le bouton en haut à droite de la carte lui donne tout l'écran. Le même bouton, ou la touche Échap, revient à la page. Toutes les cartes de Kiwibi l'ont : celle de l'accueil, celle de cette page, et celle où vous choisissez une position. Sur un iPhone, la carte occupe toute la page de Kiwibi.
+
+## Chercher un appareil
+
+À droite de la carte, une liste montre tous vos appareils, rangés par lieu. Sur un téléphone, touchez **Chercher un appareil** : la liste s'ouvre sous la carte.
+
+- **Tapez** un nom, un lieu ou une pièce, avec ou sans accents. La liste se réduit, et les autres appareils s'estompent sur la carte.
+- **Passez la souris** sur un appareil de la liste : un anneau et son nom le désignent sur la carte, même s'il est dans un groupe. S'il est hors du cadre, la carte glisse jusqu'à lui.
+- **Touchez-le** : la carte s'en approche et ouvre sa bulle.
+
+Une ampoule reliée par une passerelle est dans la liste ; sur la carte, elle se montre à la place de sa passerelle. Les appareils **Sans position** sont à la fin : un administrateur touche l'un d'eux pour lui en donner une.
+
+La flèche à côté de la recherche replie la liste. Elle reste là en plein écran.
+
 ## Les filtres
 
 En haut de la page :
 
 - **Lieu** : tous les lieux, ou un seul. La carte se recentre sur le lieu choisi.
 - **Tous**, **En ligne**, **Hors ligne** : chaque bouton donne le nombre d'appareils concernés.
+
+Ils valent aussi pour la liste.
 
 ## La bulle d'un appareil
 

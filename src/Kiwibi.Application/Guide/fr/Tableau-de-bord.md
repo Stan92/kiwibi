@@ -69,7 +69,7 @@ Kiwibi range les widgets sans laisser de vide : l'un d'eux peut donc être un pe
 | La météo | celle d'un lieu placé sur la carte |
 | Une mesure | en grand, ou en courbe sur 24 heures |
 | La dernière photo | celle d'une caméra |
-| La carte | vos lieux. Elle se déplace et se zoome : à deux doigts sur un téléphone, à la souris sur un ordinateur (la molette marche après un clic dans la carte). Toucher un lieu, ou **Ouvrir en grand**, mène à Lieux et carte |
+| La carte | vos appareils. Elle se déplace et se zoome : à deux doigts sur un téléphone, à la souris sur un ordinateur (la molette marche après un clic dans la carte). Un groupe s'ouvre quand on le touche, un appareil montre sa bulle, et le bouton en haut à droite met la carte en plein écran. Filtres et lieux : Lieux et carte |
 | Aujourd'hui | ce qui s'est passé depuis ce matin |
 | Matériel en défaut | les appareils en panne en ce moment ; à ajouter si vous entretenez une installation |
 

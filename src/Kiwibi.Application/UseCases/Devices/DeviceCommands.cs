@@ -22,7 +22,8 @@ public sealed record DeviceKeyView(string DeviceId, string Key, string? Connecti
 [AllowedFor(MemberRole.Administrator)]
 public sealed record CreateDevice(string? Name, Guid PlaceId, Position? Position, string? Category, bool ForAssistant = true, Guid? RoomId = null);
 
-public sealed class CreateDeviceHandler(KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections)
+public sealed class CreateDeviceHandler(
+    KiwibiDbContext db, IDeviceAccess access, IDeviceSecrets secrets, IDeviceConnections connections, IAccountNotifier notifier)
     : ICommandHandler<CreateDevice, DeviceKeyView>
 {
     internal static readonly Error BadCategory = Error.Invalid(T("Cette catégorie n'existe pas."));
@@ -47,6 +48,7 @@ public sealed class CreateDeviceHandler(KiwibiDbContext db, IDeviceAccess access
         await db.SaveChangesAsync(stop);
         await access.GrantAsync(device.Id, key, stop);
         await transaction.CommitAsync(stop);
+        await notifier.NotifyAsync(device.AccountId, device.PlaceId, "device", device.Id);
         return new DeviceKeyView(device.Id, key, connections.CodeFor(device.Id, key));
     }
 }
@@ -55,7 +57,7 @@ public sealed class CreateDeviceHandler(KiwibiDbContext db, IDeviceAccess access
 [AllowedFor(MemberRole.Administrator)]
 public sealed record UpdateDevice(string Id, string? Name, Guid PlaceId, Position? Position, string? Category, bool? ForAssistant = null);
 
-public sealed class UpdateDeviceHandler(KiwibiDbContext db, SettingTrail trail, SunSchedules sun) : ICommandHandler<UpdateDevice, Done>
+public sealed class UpdateDeviceHandler(KiwibiDbContext db, SettingTrail trail, SunSchedules sun, IAccountNotifier notifier) : ICommandHandler<UpdateDevice, Done>
 {
     public async Task<Result<Done>> HandleAsync(UpdateDevice command, CancellationToken stop)
     {
@@ -86,6 +88,8 @@ public sealed class UpdateDeviceHandler(KiwibiDbContext db, SettingTrail trail, 
         });
         await transaction.CommitAsync(stop);
         if (command.PlaceId != before.PlaceId) await sun.DeviceMovedAsync(command.Id, stop);
+        // Aussi à ceux qui ne voient que son ancien lieu : il y disparaît.
+        foreach (var place in new[] { before.PlaceId, command.PlaceId }.Distinct()) await notifier.NotifyAsync(before.AccountId, place, "device", command.Id);
         return new Done();
     }
 }

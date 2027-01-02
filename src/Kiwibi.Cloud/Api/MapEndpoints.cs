@@ -17,6 +17,9 @@ public static class MapEndpoints
         }).ForAssistance(AssistanceUse.Read);
         api.MapGet("/map/devices", (IQueryHandler<ListMapDevices, List<DeviceView>> handler, CancellationToken stop) =>
             handler.HandleAsync(new ListMapDevices(), stop)).ForAssistance(AssistanceUse.Read);
+        // « ids » : seulement ceux qui viennent de changer, séparés par des virgules.
+        api.MapGet("/map/things", (string? ids, IQueryHandler<ListMapThings, List<MapDevice>> handler, CancellationToken stop) =>
+            handler.HandleAsync(new ListMapThings(ids?.Split(',', StringSplitOptions.RemoveEmptyEntries)), stop)).ForAssistance(AssistanceUse.Read);
         // En POST : une adresse est une donnée personnelle, elle n'a pas à rester dans les journaux d'un serveur web.
         api.MapPost("/map/search", async (
             SearchAddresses query, IQueryHandler<SearchAddresses, Result<List<AddressView>>> handler, CancellationToken stop) =>
