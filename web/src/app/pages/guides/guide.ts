@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, linkedSignal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -21,7 +22,7 @@ import { GuideSensor } from './guide-sensor';
  * « Précédent » du navigateur marche, et une étape se partage.
  */
 @Component({
-  imports: [Band, CopyField, GuideScheme, GuideSensor, RouterLink, TranslatePipe],
+  imports: [Band, CopyField, GuideScheme, GuideSensor, NgTemplateOutlet, RouterLink, TranslatePipe],
   templateUrl: './guide.html',
 })
 export class GuidePage {
@@ -46,8 +47,12 @@ export class GuidePage {
     return ways.length === 1 ? ways[0] : ways.find((way) => way.code === this.way());
   });
   /** Le film ne se charge qu'à la demande, sans passer par le programme de fond : Safari le lit par morceaux. */
-  protected readonly watching = linkedSignal<string, boolean>({ source: this.guideCode, computation: () => false });
-  protected readonly film = computed(() => `films/${this.guideCode()}-${language()}.mp4?ngsw-bypass`);
+  protected readonly film = computed(() => {
+    const guide = this.guide();
+    return guide?.film ? { code: guide.code, seconds: guide.film } : this.chosen()?.film;
+  });
+  protected readonly watching = linkedSignal<string | undefined, boolean>({ source: () => this.film()?.code, computation: () => false });
+  protected readonly source = computed(() => `films/${this.film()?.code}-${language()}.mp4?ngsw-bypass`);
   /** L'accès créé dans ce guide, gardé d'une étape à l'autre : le serveur ne le redonne pas. */
   protected readonly access = linkedSignal<string, SensorAccess | null>({ source: this.guideCode, computation: () => null });
   protected readonly current = computed(() => {
@@ -69,9 +74,15 @@ export class GuidePage {
   protected readonly prepare = mark('Préparer la liaison');
   protected readonly another = mark('En relier un autre');
   /** Pourquoi la liaison ne peut pas se préparer ici. */
-  protected readonly closed = computed(() => (this.session.canManage() && this.session.member()
-    ? mark("Ce Kiwibi n'est pas réglé pour recevoir des appareils du commerce. Demandez à la personne qui l'a installé.")
-    : mark('Seul un administrateur peut relier un appareil à Kiwibi.')));
+  protected readonly closed = computed(() => (!this.session.canManage() || !this.session.member()
+    ? mark('Seul un administrateur peut relier un appareil à Kiwibi.')
+    : this.sensors.open() ? mark("Ce Kiwibi ne reçoit pas encore par une adresse web (HTTPS). Demandez à la personne qui l'a installé.")
+      : mark("Ce Kiwibi n'est pas réglé pour recevoir des appareils du commerce. Demandez à la personne qui l'a installé.")));
+  /** Cette étape demande que Kiwibi reçoive des appareils du commerce, parfois par une adresse web. */
+  protected readonly ready = computed(() => {
+    const way = this.current()?.way;
+    return way?.steps.some((step) => step.web || step.does === 'relay') ? this.sensors.web() : this.sensors.open();
+  });
   protected readonly arrivals = computed(() => (this.homes.all() ?? []).filter((home) => home.listed).map((home) => {
     const count = addable(home).length;
     const taken = home.devices.some((one) => one.deviceId);
@@ -131,6 +142,11 @@ export class GuidePage {
 
   protected async link(way: WayCode): Promise<void> {
     await this.actions.addHome(way as HomeWay);
+  }
+
+  protected async linkRelay(): Promise<void> {
+    const shown = await this.actions.addRelay();
+    if (shown) this.next();
   }
 
   protected async renew(home: Home, way: WayCode): Promise<void> {

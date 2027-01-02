@@ -1304,5 +1304,9 @@
   "Ce modèle a perdu le début du texte d'essai. Donnez-lui au moins 32 000 jetons de contexte (avec Ollama, le réglage « context length »), ou choisissez-en un autre.": "This model lost the beginning of the test text. Give it at least 32,000 tokens of context (with Ollama, the “context length” setting), or choose another one.",
   "Ce modèle a mis plus de 45 secondes à répondre : il serait trop lent pour Kiwa. S'il vient de démarrer, réessayez.": "This model took more than 45 seconds to answer: it would be too slow for Kiwa. If it has just started, try again.",
   "Ce serveur ne répond pas. Vérifiez l'adresse, et qu'il est joignable depuis Internet.": "This server isn't answering. Check the address, and that it can be reached from the Internet.",
-  "Choisissez un modèle.": "Choose a model."
+  "Choisissez un modèle.": "Choose a model.",
+  "Une seule heure par message.": "Only one time per message.",
+  "Cette installation de Kiwibi ne reçoit pas les messages d'un serveur LoRaWAN.": "This Kiwibi installation doesn't accept messages from a LoRaWAN server.",
+  "{0} serveurs LoRaWAN au plus par compte.": "{0} LoRaWAN servers at most per account.",
+  "Serveur LoRaWAN": "LoRaWAN server"
 }

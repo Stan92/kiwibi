@@ -121,9 +121,18 @@ import { mark } from '../../core/translation';
       @case ('wifi') {
         <svg viewBox="0 0 320 130" role="img" [attr.aria-label]="'L\\'appareil est sur votre Wi-Fi, et parle à Kiwibi par votre box' | translate">
           <rect class="box" x="10" y="26" width="62" height="56" rx="10" /><circle class="line" cx="41" cy="54" r="11" /><text x="41" y="108">{{ 'Appareil' | translate }}</text>
-          <path class="air" d="M80 54h46" /><text class="soft" x="103" y="38">Wi-Fi</text>
-          <rect class="box" x="132" y="38" width="64" height="32" rx="6" /><text x="164" y="108">{{ 'Votre box' | translate }}</text>
-          <path class="line" d="M196 54h38" /><text class="soft" x="215" y="38">{{ 'chiffré' | translate }}</text>
+          <path class="air" d="M78 54h34" /><text class="soft" x="95" y="38">Wi-Fi</text>
+          <rect class="box" x="118" y="38" width="56" height="32" rx="6" /><text x="146" y="108">{{ 'Votre box' | translate }}</text>
+          <path class="line" d="M174 54h62" /><text class="soft" x="205" y="38">{{ 'chiffré' | translate }}</text>
+          <rect class="ours" x="236" y="28" width="74" height="52" rx="10" /><text x="273" y="59">Kiwibi</text>
+        </svg>
+      }
+      @case ('lorawan') {
+        <svg viewBox="0 0 320 130" role="img" [attr.aria-label]="'Les capteurs parlent par radio à votre serveur LoRaWAN, qui transmet à Kiwibi' | translate">
+          <rect class="box" x="18" y="14" width="34" height="34" rx="8" /><circle class="line" cx="35" cy="31" r="7" /><rect class="box" x="18" y="58" width="34" height="34" rx="8" /><circle class="line" cx="35" cy="75" r="7" /><text x="36" y="116">{{ 'Capteurs' | translate }}</text>
+          <path class="air" d="M60 54h50" /><text class="soft" x="85" y="38">{{ 'radio' | translate }}</text>
+          <rect class="box" x="116" y="36" width="64" height="36" rx="6" /><path class="line" d="M148 36V14" /><circle class="blue" cx="130" cy="54" r="4" /><text x="148" y="116">{{ 'Votre serveur' | translate }}</text>
+          <path class="line" d="M180 54h56" /><text class="soft" x="208" y="38">HTTPS</text>
           <rect class="ours" x="236" y="28" width="74" height="52" rx="10" /><text x="273" y="59">Kiwibi</text>
         </svg>
       }

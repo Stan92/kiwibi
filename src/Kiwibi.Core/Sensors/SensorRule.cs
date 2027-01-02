@@ -18,6 +18,8 @@ public enum ValueUse
     Alarm,
     /// <summary>Un mot montré tel quel.</summary>
     Text,
+    /// <summary>L'heure de la mesure : elle range les autres valeurs du même message.</summary>
+    Moment,
 }
 
 /// <summary>Ce que veut dire une valeur d'un capteur du commerce. Une description, jamais un programme.</summary>
@@ -36,7 +38,9 @@ public sealed record ValueRule(
     string Topic, string Path, ValueUse Use, string? Measure = null, string? Name = null, string? Unit = null, int Decimals = 1,
     double Factor = 1, double Add = 0, double? Skip = null, string? On = null, string? Off = null, string? Code = null)
 {
-    [JsonIgnore] public bool IsState => Use is not (ValueUse.Ignore or ValueUse.Measure);
+    [JsonIgnore] public bool IsState => IsRead && Use != ValueUse.Measure;
+    /// <summary>Elle donne une mesure ou un état.</summary>
+    [JsonIgnore] public bool IsRead => Use is not (ValueUse.Ignore or ValueUse.Moment);
     /// <summary>La même valeur du même message, quoi qu'on en fasse.</summary>
     public bool Same(ValueRule other) => Topic == other.Topic && Path == other.Path;
 }
@@ -59,8 +63,9 @@ public sealed record SensorRule(string? Model, ValueRule[] Values)
         if (given is null || given.Count > MaxValues || given.Any(v => v.Topic is null || v.Path is null || v.Topic.Length > 500 || v.Path.Length > SensorReading.MaxPath))
             return (null, T("Ces valeurs ne se lisent pas."));
         if (given.DistinctBy(v => (v.Topic, v.Path)).Count() != given.Count) return (null, T("Une valeur est donnée deux fois."));
-        if (given.All(v => v.Use == ValueUse.Ignore)) return (null, T("Dites ce que veut dire au moins une valeur."));
-        if (given.Count(v => v.Use != ValueUse.Ignore) > MaxRead) return (null, T($"{MaxRead} valeurs au plus par capteur : ignorez les moins utiles."));
+        if (given.All(v => !v.IsRead)) return (null, T("Dites ce que veut dire au moins une valeur."));
+        if (given.Count(v => v.IsRead) > MaxRead) return (null, T($"{MaxRead} valeurs au plus par capteur : ignorez les moins utiles."));
+        if (given.Where(v => v.Use == ValueUse.Moment).GroupBy(v => v.Topic).Any(g => g.Count() > 1)) return (null, T("Une seule heure par message."));
 
         var taken = new HashSet<string>();
         var cleaned = new List<ValueRule>();
@@ -73,15 +78,15 @@ public sealed record SensorRule(string? Model, ValueRule[] Values)
             if (old is not null) taken.Add(old);
             cleaned.Add(clean! with { Code = old });
         }
-        return (new SensorRule(Line(model), [.. cleaned.Select(v => v.Use == ValueUse.Ignore || v.Code is not null ? v : v with { Code = NewCode(v, taken, reserved) })]), null);
+        return (new SensorRule(Line(model), [.. cleaned.Select(v => !v.IsRead || v.Code is not null ? v : v with { Code = NewCode(v, taken, reserved) })]), null);
     }
 
     private static (ValueRule? Value, Text? Error) Clean(ValueRule value)
     {
         var bare = new ValueRule(value.Topic, value.Path, value.Use);
         var name = Line(value.Name);
-        if (value.Use == ValueUse.Ignore) return (bare, null);
         if (!Enum.IsDefined(value.Use)) return (null, T("Ces valeurs ne se lisent pas."));
+        if (!value.IsRead) return (bare, null);
         if (value.IsState)
         {
             bare = bare with { Name = name ?? SensorStates.Of(value.Use).Name.ToString() };

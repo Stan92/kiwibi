@@ -85,7 +85,7 @@ public sealed class CreateHomeHandler(KiwibiDbContext db, IntakeSettings intake,
             Contract = SensorContract.Of(new SensorRule(null, []), new HashSet<string>()) with { Model = "zigbee2mqtt", Name = "Zigbee2MQTT", Category = Categories.Gateway },
         });
         await db.SaveChangesAsync(stop);
-        return new SensorAccessView(home.Id, name, intake.Host, intake.Port, home.UserName, password);
+        return SensorAccessView.Of(home, intake, password);
     }
 }
 

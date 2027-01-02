@@ -14,6 +14,7 @@ import { AddChoice } from './add-choice';
 import { HomeAccessDialog, HomeDevicesDialog, HomeDialog } from './home-dialogs';
 import { MessagesDialog } from './messages-dialog';
 import { QualifyDialog } from './qualify-dialog';
+import { RelayAccessDialog } from './relay-dialogs';
 import { ExampleDialog, SensorAccessDialog, SensorDialog } from './sensor-dialogs';
 import { SilenceDialog } from './silence-dialog';
 
@@ -77,6 +78,20 @@ export class SensorActions {
     }
   }
 
+  /** Relie un serveur LoRaWAN. « read » : ses capteurs sont là, les montrer. Null : abandonné. */
+  async addRelay(): Promise<Pick<RelayAccessDialog, 'access' | 'read'> | null> {
+    const { access } = await this.dialogs.open(SensorDialog, { relay: true, called: t('Serveur LoRaWAN') });
+    if (!access) return null;
+    const shown = await this.dialogs.open(RelayAccessDialog, { access });
+    this.sensors.reload();
+    return shown;
+  }
+
+  async renewRelay(relay: Pick<Sensor, 'id' | 'name'>): Promise<void> {
+    const access = await this.newPassword(relay, t("« {{name}} » et tous ses capteurs sont coupés de Kiwibi jusqu'à ce que vous y recopiiez le nouveau mot de passe.", { name: relay.name }));
+    if (access) await this.dialogs.open(RelayAccessDialog, { access, renewed: true });
+  }
+
   async edit(sensor: Sensor): Promise<void> {
     if ((await this.dialogs.open(SensorDialog, { sensor })).done) this.sensors.reload();
   }
@@ -115,19 +130,19 @@ export class SensorActions {
   }
 
   async renew(sensor: Pick<Sensor, 'id' | 'name'>, zigbee = false, way?: HomeWay): Promise<void> {
-    const access = await this.newPassword(sensor, zigbee);
+    const access = await this.newPassword(sensor, zigbee
+      ? t("« {{name}} » et tous ses appareils sont coupés de Kiwibi jusqu'à ce que vous y recopiiez le nouveau mot de passe.", { name: sensor.name }) : undefined);
     if (!access) return;
     if (zigbee) await this.dialogs.open(HomeAccessDialog, { access, way, renewed: true });
     else await this.dialogs.open(SensorAccessDialog, { access, renewed: true });
   }
 
-  /** « zigbee » : un Zigbee2MQTT, dont tous les appareils seront coupés en attendant. Null : abandonné. */
-  async newPassword(sensor: Pick<Sensor, 'id' | 'name'>, zigbee = false): Promise<SensorAccess | null> {
+  /** « warning » : ce qui s'arrête en attendant, si ce n'est pas un simple capteur. Null : abandonné. */
+  async newPassword(sensor: Pick<Sensor, 'id' | 'name'>, warning?: string): Promise<SensorAccess | null> {
     let access: SensorAccess | null = null;
     await this.dialogs.confirm(
       t('Changer le mot de passe'),
-      zigbee ? t("« {{name}} » et tous ses appareils sont coupés de Kiwibi jusqu'à ce que vous y recopiiez le nouveau mot de passe.", { name: sensor.name })
-        : t("« {{name}} » ne pourra plus envoyer ses messages avant d'avoir reçu le nouveau mot de passe.", { name: sensor.name }),
+      warning ?? t("« {{name}} » ne pourra plus envoyer ses messages avant d'avoir reçu le nouveau mot de passe.", { name: sensor.name }),
       t('Changer le mot de passe'),
       async () => { access = await firstValueFrom(this.http.post<SensorAccess>(`/api/sensors/${sensor.id}/password`, null)); },
     );
@@ -162,7 +177,8 @@ export class SensorActions {
   async remove(sensor: Sensor): Promise<void> {
     const sure = await this.dialogs.confirm(
       t('Supprimer un capteur'),
-      t("« {{name}} » ne pourra plus se connecter, et ses messages sont effacés. C'est définitif.", { name: sensor.name }),
+      sensor.source ? t("Les messages de « {{name}} » sont effacés. Il reviendra s'il envoie encore : pour ne plus le voir, choisissez plutôt « Ignorer ce capteur ».", { name: sensor.name })
+        : t("« {{name}} » ne pourra plus se connecter, et ses messages sont effacés. C'est définitif.", { name: sensor.name }),
       t('Supprimer'),
       () => firstValueFrom(this.http.delete(`/api/sensors/${sensor.id}`)),
     );

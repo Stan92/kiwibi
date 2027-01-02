@@ -289,7 +289,7 @@ export class DevicePage {
       // Un capteur ne se commande pas, mais il peut déclencher : qui gère peut toujours en créer un.
       automations: this.automationTotal() > 0 || this.session.canManage(),
       // Une carte sans mesure a quand même son état (Wi-Fi, démarrages, coupures) dans cette rubrique.
-      orders, measures: !!this.metric() || (!orders && !this.isHome()) || this.healthKnown(), photos: this.photoTotal() > 0, journal: true, alerts: true, about: this.describable(),
+      orders, measures: !!this.metric() || (!orders && !this.isHome() && !this.carries()) || this.healthKnown(), photos: this.photoTotal() > 0, journal: true, alerts: true, about: this.describable(),
     };
     return (Object.keys(tabNames) as TabCode[]).filter((code) => shown[code])
       .map((code) => ({ code, ...tabNames[code], name: t(tabNames[code].name), count: counts[code] ?? 0 }))
@@ -423,12 +423,14 @@ export class DevicePage {
   protected readonly zigbee = computed(() => this.homes.of(this.id()));
   /** C'est Zigbee2MQTT lui-même : ses appareils ont chacun leur page. */
   protected readonly isHome = computed(() => !!this.zigbee() && !this.zigbee()!.thing);
-  /** Un capteur du commerce qui a son propre accès. « homes » d'abord : un appareil Zigbee n'en a pas. */
+  /** Un Zigbee2MQTT ou un serveur LoRaWAN : il porte d'autres appareils, et ne mesure rien lui-même. */
+  private readonly carries = computed(() => !!this.device()?.bought && this.device()!.kind.category === 'gateway');
+  /** Un capteur du commerce, relayé ou non, ou un serveur LoRaWAN. « homes » d'abord : un appareil Zigbee n'en a pas. */
   private readonly sensorResource = httpResource<Sensor>(() =>
     this.device()?.bought && this.homes.all() && !this.zigbee() && this.session.canManage() && this.session.member() ? `/api/sensors/${encodeURIComponent(this.id())}` : undefined);
   protected readonly sensor = latest(this.sensorResource, this.id);
   protected readonly suspended = computed(() => !!(this.isHome() ? this.zigbee()!.home : this.sensor())?.suspended);
-  private readonly valuesResource = httpResource<SensorValues>(() => (this.sensor() ? `/api/sensors/${encodeURIComponent(this.id())}/values` : undefined));
+  private readonly valuesResource = httpResource<SensorValues>(() => (this.sensor() && !this.sensor()!.relay ? `/api/sensors/${encodeURIComponent(this.id())}/values` : undefined));
   /** Ce que le capteur s'est mis à envoyer et que Kiwibi croit reconnaître. Le reste ne vaut pas de déranger quelqu'un. */
   protected readonly freshValues = computed(() =>
     (this.valuesResource.hasValue() ? this.valuesResource.value().values : []).filter((v) => v.new && v.rule.use !== 'ignore').map((v) => v.rule.path || v.rule.topic));
@@ -442,6 +444,9 @@ export class DevicePage {
   /** Pourquoi il ne dit plus rien. D'abord la maison : si elle est coupée, l'appareil n'y est pour rien. */
   protected readonly offlineHint = computed(() => {
     const from = this.zigbee();
+    const sensor = this.sensor();
+    if (sensor?.relay) return t("Il n'envoie plus rien, donc ses capteurs non plus. Vérifiez que ce serveur est en marche, et que son envoi vers Kiwibi est toujours réglé.");
+    if (sensor?.source) return t("Il n'envoie plus rien depuis plus longtemps que d'habitude. Vérifiez sa pile, puis la réception LoRaWAN à cet endroit. C'est « {{server}} » qui envoie pour lui.", { server: sensor.source });
     if (!from) return t("Il n'envoie plus rien depuis plus longtemps que d'habitude. Vérifiez sa pile ou sa prise, puis le Wi-Fi à cet endroit.");
     if (!from.home.online) return t("{{home}} ne répond plus : ses appareils ne peuvent rien recevoir. Vérifiez que l'ordinateur où il tourne est allumé et relié à Internet.", { home: from.home.name });
     return t('Zigbee2MQTT ne le joint plus. Vérifiez sa pile ou sa prise.');
@@ -473,15 +478,18 @@ export class DevicePage {
     };
     if (this.isHome()) return [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d, true) }, access];
     // Un appareil Zigbee n'a pas d'accès à lui : tout passe par son Zigbee2MQTT. Pas encore lu : rien à proposer.
-    if (!this.sensor()) return [];
+    const sensor = this.sensor();
+    if (!sensor) return [];
+    if (sensor.relay) return [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renewRelay(d) }, access];
     return [
       { icon: 'bi-tags', name: t('Ce que veulent dire ses valeurs'), run: () => this.requalify() },
-      ...(this.sensor()!.commanded === null ? [] : [this.commandable()
+      ...(sensor.commanded === null ? [] : [this.commandable()
         ? { icon: 'bi-toggle-on', name: t('Permettre de commander'), run: () => this.command() }
         : { icon: 'bi-toggle-off', name: t('Ne plus commander'), run: () => this.command() }]),
       { icon: 'bi-envelope', name: t('Voir ses messages'), run: () => this.sensorActions.read(d) },
       { icon: 'bi-hourglass-split', name: t('Silence avant alerte'), run: () => this.run(this.sensorActions.silence(d)) },
-      { icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) },
+      // Relayé, il n'a pas de mot de passe à lui.
+      ...(sensor.source ? [] : [{ icon: 'bi-key', name: t('Changer le mot de passe'), run: () => this.sensorActions.renew(d) }]),
       access,
     ];
   }

@@ -3,6 +3,7 @@ using System.Text;
 using Kiwibi.Core.Sensors;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace Kiwibi.Intake;
 
@@ -15,7 +16,7 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
     public async Task<SensorAccess?> FindAsync(string name, byte[] password, CancellationToken stop)
     {
         if (name.Contains('\0')) return null;   // PostgreSQL refuse ce caractère
-        await using var find = database.CreateCommand("""SELECT "Id", "PasswordHash", "Home", "Commanded" FROM intake."SensorAccess" WHERE "UserName" = $1""");
+        await using var find = database.CreateCommand("""SELECT "Id", "PasswordHash", "Home", "Commanded", "Relay" FROM intake."SensorAccess" WHERE "UserName" = $1""");
         find.Parameters.AddWithValue(name);
         await using var row = await find.ExecuteReaderAsync(stop);
         if (!await row.ReadAsync(stop)) return null;
@@ -23,7 +24,7 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
         if (!CryptographicOperations.FixedTimeEquals(SensorCredentials.Hash(password), hash)) return null;
         var (home, commanded) = (row.GetBoolean(2), row.GetBoolean(3));
         // Une seule liaison par maison : les commandes ne vont qu'à elle.
-        return new SensorAccess(row.GetString(0), home ? 1 : 3, Stamp(hash, commanded), home, commanded);
+        return new SensorAccess(row.GetString(0), home ? 1 : 3, Stamp(hash, commanded), home, commanded, row.GetBoolean(4));
     }
 
     public async Task<IReadOnlyDictionary<string, string>> StampsAsync(IReadOnlyCollection<string> ids, CancellationToken stop)
@@ -49,16 +50,35 @@ public sealed class SensorDesk(NpgsqlDataSource database) : ISensorAccesses, IRa
         return orders;
     }
 
-    public async Task KeepAsync(RawMessage message, CancellationToken stop)
+    public async Task<KeptAs[]> KeepAsync(IReadOnlyList<RawMessage> messages, CancellationToken stop)
     {
-        await using var keep = database.CreateCommand("SELECT intake.keep_message($1, $2, $3, $4, $5)");
-        keep.Parameters.AddWithValue(message.AccessId);
-        keep.Parameters.AddWithValue(message.ReceivedAt);
-        keep.Parameters.AddWithValue(message.ClientName.Replace('\0', '?'));
-        keep.Parameters.AddWithValue(message.Topic.Replace('\0', '?'));
-        keep.Parameters.AddWithValue(message.Payload);
-        if (await keep.ExecuteScalarAsync(stop) is not true) throw new InvalidOperationException("Cet accès n'existe plus.");
+        if (messages.Count == 0) return [];
+        await using var link = await database.OpenConnectionAsync(stop);
+        // Un paquet Npgsql sans transaction ouverte en est une à lui seul : tout est écrit, ou rien.
+        await using var all = new NpgsqlBatch(link);
+        foreach (var message in messages)
+            all.BatchCommands.Add(new NpgsqlBatchCommand("SELECT intake.keep($1, $2, $3, $4, $5, $6, $7, $8, $9)")
+            {
+                Parameters =
+                {
+                    new() { Value = message.AccessId }, new() { Value = message.ReceivedAt }, Text(message.ClientName), Text(message.Topic), new() { Value = message.Payload },
+                    new() { Value = (object?)message.MeasuredAt?.ToUniversalTime() ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.TimestampTz },
+                    Text(message.SendNumber), Text(message.Number), Text(message.Name),
+                },
+            });
+        var kept = new List<KeptAs>(messages.Count);
+        await using var rows = await all.ExecuteReaderAsync(stop);
+        do
+        {
+            await rows.ReadAsync(stop);
+            kept.Add(Enum.Parse<KeptAs>(rows.GetString(0), ignoreCase: true));
+        }
+        while (await rows.NextResultAsync(stop));
+        return [.. kept];
     }
+
+    /// <summary>PostgreSQL refuse le caractère nul.</summary>
+    private static NpgsqlParameter Text(string? value) => new() { Value = (object?)value?.Replace('\0', '?') ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text };
 }
 
 /// <summary>Écoute ce qu'annonce Kiwibi : un accès changé, que la porte revérifie, et des commandes pour une maison ou une prise, qu'elle lui écrit.</summary>

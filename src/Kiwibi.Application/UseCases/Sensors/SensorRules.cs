@@ -43,7 +43,7 @@ public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount cu
 
     public async Task<SensorValuesView?> HandleAsync(GetSensorValues query, CancellationToken stop)
     {
-        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home, stop) is not { } sensor) return null;
+        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home && !s.Relay, stop) is not { } sensor) return null;
         // Un vrai message vaut mieux qu'un exemple : il ne se regarde plus dès que le capteur a parlé.
         var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == sensor.Id && m.Pasted == (sensor.MessageCount == 0))
             .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(Looked).Select(m => new { m.Topic, m.Payload }).ToListAsync(stop);
@@ -75,7 +75,7 @@ public sealed class GetSensorValuesHandler(KiwibiDbContext db, CurrentAccount cu
     private async Task<(Sensor? Like, ValueRule[] Rules)> AlikeAsync(Sensor sensor, List<SeenValue> seen, CancellationToken stop)
     {
         if (seen.Count == 0) return (null, []);
-        foreach (var other in await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt != null && s.Id != sensor.Id).OrderByDescending(s => s.QualifiedAt).Take(50).ToListAsync(stop))
+        foreach (var other in await db.Sensors.AsNoTracking().Where(s => s.QualifiedAt != null && !s.Home && !s.Relay && s.Id != sensor.Id).OrderByDescending(s => s.QualifiedAt).Take(50).ToListAsync(stop))
         {
             var rules = other.Rule!.Values.Select(r => (Rule: r, Here: seen.Where(v => v.Path == r.Path && SameShape(v.Topic, r.Topic)).ToList())).ToList();
             if (rules.Any(r => r.Rule.Use != ValueUse.Ignore && r.Here.Count != 1)) continue;
@@ -106,21 +106,21 @@ public sealed class PreviewSensorRuleHandler(KiwibiDbContext db, CurrentAccount 
 
     public async Task<SensorPreviewView?> HandleAsync(PreviewSensorRule query, CancellationToken stop)
     {
-        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home, stop) is not { } sensor) return null;
+        if (current.Role > MemberRole.Administrator || await db.Sensors.AsNoTracking().SingleOrDefaultAsync(s => s.Id == query.SensorId && !s.Home && !s.Relay, stop) is not { } sensor) return null;
         var catalog = await catalogs.GetAsync(Language.Current, stop);
         var common = Common(catalog);
         var (rule, error) = SensorRule.Check(query.Model, query.Values, sensor.Rule, common);
         if (rule is null) return new SensorPreviewView(error, []);
         var words = catalog.For(SensorContract.Of(rule, common));
         var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == sensor.Id && m.Pasted == (sensor.MessageCount == 0))
-            .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(Looked).Select(m => new { m.At, m.Topic, m.Payload }).ToListAsync(stop);
+            .OrderByDescending(m => m.At).ThenByDescending(m => m.Number).Take(Looked).ToListAsync(stop);
         var lines = new List<PreviewLineView>();
         foreach (var message in messages)
         {
             if (lines.Count == Lines) break;
             var read = SensorReading.Read(rule, message.Topic, message.Payload);
             if (read.IsEmpty) continue;
-            lines.Add(new(message.At, [.. Items(words, rule, read).Select(i => i.Item)]));
+            lines.Add(new(SensorReader.TimeOf(rule, message), [.. Items(words, rule, read).Select(i => i.Item)]));
         }
         return new SensorPreviewView(null, lines);
     }
@@ -161,7 +161,7 @@ public sealed class QualifySensorHandler(KiwibiDbContext db, CatalogCache catalo
         var common = PreviewSensorRuleHandler.Common(await catalogs.GetAsync(stop));
         await using var transaction = await db.Database.BeginTransactionAsync(stop);
         // La porte range un message sous ce même verrou : aucun ne se glisse entre le compte et la règle.
-        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} AND NOT "Home" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
+        if (await db.Sensors.FromSql($"""SELECT * FROM "Sensors" WHERE "Id" = {command.Id} AND NOT "Home" AND NOT "Relay" FOR UPDATE""").SingleOrDefaultAsync(stop) is not { } sensor) return Error.NotFound;
         var (rule, error) = SensorRule.Check(command.Model, command.Values, sensor.Rule, common);
         if (rule is null) return Error.Invalid(error!);
         // À la corbeille, il n'est plus visible : il en sort d'abord.
@@ -180,7 +180,7 @@ public sealed class QualifySensorHandler(KiwibiDbContext db, CatalogCache catalo
         // Ce qui n'est plus lu ne se montre plus comme une valeur du moment. Son passé reste.
         var kept = rule.Values.Where(v => v.Code is not null).Select(v => v.Code!).ToHashSet();
         device.Latest.RemoveAll(l => !kept.Contains(l.Metric));
-        (sensor.Rule, sensor.QualifiedAt, sensor.QualifiedCount, sensor.ReadCount) = (rule, now, sensor.MessageCount, 0);
+        (sensor.Rule, sensor.QualifiedAt, sensor.QualifiedCount, sensor.ReadCount, sensor.StatesAt) = (rule, now, sensor.MessageCount, 0, null);
         await db.SaveChangesAsync(stop);
         await transaction.CommitAsync(stop);
         await notifier.NotifyAsync(sensor.AccountId, sensor.PlaceId, "device", sensor.Id);

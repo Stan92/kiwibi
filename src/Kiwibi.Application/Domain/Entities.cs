@@ -295,7 +295,7 @@ public sealed class ReadingHour : IAccountOwned
     public DateTimeOffset Hour { get; set; }
     public Guid AccountId { get; set; }
     public int Late { get; set; }
-    /// <summary>Compté par la fonction « intake.keep_message ».</summary>
+    /// <summary>Compté par la fonction « intake.keep ».</summary>
     public int Skipped { get; set; }
 }
 

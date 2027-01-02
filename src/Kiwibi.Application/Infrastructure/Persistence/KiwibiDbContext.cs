@@ -558,6 +558,11 @@ public sealed class KiwibiDbContext(DbContextOptions<KiwibiDbContext> options, C
             e.Property(s => s.UserName).HasMaxLength(Kiwibi.Core.Sensors.SensorCredentials.MaxUserName);
             e.Property(s => s.HomeTopic).HasMaxLength(200);
             e.HasIndex(s => s.UserName).IsUnique();
+            e.Property(s => s.SourceId).HasMaxLength(20);
+            e.Property(s => s.Serial).HasMaxLength(Kiwibi.Core.Sensors.RelayedMessages.MaxNumber);
+            // Son serveur supprimé, il garde son passé.
+            e.HasOne<Sensor>().WithMany().HasForeignKey(s => s.SourceId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(s => new { s.SourceId, s.Serial }).IsUnique();
             JsonOf(e.Property(s => s.Rule!));
             e.HasOne<Place>().WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Cascade);
         });

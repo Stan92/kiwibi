@@ -260,6 +260,7 @@ public sealed class CloudFixture : WebApplicationFactory<Program>, IAsyncLifetim
         builder.UseSetting("Kiwibi:SandboxDatabasePassword", SandboxRolePassword);
         builder.UseSetting("Kiwibi:IntakeDatabasePassword", IntakeRolePassword);
         builder.UseSetting("Kiwibi:Intake:Host", "capteurs.kiwibi.example");
+        builder.UseSetting("Kiwibi:Intake:Url", "https://capteurs.kiwibi.example");
         builder.UseSetting("Kiwibi:Intake:MaxSensors", "5");
         builder.ConfigureServices(services =>
         {

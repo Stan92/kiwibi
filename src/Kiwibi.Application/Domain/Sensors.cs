@@ -23,13 +23,19 @@ public sealed class Sensor : IAccountOwned
     public bool Home { get; set; }
     /// <summary>Le début d'adresse choisi dans ce Zigbee2MQTT (« zigbee2mqtt »), lu dans ses messages. Une commande s'écrit dessous.</summary>
     public string? HomeTopic { get; set; }
+    /// <summary>Un serveur LoRaWAN : il transmet les messages de plusieurs capteurs. Chacun a sa propre ligne, créée à son premier message.</summary>
+    public bool Relay { get; set; }
+    /// <summary>Le serveur LoRaWAN qui transmet ses messages : il n'a alors pas d'accès à lui. Null aussi quand ce serveur a été supprimé.</summary>
+    public string? SourceId { get; set; }
+    /// <summary>Son numéro (DevEUI) chez ce serveur. Un autre serveur relié au même lieu reprend le capteur par ce numéro.</summary>
+    public string? Serial { get; set; }
     /// <summary>Une prise que l'on a permis de commander (<see cref="PlugOutputs"/>) : elle peut recevoir, seulement ses commandes.</summary>
     public bool Commanded { get; set; }
     /// <summary>Suspendu : sa liaison est coupée, son accès gardé.</summary>
     public bool Suspended { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 
-    // Tenus par la fonction « intake.keep_message », la seule chose que la porte puisse faire dans la base.
+    // Tenus par la fonction « intake.keep », la seule chose que la porte puisse faire dans la base.
     public DateTimeOffset? LastMessageAt { get; set; }
     public long MessageCount { get; set; }
     /// <summary>Le dernier message reçu mais pas gardé.</summary>
@@ -51,6 +57,8 @@ public sealed class Sensor : IAccountOwned
     public long QualifiedCount { get; set; }
     /// <summary>Le dernier message lu d'après cette règle (<see cref="SensorMessage.Number"/>).</summary>
     public long ReadCount { get; set; }
+    /// <summary>L'heure du dernier état lu : un état plus ancien, arrivé après, ne le remplace pas.</summary>
+    public DateTimeOffset? StatesAt { get; set; }
     /// <summary>Le silence, en minutes, après lequel il est dit silencieux. Null : d'après son rythme.</summary>
     public int? SilentMinutes { get; set; }
     /// <summary>Le même, calculé d'après son rythme.</summary>
@@ -69,7 +77,10 @@ public sealed class SensorMessage : IAccountOwned
     public Guid Id { get; set; } = Guid.CreateVersion7();
     /// <summary>Son rang parmi ceux du capteur, donné par la base : aucun trou, aucun ex æquo. Zéro pour un exemple collé.</summary>
     public long Number { get; set; }
+    /// <summary>Quand Kiwibi l'a reçu.</summary>
     public DateTimeOffset At { get; set; }
+    /// <summary>L'heure de la mesure, quand l'envoi la donne à part. Null : celle de la réception.</summary>
+    public DateTimeOffset? MeasuredAt { get; set; }
     public Guid AccountId { get; set; }
     public required string SensorId { get; set; }
     /// <summary>L'adresse MQTT choisie par le capteur : une indication.</summary>

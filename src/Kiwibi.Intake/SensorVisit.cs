@@ -84,17 +84,17 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         }
     }
 
-    private int MaxPacket(SensorAccess access) => access.Home ? door.Settings.MaxHomePacket : door.Settings.MaxPacket;
+    private int MaxPacket(SensorAccess access) => access.Home ? door.Settings.MaxHomePacket : door.Settings.MaxMessage(access);
 
     private async Task<SensorAccess?> WelcomeAsync(MqttChannelAdapter line, MqttConnectPacket connect, IPEndPoint? from, CancellationToken stop)
     {
         var name = connect.Username ?? "";
         var key = $"{from?.Address} {name}";
-        var access = name.Length is 0 or > MaxName || connect.Password is not { Length: > 0 } password || door.Refusals.IsOver(key)
+        var access = name.Length is 0 or > MaxName || connect.Password is not { Length: > 0 } password || door.Limits.Refusals.IsOver(key)
             ? null : await door.Accesses.FindAsync(name, password, stop);
         if (access is null)
         {
-            door.Refusals.Add(key);
+            door.Limits.Refusals.Add(key);
             await line.SendPacketAsync(new MqttConnAckPacket
             {
                 ReturnCode = MqttConnectReturnCode.ConnectionRefusedBadUsernameOrPassword, ReasonCode = MqttConnectReasonCode.BadUserNameOrPassword,
@@ -171,12 +171,13 @@ internal sealed class SensorVisit(SensorDoor door, CancellationToken stop) : IDi
         if (!again && (!access.Home || HomeTopics.IsKept(publish.Topic, publish.Payload.Length, door.Settings.MaxPacket)))
         {
             // Trop bavard : on cesse de le lire jusqu'à la minute suivante. Lui seul attend.
-            var rate = access.Home ? door.HomeRate : door.Rate;
+            var rate = door.Limits.Rate(access);
             while (!rate.Add(access.Id)) await Task.Delay(rate.UntilNext, door.Clock, stop);
             // Un échec ferme la liaison sans accusé : le capteur renverra son message.
             try
             {
-                await door.Messages.KeepAsync(new RawMessage(access.Id, ClientName, publish.Topic, publish.Payload.ToArray(), door.Clock.GetUtcNow()), stop);
+                var raw = new RawMessage(access.Id, ClientName, publish.Topic, publish.Payload.ToArray(), door.Clock.GetUtcNow());
+                if (raw.Addressed(access) is { } message && (await door.Messages.KeepAsync([message], stop))[0] == KeptAs.Gone) return false;
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

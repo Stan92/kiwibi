@@ -4,7 +4,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { intakePort } from '../playwright.config';
+import { intakePort, intakeWebPort } from '../playwright.config';
 
 export const password = 'Mot-de-passe-2-test';
 export const newEmail = () => `${randomUUID()}@example.com`;
@@ -156,7 +156,7 @@ export function plugIn({ deviceId, key }: DeviceKey, contract?: string, person =
 }
 
 /** « Ajouter », puis ce que l'on ajoute. */
-export async function addThing(page: Page, name: 'Une carte Kiwibi' | 'Un capteur du commerce' | 'Zigbee2MQTT' | 'Une machine Modbus') {
+export async function addThing(page: Page, name: 'Une carte Kiwibi' | 'Un capteur du commerce' | 'Zigbee2MQTT' | 'Un serveur LoRaWAN' | 'Une machine Modbus') {
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await page.getByRole('dialog', { name: 'Que voulez-vous ajouter ?' }).getByRole('button', { name }).click();
 }
@@ -176,6 +176,15 @@ export function startPlug(user: string, password: string) {
     '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--plug', user, '--key', password, '--port', `${intakePort}`,
   ], { stdio: 'ignore' });
   return () => void plug.kill();
+}
+
+/** Un faux serveur LoRaWAN, qui envoie par le web pour ses trois capteurs. */
+export function startLorawan(user: string, password: string, server: 'chirpstack' | 'actility' | 'things') {
+  const lorawan = spawn('dotnet', [
+    '../tools/Kiwibi.Simulator/bin/Debug/net10.0/Kiwibi.Simulator.dll', '--lorawan', user, '--key', password,
+    '--url', `http://127.0.0.1:${intakeWebPort}`, '--server', server, '--interval', '2',
+  ], { stdio: 'ignore' });
+  return () => void lorawan.kill();
 }
 
 /** Un vrai boîtier, relié par le code de connexion de sa carte, et une fausse machine Modbus sur son réseau. */

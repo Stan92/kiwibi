@@ -226,8 +226,18 @@ export class Devices {
       else if (added) this.reload();
     } else if (found || choice === 'card') await this.run(this.actions.edit(null));
     else if (choice === 'zigbee') await this.run(this.sensorActions.addHome());
+    else if (choice === 'relay') await this.addRelay();
     else if (choice === 'machine') await this.router.navigate(['/machines/new']);
     else if (choice === 'sensor' && (await this.sensorActions.add())) this.open('sensors');
+  }
+
+  /** Le serveur est aussitôt un appareil ; ses capteurs, eux, attendent d'être qualifiés. */
+  private async addRelay(): Promise<void> {
+    const added = await this.sensorActions.addRelay();
+    if (!added) return;
+    this.reload();
+    if (added.read) this.open('sensors');
+    else await this.router.navigate(['/devices', added.access.id]);
   }
 
   protected readonly news = computed(() => this.homes.news().map(({ home, things }) => ({

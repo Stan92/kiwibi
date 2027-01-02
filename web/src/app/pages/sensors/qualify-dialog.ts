@@ -25,6 +25,7 @@ interface Row {
 /** Une mesure qui n'est pas dans la liste : son nom et son unité s'écrivent. */
 const OWN = 'own';
 const IGNORE = 'ignore';
+const MOMENT = 'moment';
 
 /** Ce que veulent dire les valeurs d'un capteur du commerce : une liste à relire, déjà remplie quand Kiwibi a deviné. */
 @Component({
@@ -108,6 +109,7 @@ const IGNORE = 'ignore';
             <optgroup [label]="'Un état' | translate">
               @for (s of values()!.states; track s.use) { <option [value]="s.use" [selected]="choiceOf(row) === s.use">{{ s.name }}</option> }
             </optgroup>
+            <option [value]="moment" [selected]="choiceOf(row) === moment">{{ "L'heure de la mesure" | translate }}</option>
           </select>
           @if (unitsOf(row); as units) {
             @if (units.length > 1) {
@@ -155,6 +157,7 @@ export class QualifyDialog extends DialogBase implements OnInit {
   private readonly http = inject(HttpClient);
   protected readonly ignore = IGNORE;
   protected readonly own = OWN;
+  protected readonly moment = MOMENT;
   protected readonly values = signal<SensorValues | null>(null);
   protected readonly rows = signal<Row[]>([]);
   protected readonly model = signal('');
@@ -242,6 +245,7 @@ export class QualifyDialog extends DialogBase implements OnInit {
     const { topic, path } = row.rule;
     const bare: ValueRule = { topic, path, use: 'ignore', measure: null, name: null, unit: null, decimals: 1, factor: 1, add: 0, skip: null, on: null, off: null, code: null };
     if (choice === IGNORE) return this.set(row, bare);
+    if (choice === MOMENT) return this.set(row, { ...bare, use: MOMENT });
     if (choice === OWN) return this.set(row, { ...bare, use: 'measure', decimals: decimalsOf(row.value.seen) });
     if (choice.startsWith('m:')) {
       const measure = choice.slice(2);

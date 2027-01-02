@@ -134,7 +134,7 @@ export class HomeDialog extends DialogBase implements OnInit {
   `,
 })
 export class HomeAccessDialog extends DialogBase implements OnInit {
-  access: SensorAccess = { id: '', name: '', host: '', port: 0, userName: '', password: '' };
+  access: SensorAccess = { id: '', name: '', host: '', port: 0, url: '', userName: '', password: '' };
   /** Un nouveau mot de passe, pas un nouveau Zigbee2MQTT. */
   renewed = false;
   /** Son installation, si le guide l'a déjà demandée. */

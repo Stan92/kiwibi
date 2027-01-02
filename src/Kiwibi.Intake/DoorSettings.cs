@@ -25,6 +25,17 @@ public sealed record DoorSettings
     public int MaxHomePacket { get; init; } = 1024 * 1024;
     /// <summary>Une maison parle pour tous ses appareils.</summary>
     public int HomeMessagesPerMinute { get; init; } = 1200;
+    /// <summary>Le plus grand message d'un serveur LoRaWAN : ses valeurs, et une fiche par antenne qui l'a entendu. Seules les valeurs sont gardées.</summary>
+    public int MaxRelayedPacket { get; init; } = 64 * 1024;
+
+    /// <summary>Un envoi de plusieurs messages (HTTPS).</summary>
+    public int MaxBatch { get; init; } = 1024 * 1024;
+    public int MaxBatchMessages { get; init; } = 1000;
+    public int BatchesPerMinute { get; init; } = 10;
+
+    /// <summary>Le plus grand message d'un accès, hors des listes d'un Zigbee2MQTT.</summary>
+    public int MaxMessage(SensorAccess access) => access.Relay ? MaxRelayedPacket : MaxPacket;
+
     /// <summary>
     /// Refus par minute pour un même nom depuis une même adresse IP. Par nom : un capteur mal réglé ne doit pas fermer
     /// la porte aux autres capteurs du même magasin, qui sortent par la même box.

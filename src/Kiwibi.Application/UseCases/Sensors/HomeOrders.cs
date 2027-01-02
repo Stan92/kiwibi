@@ -14,8 +14,6 @@ internal static class HomeOrders
     public static async Task<bool> SendAsync(KiwibiDbContext db, DeviceCommand command, CancellationToken stop)
     {
         if ((await ForThingAsync(db, command, stop) ?? await ForPlugAsync(db, command, stop)) is not var (access, topic, payload)) return false;
-        // Renvoyée par le suivi : une seule ligne par commande.
-        if (await db.HomeOrders.AnyAsync(o => o.Id == command.Id, stop)) return true;
         db.HomeOrders.Add(new HomeOrder
         {
             Id = command.Id, AccountId = command.AccountId, HomeId = access, ExpiresAt = command.ExpiresAt, Topic = topic, Payload = payload,

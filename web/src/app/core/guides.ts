@@ -4,7 +4,7 @@ import { readChoice, saveChoice } from './storage';
 /** Un passage d'une étape : une phrase, des gestes dans l'ordre, ou une commande à copier et ce que l'on doit voir ensuite. */
 export type Passage = { say: string } | { list: string[] } | { copy: string; label: string; see?: string };
 
-export type SchemeCode = 'zigbee' | 'computer' | 'remote' | 'antenna' | 'paste' | 'assistant' | 'pair' | 'choose' | 'wifi' | 'hotspot' | 'plug' | 'values' | 'code' | 'wall' | 'tablet' | 'camera' | 'hub';
+export type SchemeCode = 'zigbee' | 'computer' | 'remote' | 'antenna' | 'paste' | 'assistant' | 'pair' | 'choose' | 'wifi' | 'hotspot' | 'plug' | 'values' | 'code' | 'wall' | 'tablet' | 'camera' | 'hub' | 'lorawan';
 
 /** Ce qu'un guide fait d'un capteur ou d'une prise du commerce, dans l'ordre : son accès, ses valeurs à recopier, leur sens, le commander. */
 export type SensorWork = 'sensor' | 'values' | 'sort' | 'allow';
@@ -18,17 +18,19 @@ export interface GuideStep {
   careful?: string;
   /** Ce qui peut arriver, et quoi faire. */
   troubles: { seen: string; answer: string }[];
-  /** Ce qui se fait dans Kiwibi, sans quitter le guide : relier un Zigbee2MQTT, choisir ses appareils, ajouter une carte, s'occuper d'un capteur. */
-  does?: 'link' | 'choose' | 'card' | SensorWork;
+  /** Ce qui se fait dans Kiwibi, sans quitter le guide : relier un Zigbee2MQTT ou un serveur LoRaWAN, choisir ses appareils, ajouter une carte, s'occuper d'un capteur. */
+  does?: 'link' | 'choose' | 'card' | 'relay' | SensorWork;
   /** Le serveur et le port se saisissent ensemble dans cet appareil. */
   joined?: true;
+  /** Il envoie à une adresse web, pas en MQTT. */
+  web?: true;
   /** Une page de Kiwibi à ouvrir. Au retour, le guide reprend à cette étape. */
-  opens?: { link: string; name: string };
+  opens?: { link: string; name: string; tab?: string };
 }
 
 /** Ce que la personne a déjà, pour Zigbee2MQTT. */
 export type HomeWay = 'none' | 'alone' | 'assistant';
-export type WayCode = HomeWay | 'shelly' | 'tasmota' | 'all';
+export type WayCode = HomeWay | 'shelly' | 'tasmota' | 'mqtt' | 'web' | 'all';
 
 /** Un chemin du guide, selon ce que la personne a déjà. */
 export interface GuideWay {
@@ -38,6 +40,8 @@ export interface GuideWay {
   name?: string;
   detail?: string;
   needs: { name: string; detail: string }[];
+  /** Son propre film, quand les chemins d'un guide ne se ressemblent pas : « public/films/<code>-<langue>.mp4 ». */
+  film?: { code: string; seconds: number };
   steps: GuideStep[];
 }
 
@@ -564,15 +568,17 @@ const plugWays: GuideWay[] = [
   },
 ];
 
+const sensorAccess = access(mark("Ce mot de passe ne sert qu'à ce capteur : volé ou vendu, il ne donne accès à rien d'autre."));
+
 const sensorWays: GuideWay[] = [
   {
-    code: 'all',
+    code: 'mqtt', icon: 'bi-broadcast', name: mark('En MQTT'), detail: mark('La plupart des capteurs Wi-Fi, comme Shelly ou Tasmota'), film: { code: 'sensor', seconds: 24 },
     needs: [
       { name: mark('Un capteur qui envoie en MQTT, avec une liaison chiffrée (TLS)'), detail: mark("C'est écrit dans sa notice ou dans son application. Sans ces deux mots, il ne pourra pas se relier.") },
       { name: mark('Sa notice, ou son application'), detail: mark('Pour trouver sa page de réglages') },
     ],
     steps: [
-      access(mark("Ce mot de passe ne sert qu'à ce capteur : volé ou vendu, il ne donne accès à rien d'autre.")),
+      sensorAccess,
       {
         code: 'settings', name: mark('Recopier les réglages dans le capteur'), scheme: 'code', does: 'values',
         text: [
@@ -592,6 +598,100 @@ const sensorWays: GuideWay[] = [
         ],
       },
       sort,
+    ],
+  },
+  {
+    code: 'web', icon: 'bi-globe2', name: mark('À une adresse web'), detail: mark('HTTP ou « webhook » : un capteur, un script, Home Assistant, Node-RED'), film: { code: 'sensor-web', seconds: 27 },
+    needs: [
+      { name: mark('Un appareil qui envoie à une adresse web (HTTPS)'), detail: mark('Sa page parle de « HTTP », « webhook », « URL » ou « POST »') },
+      { name: mark('Sa page de réglages'), detail: mark("Pour y recopier une adresse, un nom et un mot de passe") },
+    ],
+    steps: [
+      sensorAccess,
+      {
+        code: 'settings', name: mark("Recopier l'adresse dans l'appareil"), scheme: 'code', does: 'values', web: true,
+        text: [
+          {
+            list: [
+              mark('Dans sa page de réglages, cherchez « HTTP », « webhook » ou « URL ».'),
+              mark("Collez l'adresse, et choisissez la méthode POST."),
+              mark("Choisissez l'identification « Basic », puis collez le nom d'utilisateur et le mot de passe."),
+              mark("S'il propose un format, prenez JSON. Enregistrez."),
+            ],
+          },
+        ],
+        troubles: [
+          { seen: mark("Il ne demande ni nom ni mot de passe"), answer: mark("Kiwibi refuse un envoi sans identification. Cherchez « en-tête » ou « header » : une ligne « Authorization » suffit.") },
+          { seen: mark('Il ne connaît que la méthode GET'), answer: mark("Il ne pourra pas envoyer à Kiwibi de cette façon. Regardez s'il sait parler en MQTT.") },
+          { seen: mark('Kiwibi attend toujours son premier message'), answer: mark("Recopiez le mot de passe sans espace, et vérifiez que l'adresse commence par « https ».") },
+        ],
+      },
+      sort,
+    ],
+  },
+];
+
+const relayWays: GuideWay[] = [
+  {
+    code: 'all',
+    needs: [
+      { name: mark('Un serveur LoRaWAN déjà en marche'), detail: mark('ChirpStack 4, Actility ThingPark X ou The Things Stack 3') },
+      { name: mark('Le droit d\'y ajouter une intégration'), detail: mark("Sinon, demandez à la personne qui s'en occupe") },
+      { name: mark('Vos capteurs, visibles dans ce serveur'), detail: mark('Ils y envoient déjà leurs messages') },
+    ],
+    steps: [
+      {
+        code: 'decoder', name: mark('Vérifier que vos capteurs sont décodés'), scheme: 'values',
+        text: [
+          { say: mark("Un capteur LoRaWAN envoie des données serrées, illisibles telles quelles. Un décodeur, réglé dans votre serveur, en fait des valeurs avec un nom.") },
+          {
+            list: [
+              mark("Dans votre serveur, ouvrez un de vos capteurs, puis son dernier message."),
+              mark('Vous y lisez des noms et des nombres, comme « temperature: 4.2 » ? Tout est prêt.'),
+              mark("Vous n'y voyez qu'une suite de lettres et de chiffres ? Ajoutez le décodeur donné par le fabricant du capteur."),
+            ],
+          },
+        ],
+        troubles: [
+          { seen: mark('Je ne trouve pas où mettre le décodeur'), answer: mark("Selon le serveur, il s'appelle « codec », « payload formatter » ou « driver », et se règle le plus souvent pour tout un modèle de capteurs.") },
+          { seen: mark("Le fabricant n'en donne pas"), answer: mark("Cherchez le nom du modèle avec le mot « decoder ». Sans décodeur, Kiwibi ne peut pas lire ses mesures.") },
+        ],
+      },
+      {
+        code: 'relay', name: mark('Relier votre serveur à Kiwibi'), scheme: 'code', does: 'relay',
+        text: [
+          {
+            list: [
+              mark('Touchez « Préparer la liaison », et donnez un nom et un lieu à votre serveur.'),
+              mark("Choisissez ChirpStack, Actility ou The Things Stack : Kiwibi montre où aller, et quoi recopier."),
+              mark('Enregistrez dans votre serveur. Le premier envoi part avec la prochaine mesure d\'un capteur.'),
+            ],
+          },
+        ],
+        careful: mark("Le mot de passe n'est montré qu'une fois. Avec Actility, activez « Strict Mode » : sans lui, ce qui est envoyé pendant une coupure est perdu."),
+        troubles: [
+          { seen: mark("J'ai fermé la fenêtre avant d'avoir tout recopié"), answer: mark('Ouvrez la fiche du serveur dans « Appareils » : « Changer le mot de passe » remontre tout.') },
+          { seen: mark("Rien n'arrive"), answer: mark("Beaucoup de capteurs n'envoient qu'une fois par heure. Vérifiez ensuite que le format est JSON, et que la valeur de l'en-tête est recopiée en entier, « Basic » compris.") },
+        ],
+      },
+      {
+        code: 'arrivals', name: mark('Dire ce que mesurent vos capteurs'), opens: { link: '/devices', tab: 'sensors', name: mark('Ouvrir « À qualifier »') },
+        text: [
+          { say: mark("Chaque capteur apparaît tout seul dans « À qualifier », à son premier message, avec le nom qu'il a dans votre serveur.") },
+          {
+            list: [
+              mark('Touchez « Qualifier », et vérifiez ce que propose Kiwibi pour chaque valeur.'),
+              mark('Donnez un nom à ce modèle : les capteurs identiques arriveront déjà remplis.'),
+              mark("Un capteur ne vous sert pas ? Dans ses autres actions, choisissez « Ignorer ce capteur »."),
+            ],
+          },
+        ],
+        careful: mark("Kiwibi reçoit les mesures des appareils LoRaWAN, mais ne les commande pas."),
+        troubles: [
+          { seen: mark("« À qualifier » n'est pas là"), answer: mark("Aucun capteur n'a encore parlé depuis la liaison. Revenez plus tard : rien n'est perdu.") },
+          { seen: mark("Un capteur n'a aucune valeur lisible"), answer: mark("Son décodeur manque dans votre serveur : reprenez la première étape.") },
+        ],
+      },
     ],
   },
 ];
@@ -714,8 +814,18 @@ export const guides: Guide[] = [
     ],
   },
   {
-    code: 'sensor', name: mark('Capteur Wi-Fi du commerce'), scheme: 'wifi', film: 24, ways: sensorWays,
+    code: 'sensor', name: mark('Capteur Wi-Fi du commerce'), scheme: 'wifi', ways: sensorWays,
     intro: mark('Le capteur est sur votre Wi-Fi, et envoie ses mesures directement à Kiwibi. Vous lui donnez un accès, puis vous dites une seule fois ce que ses valeurs veulent dire.'),
+    question: mark('Comment envoie-t-il ses mesures ?'),
+    unsure: [
+      { seen: mark('Sa notice parle de MQTT'), answer: mark('Répondez « En MQTT ».') },
+      { seen: mark("C'est moi qui écris le programme"), answer: mark('Répondez « À une adresse web » : une seule ligne suffit pour envoyer une mesure.') },
+      { seen: mark("Elle ne parle ni de l'un ni de l'autre"), answer: mark("Il n'envoie sans doute qu'à l'application de sa marque. Cherchez-le dans les appareils compatibles, en haut de l'Aide.") },
+    ],
+  },
+  {
+    code: 'lorawan', name: mark('Capteurs LoRaWAN'), scheme: 'lorawan', film: 29, ways: relayWays,
+    intro: mark("Vos capteurs LoRaWAN parlent de loin, par radio, à un serveur : ChirpStack, Actility ou The Things Stack. Ce serveur transmet leurs mesures à Kiwibi. Il se relie une seule fois, et ses capteurs arrivent ensuite tout seuls."),
   },
   {
     code: 'card', name: mark('Carte ESP32 avec Kiwibi'), scheme: 'wifi', film: 23, ways: cardWays,
@@ -754,8 +864,12 @@ export const guideCards: GuideCard[] = [
     words: mark('Consommation, courant, MQTT'),
   },
   {
-    code: 'sensor', icon: 'bi-thermometer-half', color: 'humidity', name: mark('Capteur Wi-Fi du commerce'), detail: mark('Il doit savoir envoyer en MQTT chiffré'),
-    words: mark('Température, humidité, sonde, Shelly, Tasmota'),
+    code: 'sensor', icon: 'bi-thermometer-half', color: 'humidity', name: mark('Capteur Wi-Fi du commerce'), detail: mark('Il envoie en MQTT, ou à une adresse web (HTTPS)'),
+    words: mark('Température, humidité, sonde, Shelly, Tasmota, HTTP, webhook, script'),
+  },
+  {
+    code: 'lorawan', icon: 'bi-broadcast-pin', color: 'gateway', name: mark('Capteurs LoRaWAN'), detail: mark('ChirpStack, Actility, The Things Stack'),
+    words: mark('LoRa, radio longue distance, antenne, DevEUI, TTN, ThingPark'),
   },
   {
     code: 'card', icon: 'bi-cpu', color: 'other', name: mark('Carte ESP32 avec Kiwibi'), detail: mark('Code de connexion et QR code'),

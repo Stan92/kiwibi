@@ -1,3 +1,4 @@
+using Kiwibi.Application.Alerts;
 using Kiwibi.Application.Catalogs;
 using Kiwibi.Application.Domain;
 using Kiwibi.Application.Infrastructure;
@@ -77,6 +78,7 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         if (sensor?.Rule is not { } rule || device is null) return false;
         var messages = await db.SensorMessages.AsNoTracking().Where(m => m.SensorId == id && m.Number > sensor.ReadCount && m.Number <= sensor.MessageCount)
             .OrderBy(m => m.Number).Take(Batch).ToListAsync(stop);
+        var times = messages.ToDictionary(m => m.Id, m => TimeOf(rule, m));
         var more = messages.Count == Batch;
         // Un numéro peut manquer : au-delà de sa place d'une journée, un message est compté mais pas gardé.
         var upTo = more ? messages[^1].Number : sensor.MessageCount;
@@ -89,8 +91,15 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         var waiting = !sensor.Commanded ? [] : await db.Commands
             .Where(c => c.DeviceId == id && (c.Status == CommandStatus.Pending || c.Status == CommandStatus.Sent)).ToListAsync(stop);
         // Relus après un changement de règle, ils refont leurs lignes : les anciennes n'ont peut-être pas la même unité.
-        var rows = messages.Count == 0 || messages[0].Number <= sensor.QualifiedCount ? new MinuteRows() : await MinuteRows.LoadAsync(db, [id], messages[0].At, stop);
-        var (measured, moved) = Apply(db, device, rule, messages, rows, sensor.QualifiedCount);
+        var rows = messages.Count == 0 || messages[0].Number <= sensor.QualifiedCount ? new MinuteRows() : await MinuteRows.LoadAsync(db, [id], times.Values, stop);
+        var (measured, moved, statesAt) = Apply(db, device, rule, messages, rows, sensor.QualifiedCount, sensor.StatesAt);
+        if (statesAt != sensor.StatesAt) await db.Sensors.Where(s => s.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.StatesAt, statesAt), stop);
+        var late = messages.Where(m => m.Number > sensor.QualifiedCount && m.At - times[m.Id] > LateReadings.Late).ToList();
+        if (late.Count > 0)
+        {
+            await LateReadings.NoteAsync(db, device, late.Min(m => times[m.Id]), late.Max(m => times[m.Id]), late.Max(m => m.At), stop);
+            await LateReadings.CountAsync(db, late.GroupBy(m => HourOf(times[m.Id])).Select(g => (device, g.Key, g.Count())), stop);
+        }
         var done = waiting.Count > 0 && await ConfirmAsync(db, catalogs, device, rule, messages, waiting, stop);
         // Même au-delà de sa place d'une journée, il a parlé.
         var back = Heard(db, device, sensor);
@@ -104,6 +113,12 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         if (moved) scenarios.Wake();
         return more;
     }
+
+    /// <summary>L'heure de sa mesure : celle qu'il écrit, sinon celle que donne l'envoi, sinon celle de la réception.</summary>
+    internal static DateTimeOffset TimeOf(SensorRule rule, SensorMessage message) =>
+        SensorClock.Check(SensorReading.Read(rule, message.Topic, message.Payload).At, message.At) ?? SensorClock.Check(message.MeasuredAt, message.At) ?? message.At;
+
+    private static DateTimeOffset HourOf(DateTimeOffset at) => new(at.UtcDateTime.Date.AddHours(at.UtcDateTime.Hour), TimeSpan.Zero);
 
     /// <summary>La prise annonce ce qu'on lui demandait : c'est fait.</summary>
     private static async Task<bool> ConfirmAsync(
@@ -131,26 +146,30 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
         var again = messages.Where(m => m.Number <= sensor.QualifiedCount).ToList();
         if (again.Count == 0) return;
         var ids = again.Select(m => m.Id.ToString("N")).ToArray();
-        var (from, to) = (again.Min(m => m.At), again.Max(m => m.At));
+        // Avec la règle d'avant, leur heure a pu être une autre.
+        var (from, to) = (again.Min(m => m.At) - SensorClock.MaxLate, again.Max(m => m.At));
         await db.Measurements.Where(m => m.DeviceId == sensor.Id && ids.Contains(m.MessageId) && m.At >= from && m.At <= to).ExecuteDeleteAsync(stop);
     }
 
     /// <param name="before">Jusqu'à ce numéro, ils sont relus pour la courbe seulement.</param>
-    internal static (bool Measured, bool Moved) Apply(KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, MinuteRows rows, long before = -1)
+    /// <param name="statesAt">L'heure du dernier état lu. Rendue à jour.</param>
+    internal static (bool Measured, bool Moved, DateTimeOffset? StatesAt) Apply(
+        KiwibiDbContext db, Device device, SensorRule rule, IEnumerable<SensorMessage> messages, MinuteRows rows, long before = -1, DateTimeOffset? statesAt = null)
     {
         var (measured, moved) = (false, false);
         foreach (var message in messages)
         {
-            var read = SensorReading.Read(rule, message.Topic, message.Payload);
+            var (read, at) = (SensorReading.Read(rule, message.Topic, message.Payload), TimeOf(rule, message));
             foreach (var (metric, value) in read.Measures)
             {
                 measured = true;
                 var latest = device.Latest.FirstOrDefault(l => l.Metric == metric);
-                rows.Add(db, device.Id, metric, value, message);
-                if (latest is null) device.Latest.Add(new LatestValue { DeviceId = device.Id, Metric = metric, Value = value, At = message.At });
-                else if (message.At >= latest.At) (latest.Value, latest.At) = (value, message.At);
+                rows.Add(db, device.Id, metric, value, message, at);
+                if (latest is null) device.Latest.Add(new LatestValue { DeviceId = device.Id, Metric = metric, Value = value, At = at });
+                else if (at >= latest.At) (latest.Value, latest.At) = (value, at);
             }
-            if (read.States.Count == 0) continue;
+            if (read.States.Count == 0 || at < statesAt) continue;
+            statesAt = at;
             List<Element> after = [.. device.Elements.Select(e => read.States.TryGetValue(e.Id, out var state)
                 ? e with { State = new() { [SensorStates.All.First(s => s.Kind == e.Kind).State] = state } } : e)];
             if (Elements.Same(device.Elements, after)) continue;
@@ -158,11 +177,11 @@ public sealed class SensorReader(IServiceScopeFactory scopes, IAccountNotifier n
             if (message.Number > before)
                 db.ElementChanges.AddRange(Signs.Changes(device.Contract?.Kinds ?? [], device.Elements, after).Select(c => new ElementChange
                 {
-                    AccountId = device.AccountId, DeviceId = device.Id, At = message.At, Element = c.Element, Signal = c.Signal, Value = c.Value,
+                    AccountId = device.AccountId, DeviceId = device.Id, At = at, Element = c.Element, Signal = c.Signal, Value = c.Value,
                 }));
             (device.Elements, moved) = (after, true);
         }
-        return (measured, moved);
+        return (measured, moved, statesAt);
     }
 
     /// <summary>Vrai s'il était silencieux.</summary>

@@ -33,7 +33,9 @@ public sealed class CommandSender(
     {
         if (device.Bought)
         {
-            if (await Sensors.HomeOrders.SendAsync(db, command, stop)) await MarkSentAsync(db, command.Id, stop);
+            // Marquée et confiée d'un seul geste : le suivi peut passer au même moment, et elle partirait deux fois.
+            await using var transaction = await db.Database.BeginTransactionAsync(stop);
+            if (await MarkSentAsync(db, command.Id, stop) == 1 && await Sensors.HomeOrders.SendAsync(db, command, stop)) await transaction.CommitAsync(stop);
             return;
         }
         var topic = topics.Command(device.Id, command.Id.ToString());
@@ -42,7 +44,7 @@ public sealed class CommandSender(
     }
 
     /// <summary>Seulement s'il attendait encore : la réponse de la carte peut déjà être arrivée.</summary>
-    private static Task MarkSentAsync(KiwibiDbContext db, Guid id, CancellationToken stop) =>
+    private static Task<int> MarkSentAsync(KiwibiDbContext db, Guid id, CancellationToken stop) =>
         db.Commands.Where(c => c.Id == id && c.Status == CommandStatus.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CommandStatus.Sent), stop);
 

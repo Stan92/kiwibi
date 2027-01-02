@@ -42,10 +42,12 @@
               }
             } @else if (!homes.all() && sensors.asking()) {
               <p class="text-secondary mb-0" role="status">{{ 'Chargement…' | translate }}</p>
-            } @else if (!sensors.open()) {
+            } @else if (!ready()) {
               <p class="kb-hint mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ closed() | translate }}</span></p>
             } @else if (sensorWork(action); as work) {
-              <kiwibi-guide-sensor [work]="work" [joined]="!!now.step.joined" [(access)]="access" (created)="next()" />
+              <kiwibi-guide-sensor [work]="work" [joined]="!!now.step.joined" [web]="!!now.step.web" [(access)]="access" (created)="next()" />
+            } @else if (action === 'relay') {
+              <div><button type="button" class="btn btn-primary" (click)="linkRelay()"><i class="bi bi-link-45deg me-2" aria-hidden="true"></i>{{ prepare | translate }}</button></div>
             } @else if (action === 'link') {
               @for (home of homes.all(); track home.id) {
                 <div class="kb-hint" role="status">
@@ -73,7 +75,7 @@
             }
           }
           @if (now.step.opens; as page) {
-            <div><a class="btn btn-primary" [routerLink]="page.link">{{ page.name | translate }}</a></div>
+            <div><a class="btn btn-primary" [routerLink]="page.link" [queryParams]="page.tab ? { tab: page.tab } : null">{{ page.name | translate }}</a></div>
           }
           @if (now.step.careful; as careful) {
             <p class="kb-hint kb-guide-care mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ careful | translate }}</span></p>
@@ -104,17 +106,7 @@
           <h2 #title id="how" class="h3 mb-0" tabindex="-1">{{ 'Comment ça marche' | translate }}</h2>
           <p class="mb-0">{{ g.intro | translate }}</p>
           <kiwibi-scheme [code]="g.scheme" />
-          @if (g.film; as seconds) {
-            @if (watching()) {
-              <video class="kb-film" controls autoplay playsinline [muted]="true" [src]="film()" [attr.aria-label]="g.name | translate"></video>
-            } @else {
-              <div>
-                <button type="button" class="btn btn-plain" (click)="watching.set(true)">
-                  <i class="bi bi-play-circle me-2" aria-hidden="true"></i>{{ 'Voir en vidéo ({{seconds}} secondes, sans son)' | translate: { seconds } }}
-                </button>
-              </div>
-            }
-          }
+          @if (g.film) { <ng-container [ngTemplateOutlet]="movie" /> }
         </div>
       </section>
       @if (g.question; as question) {
@@ -146,6 +138,7 @@
                 <li><label [for]="'need-' + i"><input class="form-check-input" type="checkbox" [id]="'need-' + i" /><span><strong>{{ need.name | translate }}</strong><small>{{ need.detail | translate }}</small></span></label></li>
               }
             </ul>
+            @if (!g.film && one.film) { <div class="mt-3"><ng-container [ngTemplateOutlet]="movie" /></div> }
           </div>
         </section>
         <div class="kb-guide-foot">
@@ -159,6 +152,17 @@
       }
     }
   </div>
+  <ng-template #movie>
+    @if (watching()) {
+      <video class="kb-film" controls autoplay playsinline [muted]="true" [src]="source()" [attr.aria-label]="g.name | translate"></video>
+    } @else {
+      <div>
+        <button type="button" class="btn btn-plain" (click)="watching.set(true)">
+          <i class="bi bi-play-circle me-2" aria-hidden="true"></i>{{ 'Voir en vidéo ({{seconds}} secondes, sans son)' | translate: { seconds: film()?.seconds } }}
+        </button>
+      </div>
+    }
+  </ng-template>
 } @else {
   <kiwibi-band [heading]="'Aide' | translate" [parent]="{ name: 'Aide' | translate, link: '/help' }" />
   <div class="kb-content"><p class="mb-0">{{ "Ce guide n'existe pas." | translate }}</p></div>
