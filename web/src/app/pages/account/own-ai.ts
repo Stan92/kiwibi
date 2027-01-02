@@ -147,7 +147,7 @@ export class OwnAiDialog extends DialogBase {
           @if (own.refusedAt) {
             <p class="kb-alert">{{ "Ce service n'accepte plus la clé : les fonctions d'IA sont fermées. Changez la clé, ou retirez cette IA." | translate }}</p>
           }
-          <p class="mb-2">{{ "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir." | translate }}</p>
+          <p class="mb-2">{{ "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir. La dictée est retirée aussi : certains navigateurs envoient la voix à leur éditeur." | translate }}</p>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary" (click)="edit()">{{ 'Changer' | translate }}</button>
             <button type="button" class="btn btn-plain" [attr.aria-label]="'Retirer votre propre IA' | translate" (click)="remove()">{{ 'Retirer' | translate }}</button>

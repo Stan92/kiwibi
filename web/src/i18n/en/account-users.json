@@ -384,7 +384,7 @@
   "Celle où il répond comme OpenAI. Elle finit souvent par /v1. Elle doit être joignable depuis Internet, en https://.": "The one where it answers like OpenAI. It often ends with /v1. It must be reachable from the Internet, over https://.",
   "Chercher les modèles": "Look for models",
   "Clé, si ce service en demande une": "Key, if this service requires one",
-  "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir.": "It is the only one that answers: nothing goes to Claude or OpenAI, even if it is down. Their keys, if any, are kept but not used.",
+  "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir. La dictée est retirée aussi : certains navigateurs envoient la voix à leur éditeur.": "It is the only one that answers: nothing goes to Claude or OpenAI, even if it is down. Their keys, if any, are kept but not used. Dictation is removed too: some browsers send the voice to their maker.",
   "Essai du modèle. Il peut durer près d'une minute.": "Testing the model. This can take nearly a minute.",
   "Essayer et enregistrer": "Test and save",
   "Essayée le {{date}}": "Tested on {{date}}",

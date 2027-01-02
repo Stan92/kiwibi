@@ -75,6 +75,8 @@ test("l'IA du compte répond à la place des autres", async ({ page }, info) => 
   await panel.getByLabel('Votre question').fill('Bonjour ?');
   await panel.getByLabel('Votre question').press('Enter');
   await expect(panel.getByText("Réponse de l'IA du compte.")).toBeVisible({ timeout: 15_000 });
+  // La voix partirait chez l'éditeur du navigateur : pas de dictée.
+  await expect(panel.getByRole('button', { name: 'Dicter' })).toBeHidden();
 
   await page.goto('/account?tab=apps');
   await card.getByRole('button', { name: 'Retirer votre propre IA' }).click();
@@ -82,4 +84,6 @@ test("l'IA du compte répond à la place des autres", async ({ page }, info) => 
   await dialog.getByRole('button', { name: 'Retirer' }).click();
   await expect(dialog).toBeHidden();
   await expect(card.getByRole('button', { name: 'Utiliser votre propre IA' })).toBeVisible();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Dicter' })).toBeVisible();
 });

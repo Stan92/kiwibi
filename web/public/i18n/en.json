@@ -1017,7 +1017,7 @@
   "Elle est déjà dans l'application Shelly": "It is already in the Shelly app",
   "Elle est déjà sur votre Wi-Fi": "It is already on your Wi-Fi",
   "Elle est en pause": "It is paused",
-  "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir.": "It is the only one that answers: nothing goes to Claude or OpenAI, even if it is down. Their keys, if any, are kept but not used.",
+  "Elle est la seule à répondre : rien ne part chez Claude ni OpenAI, même si elle est en panne. Leurs clés, s'il y en a, sont gardées sans servir. La dictée est retirée aussi : certains navigateurs envoient la voix à leur éditeur.": "It is the only one that answers: nothing goes to Claude or OpenAI, even if it is down. Their keys, if any, are kept but not used. Dictation is removed too: some browsers send the voice to their maker.",
   "Elle est suspendue, et le restera.": "It is paused, and will stay paused.",
   "Elle n'envoie jamais les noms des lieux ni des appareils des clients, leurs positions, leurs mesures ni leurs adresses.": "It never sends the names of customers' places or devices, their positions, their readings or their addresses.",
   "Elle n'est pas dans la liste": "It isn't in the list",

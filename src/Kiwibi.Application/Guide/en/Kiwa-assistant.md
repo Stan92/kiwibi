@@ -142,7 +142,7 @@ If you don't want to send anything to Claude or OpenAI, Kiwa can use an AI servi
 2. Give the **service address** (it often ends with `/v1`) and its key, if it requires one, then **Look for models**.
 3. Choose a **model**, type your password, then **Test and save**. The test can take nearly a minute; none of your data is sent.
 
-Once in use, **it is the only one that answers**. If it is down, Kiwa says so: your questions never go to Claude or OpenAI, even if their keys are saved. To go back, click **Remove**.
+Once in use, **it is the only one that answers**. If it is down, Kiwa says so: your questions never go to Claude or OpenAI, even if their keys are saved. The **Dictate** button goes away too, because some browsers send the voice to their maker. To go back, click **Remove**.
 
 If the test fails, Kiwibi says why:
 

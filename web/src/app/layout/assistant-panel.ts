@@ -168,7 +168,7 @@ interface Conversation {
               #field id="assistant-question" class="form-control" rows="2" [attr.maxlength]="maxQuestion" [placeholder]="'Votre question' | translate"
               enterkeyhint="send" (keydown.enter)="enter($event)" [attr.aria-describedby]="admin() ? 'assistant-hint' : null"
             ></textarea>
-            <kiwibi-dictate [field]="field" [disabled]="assistant.busy()" />
+            <kiwibi-dictate [field]="field" [assistant]="assistant" [disabled]="assistant.busy()" />
             <button type="submit" class="btn btn-primary" [attr.aria-label]="'Envoyer' | translate" [title]="'Envoyer' | translate" [disabled]="assistant.busy()">
               <i class="bi bi-send" aria-hidden="true"></i>
             </button>

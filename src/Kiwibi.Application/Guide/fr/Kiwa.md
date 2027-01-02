@@ -142,7 +142,7 @@ Si vous ne voulez rien envoyer à Claude ni à OpenAI, Kiwa peut se servir d'un 
 2. Donnez l'**adresse du service** (elle finit souvent par `/v1`) et sa clé, s'il en demande une, puis **Chercher les modèles**.
 3. Choisissez un **modèle**, tapez votre mot de passe, puis **Essayer et enregistrer**. L'essai peut durer près d'une minute ; rien de vos données n'y part.
 
-Une fois en service, **elle est la seule à répondre**. Si elle est en panne, Kiwa le dit : vos questions ne partent jamais chez Claude ni OpenAI, même si leurs clés sont enregistrées. Pour revenir en arrière, cliquez sur **Retirer**.
+Une fois en service, **elle est la seule à répondre**. Si elle est en panne, Kiwa le dit : vos questions ne partent jamais chez Claude ni OpenAI, même si leurs clés sont enregistrées. Le bouton **Dicter** disparaît aussi, car certains navigateurs envoient la voix à leur éditeur. Pour revenir en arrière, cliquez sur **Retirer**.
 
 Si l'essai échoue, Kiwibi dit pourquoi :
 

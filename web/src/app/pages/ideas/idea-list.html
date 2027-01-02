@@ -8,7 +8,7 @@
         #field id="wish" class="form-control" autocomplete="off" enterkeyhint="send" [attr.maxlength]="maxQuestion"
         [placeholder]="'Allume l’entrée quand il fait nuit' | translate" aria-describedby="wish-help"
         (keydown.enter)="$event.preventDefault(); dictate.cancel(); send(field)" />
-      <kiwibi-dictate #dictate [field]="field" [disabled]="assistant().busy()" />
+      <kiwibi-dictate #dictate [field]="field" [assistant]="assistant()" [disabled]="assistant().busy()" />
       <button type="button" class="btn btn-primary" [attr.aria-label]="'Demander à Kiwa' | translate" [title]="'Demander à Kiwa' | translate" [disabled]="assistant().busy()" (click)="dictate.cancel(); send(field)">
         <i class="bi bi-stars" aria-hidden="true"></i>
       </button>

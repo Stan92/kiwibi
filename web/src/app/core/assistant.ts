@@ -259,6 +259,8 @@ export class Assistant {
   /** Ouvert si le compte a une clé d'IA valable. */
   readonly status = httpResource<AiStatus>(() => '/api/ai');
   readonly available = computed(() => this.status.hasValue() && this.status.value().available);
+  /** Un compte qui a sa propre IA ne laisse pas non plus partir la voix de ses utilisateurs. */
+  readonly mayDictate = computed(() => this.status.hasValue() && !this.status.value().ownHost);
 
   readonly turns = signal<Turn[]>([]);
   readonly busy = computed(() => this.turns().at(-1)?.done === false);
